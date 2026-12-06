@@ -6,7 +6,7 @@ Mọi thread vẽ hoặc sửa sơ đồ phải theo file này. Muốn đổi qu
 ## 0. Chung
 - Chữ trên sơ đồ viết bằng tiếng Anh (theo quy ước tài liệu).
 - Vẽ bằng công cụ vẽ hình (draw.io), xuất ảnh rồi chèn vào .docx như mẫu. Không dùng Mermaid trong tài liệu nộp.
-- Lưu file .drawio trong thư mục `diagrams` của tài liệu tương ứng (02_SRS/diagrams, 03_SDD/...).
+- Lưu file .drawio trong thư mục `diagrams` của tài liệu tương ứng (documents/02_SRS/diagrams, documents/03_SDD/...).
 
 ## 1. Context diagram (SRS 1.1, mẫu Cafeteria Ordering System)
 - Chỉ có 1 hình tròn ở giữa là cả hệ thống, bên trong không vẽ gì (không tab, không DB, không cron).
