@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: ecare-backend
+  datasource:
+    url: jdbc:sqlserver://${ECARE_DB_HOST:localhost}:${ECARE_DB_PORT:1433};databaseName=${ECARE_DB_NAME:ecare};encrypt=true;trustServerCertificate=true
+    username: ${ECARE_DB_USER:ecare_app}
+    password: ${ECARE_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

@@ -1,0 +1,444 @@
+// E-Care Physical schema (SQL Server) - paste into dbdiagram.io
+Project ecare {
+  database_type: "SQL Server"
+}
+
+Table "User" {
+  user_id int [pk, increment, note: 'Unique id of the account']
+  full_name nvarchar(150) [not null, note: 'Full name']
+  email nvarchar(255) [note: 'Email address']
+  phone nvarchar(20) [not null, unique, note: 'Phone number, unique; used to find and link accounts']
+  password_hash nvarchar(100) [not null, note: 'Password stored as a one-way hash']
+  role nvarchar(30) [not null, note: 'Elderly, Family Member, Doctor, Nurse, Caregiver, Staff, Administrator | CHECK IN (Elderly, Family Member, Doctor, Nurse, Caregiver, Staff, Administrator)']
+  status nvarchar(30) [not null, note: 'Active or Locked | CHECK IN (Active, Locked)']
+  created_by int [note: 'Account that created this account (Staff or Administrator); empty for self-registered users']
+  Note: 'Login account of every person who uses the system.'
+}
+
+Table "Staff" {
+  staff_id int [pk, increment, note: 'Unique id of the staff profile']
+  user_id int [not null, unique, note: 'Account of the staff member (unique)']
+  department nvarchar(100) [not null, note: 'Department of the staff member']
+  position nvarchar(100) [not null, note: 'Position of the staff member']
+  Note: 'Staff profile of a user with role Staff.'
+}
+
+Table "Doctor" {
+  doctor_id int [pk, increment, note: 'Unique id of the doctor profile']
+  user_id int [not null, unique, note: 'Account of the doctor (unique)']
+  specialty nvarchar(100) [not null, note: 'Medical specialty']
+  license_number nvarchar(50) [not null, unique, note: 'Practising license number']
+  qualification nvarchar(200) [not null, note: 'Degree or qualification']
+  years_of_experience int [not null, note: 'Years of professional experience']
+  room nvarchar(50) [not null, note: 'Appointment room']
+  bio nvarchar(max) [note: 'Short introduction of the doctor']
+  Note: 'Doctor profile of a user with role Doctor.'
+}
+
+Table "Nurse" {
+  nurse_id int [pk, increment, note: 'Unique id of the nurse profile']
+  user_id int [not null, unique, note: 'Account of the nurse (unique)']
+  license_number nvarchar(50) [not null, unique, note: 'Practising license number']
+  qualification nvarchar(200) [not null, note: 'Degree or qualification']
+  specialty nvarchar(100) [not null, note: 'Nursing specialty']
+  years_of_experience int [not null, note: 'Years of professional experience']
+  Note: 'Nurse profile of a user with role Nurse.'
+}
+
+Table "Caregiver" {
+  caregiver_id int [pk, increment, note: 'Unique id of the caregiver profile']
+  user_id int [not null, unique, note: 'Account of the caregiver (unique)']
+  skills nvarchar(max) [note: 'Care skills (bathing, feeding, escorting…)']
+  certifications nvarchar(max) [note: 'Certificates held by the caregiver']
+  years_of_experience int [not null, note: 'Years of experience']
+  Note: 'Caregiver profile of a user with role Caregiver.'
+}
+
+Table "FamilyMember" {
+  family_member_id int [pk, increment, note: 'Unique id of the family member profile']
+  user_id int [not null, unique, note: 'Account of the family member (unique)']
+  address nvarchar(255) [not null, note: 'Home address']
+  Note: 'Family member profile of a user with role Family Member.'
+}
+
+Table "Patient" {
+  patient_id int [pk, increment, note: 'Unique id of the patient']
+  user_id int [not null, unique, note: 'Account of the elderly user (required)']
+  responsible_doctor_id int [note: 'The doctor currently responsible for the patient']
+  patient_code nvarchar(30) [not null, unique, note: 'Patient code used at the center']
+  date_of_birth date [not null, note: 'Date of birth']
+  gender nvarchar(30) [not null, note: 'Gender | CHECK IN (Male, Female, Other)']
+  address nvarchar(255) [note: 'Home address']
+  emergency_contact nvarchar(255) [note: 'Emergency contact']
+  health_background nvarchar(max) [note: 'General health background']
+  status nvarchar(30) [not null, note: 'Active or Inactive | CHECK IN (Active, Inactive)']
+  Note: 'Elderly person registered at the center.'
+}
+
+Table "FamilyLink" {
+  family_link_id int [pk, increment, note: 'Unique id of the link']
+  family_member_id int [not null, note: 'The family member']
+  patient_id int [not null, note: 'The patient']
+  requested_by int [not null, note: 'Account that sent the link request']
+  relationship nvarchar(50) [not null, note: 'Relation to the patient (son, daughter…)']
+  is_primary_contact bit [not null, note: 'Whether this family member is the primary contact']
+  status nvarchar(30) [not null, note: 'Pending, Accepted or Rejected | CHECK IN (Pending, Accepted, Rejected)']
+  requested_at datetime2(0) [not null, note: 'Time of the request']
+  responded_at datetime2(0) [note: 'Time the other side accepted or rejected']
+  Note: 'Link between a family member and a patient, made by a request that the other side accepts.'
+}
+
+Table "PasswordResetToken" {
+  token_id int [pk, increment, note: 'Unique id of the token']
+  user_id int [not null, note: 'Account that asked for the reset']
+  token_code nvarchar(100) [not null, note: 'Reset code sent to the user']
+  expires_at datetime2(0) [not null, note: 'Expiry time']
+  used_at datetime2(0) [note: 'Time the code was used; empty if not used']
+  Note: 'Temporary code used to reset a forgotten password.'
+}
+
+Table "WorkSchedule" {
+  schedule_id int [pk, increment, note: 'Unique id of the shift']
+  user_id int [not null, note: 'Doctor, nurse or caregiver account']
+  work_date date [not null, note: 'Working date']
+  start_time time(0) [not null, note: 'Start of the shift']
+  end_time time(0) [not null, note: 'End of the shift']
+  shift_type nvarchar(50) [not null, note: 'Type of shift']
+  status nvarchar(30) [not null, note: 'Active or Cancelled | CHECK IN (Active, Cancelled)']
+  created_by int [note: 'Staff who entered the schedule']
+  Note: 'Working shift of a doctor, a nurse or a caregiver; free slots are computed from it.'
+}
+
+Table "MedicalRecord" {
+  medical_record_id int [pk, increment, note: 'Unique id of the record']
+  patient_id int [not null, unique, note: 'The patient (unique)']
+  blood_type nvarchar(5) [note: 'Blood type']
+  allergies nvarchar(max) [note: 'Known allergies']
+  past_diagnoses nvarchar(max) [note: 'Past diagnoses']
+  height_cm decimal(5,2) [note: 'Height in cm']
+  weight_kg decimal(5,2) [note: 'Weight in kg']
+  updated_by int [note: 'Account that last updated the record']
+  Note: 'Medical history of a patient; one record per patient.'
+}
+
+Table "ChronicCondition" {
+  condition_id int [pk, increment, note: 'Unique id of the condition']
+  medical_record_id int [not null, note: 'The medical record it belongs to']
+  condition_name nvarchar(200) [not null, note: 'Name of the disease']
+  diagnosed_date date [note: 'Date of diagnosis']
+  severity nvarchar(30) [note: 'Severity']
+  notes nvarchar(max) [note: 'Notes']
+  status nvarchar(30) [not null, note: 'Active or Resolved | CHECK IN (Active, Resolved)']
+  created_by int [note: 'Account that added the condition']
+  Note: 'A chronic disease of a patient.'
+}
+
+Table "CarePlan" {
+  care_plan_id int [pk, increment, note: 'Unique id of the plan']
+  patient_id int [not null, note: 'The patient']
+  doctor_id int [not null, note: 'The doctor who made the plan']
+  treatment_goals nvarchar(max) [note: 'Treatment goals']
+  diet_exercise_notes nvarchar(max) [note: 'Diet and exercise notes']
+  start_date date [not null, note: 'Start date']
+  end_date date [note: 'End date']
+  status nvarchar(30) [not null, note: 'Active or Closed | CHECK IN (Active, Closed)']
+  Note: 'Doctor\'s plan for a patient.'
+}
+
+Table "Appointment" {
+  appointment_id int [pk, increment, note: 'Unique id of the medical appointment']
+  patient_id int [not null, note: 'The patient']
+  doctor_id int [not null, note: 'The doctor']
+  scheduled_by int [note: 'Account that booked the appointment (elderly user or family member)']
+  scheduled_start datetime2(0) [not null, note: 'Start time']
+  scheduled_end datetime2(0) [not null, note: 'End time']
+  status nvarchar(30) [not null, note: 'Booked, Completed or Cancelled | CHECK IN (Booked, Completed, Cancelled)']
+  findings nvarchar(max) [note: 'Findings recorded by the doctor']
+  conclusion nvarchar(max) [note: 'Conclusion of the doctor']
+  frequency_note nvarchar(max) [note: 'Doctor\'s note on the recommended appointment frequency; books nothing']
+  suggested_reexam_date date [note: 'Doctor\'s note of the suggested re-examination date; books nothing']
+  Note: 'A medical appointment of a patient with a doctor, with its result and the doctor\'s notes.'
+}
+
+Table "Prescription" {
+  prescription_id int [pk, increment, note: 'Unique id of the prescription']
+  patient_id int [not null, note: 'The patient']
+  doctor_id int [not null, note: 'The doctor']
+  appointment_id int [not null, note: 'The appointment it came from']
+  diagnosis nvarchar(max) [note: 'Diagnosis']
+  start_date date [not null, note: 'Start date']
+  end_date date [note: 'End date']
+  notes nvarchar(max) [note: 'Notes']
+  status nvarchar(30) [not null, note: 'Active, Completed or Cancelled | CHECK IN (Active, Completed, Cancelled)']
+  Note: 'Prescription written by a doctor for a patient.'
+}
+
+Table "PrescriptionItem" {
+  item_id int [pk, increment, note: 'Unique id of the item']
+  prescription_id int [not null, note: 'The prescription']
+  medicine_name nvarchar(200) [not null, note: 'Medicine name']
+  dosage nvarchar(100) [not null, note: 'Dosage per intake']
+  unit nvarchar(30) [not null, note: 'Unit of the dosage']
+  frequency_per_day int [not null, note: 'Number of intakes per day']
+  schedule_times nvarchar(200) [not null, note: 'Times of intake in the day']
+  duration_days int [not null, note: 'Number of days']
+  instructions nvarchar(max) [note: 'Instructions for use']
+  Note: 'One medicine of a prescription.'
+}
+
+Table "MedicationDose" {
+  dose_id bigint [pk, increment, note: 'Unique id of the dose']
+  prescription_item_id int [not null, note: 'The prescription item']
+  patient_id int [not null, note: 'The patient']
+  scheduled_at datetime2(0) [not null, note: 'Scheduled time of the dose']
+  status nvarchar(30) [not null, note: 'Pending, Taken or Missed | CHECK IN (Pending, Taken, Missed)']
+  confirmed_at datetime2(0) [note: 'Time of confirmation']
+  confirmed_by int [note: 'Elderly user, or the nurse when the nurse\'s schedule covers the dose time']
+  Note: 'One scheduled dose generated from a prescription item.'
+}
+
+Table "AlertThreshold" {
+  threshold_id int [pk, increment, note: 'Unique id of the threshold']
+  patient_id int [note: 'The patient; empty means the default threshold']
+  vital_type nvarchar(30) [not null, note: 'Heart rate, SpO2, blood pressure or temperature | CHECK IN (Heart Rate, SpO2, Blood Pressure, Temperature)']
+  normal_min decimal(6,2) [not null, note: 'Lower bound of the normal range']
+  normal_max decimal(6,2) [not null, note: 'Upper bound of the normal range']
+  danger_low decimal(6,2) [not null, note: 'Immediate-danger lower value']
+  danger_high decimal(6,2) [not null, note: 'Immediate-danger upper value']
+  unit nvarchar(30) [not null, note: 'Unit of the value']
+  updated_by int [note: 'Account that last updated the threshold']
+  Note: 'Normal range and immediate-danger values of a vital sign.'
+}
+
+Table "CaregiverTaskType" {
+  caregiver_task_type_id int [pk, increment, note: 'Unique id of the task type']
+  task_name nvarchar(200) [not null, note: 'Name of the task']
+  description nvarchar(max) [note: 'Description']
+  estimated_duration_min int [not null, note: 'Estimated duration in minutes']
+  is_active bit [not null, note: 'Whether the type can be requested']
+  Note: 'Catalog of care tasks (bathing, feeding, escorting…).'
+}
+
+Table "CaregiverTask" {
+  caregiver_task_id int [pk, increment, note: 'Unique id of the task']
+  patient_id int [not null, note: 'The patient']
+  caregiver_task_type_id int [not null, note: 'The type of task']
+  requested_by int [not null, note: 'Family member or elderly user who requested it']
+  assigned_caregiver_id int [note: 'Caregiver assigned automatically by the system']
+  preferred_start datetime2(0) [not null, note: 'Requested start time']
+  preferred_end datetime2(0) [not null, note: 'Requested end time']
+  request_note nvarchar(max) [note: 'Note of the requester']
+  status nvarchar(30) [not null, note: 'Requested, Assigned, In Progress, Completed or Cancelled | CHECK IN (Requested, Assigned, In Progress, Completed, Cancelled)']
+  check_in_time datetime2(0) [note: 'Check-in time of the caregiver']
+  check_out_time datetime2(0) [note: 'Check-out time of the caregiver']
+  task_result nvarchar(max) [note: 'Result recorded by the caregiver']
+  observations nvarchar(max) [note: 'Observations of the caregiver']
+  optional_measurements nvarchar(max) [note: 'Optional measurements']
+  Note: 'A care task requested for a patient and done by a caregiver.'
+}
+
+Table "NursingCareOrder" {
+  nursing_care_order_id int [pk, increment, note: 'Unique id of the order']
+  patient_id int [not null, note: 'The patient']
+  doctor_id int [not null, note: 'The doctor who created the order']
+  assigned_nurse_id int [note: 'Nurse assigned automatically by the system']
+  order_title nvarchar(200) [not null, note: 'Title of the order']
+  order_type nvarchar(50) [not null, note: 'Type of order']
+  instructions nvarchar(max) [note: 'Instructions for the nurse']
+  scheduled_start datetime2(0) [not null, note: 'Start time']
+  scheduled_end datetime2(0) [not null, note: 'End time']
+  requires_vitals bit [not null, note: 'Whether vital signs must be measured']
+  requires_med_admin bit [not null, note: 'Whether medication must be given']
+  status nvarchar(30) [not null, note: 'Open or Completed | CHECK IN (Open, Completed)']
+  check_in_time datetime2(0) [note: 'Check-in time of the nurse']
+  check_out_time datetime2(0) [note: 'Check-out time of the nurse']
+  result_notes nvarchar(max) [note: 'Result notes']
+  medication_admin_record nvarchar(max) [note: 'Record of the medication given']
+  Note: 'Care order created by a doctor for a nurse.'
+}
+
+Table "Device" {
+  device_id int [pk, increment, note: 'Unique id of the device']
+  device_uid nvarchar(100) [not null, unique, note: 'Hardware identifier of the watch']
+  patient_id int [note: 'The patient wearing it; a device belongs to one patient at a time']
+  status nvarchar(30) [not null, note: 'Active or Inactive | CHECK IN (Active, Inactive)']
+  assigned_at datetime2(0) [not null, note: 'Time of assignment']
+  assigned_by int [note: 'Account that assigned the device']
+  Note: 'The smart watch assigned to a patient.'
+}
+
+Table "VitalReading" {
+  reading_id bigint [pk, increment, note: 'Unique id of the reading']
+  patient_id int [not null, note: 'The patient']
+  device_id int [note: 'The watch that sent it; empty if measured by a nurse']
+  nursing_care_order_id int [note: 'The care order during which a nurse measured it']
+  recorded_by int [note: 'Nurse who recorded it']
+  heart_rate int [note: 'Heart rate']
+  spo2 decimal(5,2) [note: 'Oxygen saturation']
+  systolic_bp int [note: 'Systolic blood pressure']
+  diastolic_bp int [note: 'Diastolic blood pressure']
+  temperature decimal(4,2) [note: 'Body temperature']
+  is_simulated bit [not null, note: 'Whether the value comes from the Device Simulator']
+  measured_at datetime2(0) [not null, note: 'Time of the measurement']
+  Note: 'A reading of vital signs.'
+}
+
+Table "FallEvent" {
+  fall_event_id int [pk, increment, note: 'Unique id of the event']
+  patient_id int [not null, note: 'The patient']
+  device_id int [not null, note: 'The watch']
+  event_type nvarchar(30) [not null, note: 'Fall or SOS | CHECK IN (Fall, SOS)']
+  detected_at datetime2(0) [not null, note: 'Time detected']
+  confirm_deadline_at datetime2(0) [not null, note: 'End of the confirmation time']
+  confirmation_status nvarchar(30) [not null, note: 'Confirmed, Not Confirmed or Cancelled | CHECK IN (Confirmed, Not Confirmed, Cancelled)']
+  confirmed_at datetime2(0) [note: 'Time of confirmation']
+  Note: 'A fall event or SOS sent by the watch after the elderly user did not confirm in time.'
+}
+
+Table "Symptom" {
+  symptom_id int [pk, increment, note: 'Unique id of the symptom']
+  symptom_name nvarchar(200) [not null, note: 'Name of the symptom']
+  description nvarchar(max) [note: 'Description']
+  is_dangerous bit [not null, note: 'Whether the symptom is dangerous']
+  is_active bit [not null, note: 'Whether it can be selected']
+  Note: 'Catalog of symptoms.'
+}
+
+Table "SymptomReport" {
+  report_id int [pk, increment, note: 'Unique id of the report']
+  patient_id int [not null, note: 'The patient']
+  reported_by int [not null, note: 'Account that sent the report']
+  severity nvarchar(30) [note: 'Severity']
+  is_dangerous bit [not null, note: 'Marked dangerous by the elderly user']
+  note nvarchar(max) [note: 'Note of the elderly user']
+  doctor_id int [note: 'Doctor who receives and answers the report']
+  doctor_response nvarchar(max) [note: 'Response of the doctor']
+  responded_at datetime2(0) [note: 'Time of the response']
+  status nvarchar(30) [not null, note: 'Sent or Answered | CHECK IN (Sent, Answered)']
+  Note: 'A symptom report sent by the elderly user.'
+}
+
+Table "SymptomReportItem" {
+  report_id int [note: 'The report']
+  symptom_id int [note: 'The symptom']
+  indexes {
+    (report_id, symptom_id) [pk]
+  }
+  Note: 'A symptom selected in a report.'
+}
+
+Table "Alert" {
+  alert_id bigint [pk, increment, note: 'Unique id of the alert']
+  patient_id int [not null, note: 'The patient']
+  alert_type nvarchar(30) [not null, note: 'Vital sign, Fall, SOS or Symptom | CHECK IN (Vital Sign, Fall, SOS, Symptom)']
+  vital_type nvarchar(30) [note: 'Vital sign concerned, if any | CHECK IN (Heart Rate, SpO2, Blood Pressure, Temperature)']
+  severity nvarchar(30) [not null, note: 'Warning or Critical | CHECK IN (Warning, Critical)']
+  state nvarchar(30) [not null, note: 'Open, Acknowledged or Resolved | CHECK IN (Open, Acknowledged, Resolved)']
+  title nvarchar(200) [not null, note: 'Title']
+  message nvarchar(max) [note: 'Message']
+  occurrence_count int [not null, note: 'Number of readings merged into the alert']
+  reading_id bigint [note: 'Reading that triggered it']
+  fall_event_id int [note: 'Fall or SOS event that triggered it']
+  symptom_report_id int [note: 'Symptom report that triggered it']
+  triggered_at datetime2(0) [not null, note: 'Time raised']
+  acknowledged_by int [note: 'Family member or doctor who acknowledged it']
+  resolved_by int [note: 'Doctor who resolved it']
+  resolution_note nvarchar(max) [note: 'Handling note']
+  Note: 'An alert raised for a patient.'
+}
+
+Table "Notification" {
+  notification_id bigint [pk, increment, note: 'Unique id of the notification']
+  recipient_user_id int [not null, note: 'Receiving account']
+  notification_type nvarchar(50) [not null, note: 'Type of notification']
+  title nvarchar(200) [not null, note: 'Title']
+  content nvarchar(max) [note: 'Content']
+  reference_type nvarchar(50) [note: 'Kind of the related record']
+  reference_id bigint [note: 'Id of the related record']
+  is_read bit [not null, note: 'Whether it has been read']
+  read_at datetime2(0) [note: 'Time it was read']
+  Note: 'In-app notification sent to a user.'
+}
+
+Table "AuditLog" {
+  log_id bigint [pk, increment, note: 'Unique id of the log entry']
+  actor_user_id int [not null, note: 'Account that did the action']
+  action_type nvarchar(50) [not null, note: 'View, create, update or delete']
+  target_entity nvarchar(100) [not null, note: 'Entity concerned']
+  target_id bigint [note: 'Id of the record concerned']
+  details nvarchar(max) [note: 'Details of the action']
+  ip_address nvarchar(45) [note: 'IP address']
+  created_at datetime2(0) [not null, note: 'Time of the action']
+  Note: 'Record of access to medical data and configuration changes.'
+}
+
+Table "SystemSetting" {
+  setting_key nvarchar(100) [pk, note: 'Name of the parameter']
+  setting_value nvarchar(500) [not null, note: 'Value']
+  value_type nvarchar(30) [not null, note: 'Type of the value']
+  description nvarchar(max) [note: 'Description']
+  updated_by int [note: 'Account that last changed it']
+  Note: 'Default system parameters kept as configuration.'
+}
+
+Ref: "User".created_by > "User".user_id
+Ref: "Staff".user_id - "User".user_id
+Ref: "Doctor".user_id - "User".user_id
+Ref: "Nurse".user_id - "User".user_id
+Ref: "Caregiver".user_id - "User".user_id
+Ref: "FamilyMember".user_id - "User".user_id
+Ref: "Patient".user_id - "User".user_id
+Ref: "Patient".responsible_doctor_id > "Doctor".doctor_id
+Ref: "FamilyLink".family_member_id > "FamilyMember".family_member_id
+Ref: "FamilyLink".patient_id > "Patient".patient_id
+Ref: "FamilyLink".requested_by > "User".user_id
+Ref: "PasswordResetToken".user_id > "User".user_id
+Ref: "WorkSchedule".user_id > "User".user_id
+Ref: "WorkSchedule".created_by > "User".user_id
+Ref: "MedicalRecord".patient_id - "Patient".patient_id
+Ref: "MedicalRecord".updated_by > "User".user_id
+Ref: "ChronicCondition".medical_record_id > "MedicalRecord".medical_record_id
+Ref: "ChronicCondition".created_by > "User".user_id
+Ref: "CarePlan".patient_id > "Patient".patient_id
+Ref: "CarePlan".doctor_id > "Doctor".doctor_id
+Ref: "Appointment".patient_id > "Patient".patient_id
+Ref: "Appointment".doctor_id > "Doctor".doctor_id
+Ref: "Appointment".scheduled_by > "User".user_id
+Ref: "Prescription".patient_id > "Patient".patient_id
+Ref: "Prescription".doctor_id > "Doctor".doctor_id
+Ref: "Prescription".appointment_id > "Appointment".appointment_id
+Ref: "PrescriptionItem".prescription_id > "Prescription".prescription_id
+Ref: "MedicationDose".prescription_item_id > "PrescriptionItem".item_id
+Ref: "MedicationDose".patient_id > "Patient".patient_id
+Ref: "MedicationDose".confirmed_by > "User".user_id
+Ref: "AlertThreshold".patient_id > "Patient".patient_id
+Ref: "AlertThreshold".updated_by > "User".user_id
+Ref: "CaregiverTask".patient_id > "Patient".patient_id
+Ref: "CaregiverTask".caregiver_task_type_id > "CaregiverTaskType".caregiver_task_type_id
+Ref: "CaregiverTask".requested_by > "User".user_id
+Ref: "CaregiverTask".assigned_caregiver_id > "Caregiver".caregiver_id
+Ref: "NursingCareOrder".patient_id > "Patient".patient_id
+Ref: "NursingCareOrder".doctor_id > "Doctor".doctor_id
+Ref: "NursingCareOrder".assigned_nurse_id > "Nurse".nurse_id
+Ref: "Device".patient_id > "Patient".patient_id
+Ref: "Device".assigned_by > "User".user_id
+Ref: "VitalReading".patient_id > "Patient".patient_id
+Ref: "VitalReading".device_id > "Device".device_id
+Ref: "VitalReading".nursing_care_order_id > "NursingCareOrder".nursing_care_order_id
+Ref: "VitalReading".recorded_by > "User".user_id
+Ref: "FallEvent".patient_id > "Patient".patient_id
+Ref: "FallEvent".device_id > "Device".device_id
+Ref: "SymptomReport".patient_id > "Patient".patient_id
+Ref: "SymptomReport".reported_by > "User".user_id
+Ref: "SymptomReport".doctor_id > "Doctor".doctor_id
+Ref: "SymptomReportItem".report_id > "SymptomReport".report_id
+Ref: "SymptomReportItem".symptom_id > "Symptom".symptom_id
+Ref: "Alert".patient_id > "Patient".patient_id
+Ref: "Alert".reading_id > "VitalReading".reading_id
+Ref: "Alert".fall_event_id > "FallEvent".fall_event_id
+Ref: "Alert".symptom_report_id > "SymptomReport".report_id
+Ref: "Alert".acknowledged_by > "User".user_id
+Ref: "Alert".resolved_by > "User".user_id
+Ref: "Notification".recipient_user_id > "User".user_id
+Ref: "AuditLog".actor_user_id > "User".user_id
+Ref: "SystemSetting".updated_by > "User".user_id
