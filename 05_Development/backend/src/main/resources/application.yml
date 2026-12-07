@@ -2,9 +2,9 @@ spring:
   application:
     name: ecare-backend
   datasource:
-    url: jdbc:sqlserver://${ECARE_DB_HOST:localhost}:${ECARE_DB_PORT:1433};databaseName=${ECARE_DB_NAME:ecare};encrypt=true;trustServerCertificate=true
-    username: ${ECARE_DB_USER:ecare_app}
-    password: ${ECARE_DB_PASSWORD}
+    url: jdbc:sqlserver://suzune-dev.database.windows.net;databaseName=ecare;encrypt=true;trustServerCertificate=false;hostNameInCertificate=*.database.windows.net
+    username: ecare_app
+    password: sudo789@
   jpa:
     hibernate:
       ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
