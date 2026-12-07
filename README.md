@@ -6,12 +6,12 @@ SWP391 project. E-Care is a web and mobile platform for an elderly medical care 
 
 | Folder | Content |
 |---|---|
-| `documents/01_ProjectIntroduction` | Report 1 – Project Introduction |
-| `documents/02_SRS` | Report 3 – Software Requirement Specification (`diagrams/` holds `.drawio` sources) |
-| `documents/03_SDD` | Report 4 – Software Design Specification |
-| `documents/04_Implement` | Implementation documents |
-| `documents/05_Development` | Source code |
-| `documents/06_Testing` | Test plans and test cases |
-| `documents/99_Backup` | Old versions |
+| `01_ProjectIntroduction` | Report 1 – Project Introduction |
+| `02_SRS` | Report 3 – Software Requirement Specification (`diagrams/` holds `.drawio` sources) |
+| `03_SDD` | Report 4 – Software Design Specification |
+| `04_Implement` | Implementation documents |
+| `05_Development` | Source code |
+| `06_Testing` | Test plans and test cases |
+| `99_Backup` | Old versions |
 
-Diagram conventions: see [`diagram-rules.md`](documents/diagram-rules.md).
+Diagram conventions: see [`diagram-rules.md`](diagram-rules.md).
