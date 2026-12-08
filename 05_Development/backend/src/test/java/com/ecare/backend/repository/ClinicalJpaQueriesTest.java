@@ -13,7 +13,10 @@ import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.FamilyLink;
 import com.ecare.backend.entity.FamilyMember;
 import com.ecare.backend.entity.MedicalRecord;
+import com.ecare.backend.entity.MedicationDose;
 import com.ecare.backend.entity.Patient;
+import com.ecare.backend.entity.Prescription;
+import com.ecare.backend.entity.PrescriptionItem;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.entity.UserStatus;
@@ -338,6 +341,76 @@ class ClinicalJpaQueriesTest {
                         tuple("UPDATE_MEDICAL_RECORD", "MedicalRecord", record.medicalRecordId().longValue()),
                         tuple("CREATE_CHRONIC_CONDITION", "ChronicCondition", condition.conditionId().longValue()),
                         tuple("UPDATE_CHRONIC_CONDITION", "ChronicCondition", condition.conditionId().longValue()));
+    }
+
+    @Test
+    void appointmentKeepsCheckInTimeAndSchedulerIdAfterReload() {
+        Doctor doctor = doctor("Bác sĩ An");
+        Patient patient = patient(doctor, "P001");
+        LocalDateTime start = LocalDateTime.of(2026, 12, 8, 9, 0);
+        Appointment appointment = appointment(patient, doctor, start);
+        appointment.setScheduledBy(patient.getUserId());
+        appointment.setCheckInTime(start.minusMinutes(10));
+        appointment.setFindings("Huyết áp ổn định");
+        entityManager.flush();
+        entityManager.clear();
+
+        Appointment reloaded = entityManager.find(Appointment.class, appointment.getAppointmentId());
+
+        assertThat(reloaded.getScheduledBy()).isEqualTo(patient.getUserId());
+        assertThat(reloaded.getCheckInTime()).isEqualTo(LocalDateTime.of(2026, 12, 8, 8, 50));
+        assertThat(reloaded.getFindings()).isEqualTo("Huyết áp ổn định");
+        assertThat(reloaded.getPatient().getPatientId()).isEqualTo(patient.getPatientId());
+        assertThat(reloaded.getDoctor().getDoctorId()).isEqualTo(doctor.getDoctorId());
+    }
+
+    @Test
+    void medicationDoseKeepsPrescriptionItemAndScalarIdsAfterReload() {
+        Doctor doctor = doctor("Bác sĩ An");
+        Patient patient = patient(doctor, "P001");
+        LocalDateTime start = LocalDateTime.of(2026, 12, 8, 9, 0);
+        Appointment appointment = appointment(patient, doctor, start);
+        Prescription prescription = entityManager.persist(Prescription.builder()
+                .patient(patient)
+                .doctorId(doctor.getDoctorId())
+                .appointmentId(appointment.getAppointmentId())
+                .diagnosis("Tăng huyết áp")
+                .startDate(start.toLocalDate())
+                .status("Active")
+                .build());
+        PrescriptionItem item = entityManager.persist(PrescriptionItem.builder()
+                .prescription(prescription)
+                .medicineName("Thuốc mô phỏng")
+                .dosage("1")
+                .unit("viên")
+                .frequencyPerDay(1)
+                .scheduleTimes("09:00")
+                .durationDays(7)
+                .instructions("Uống sau ăn")
+                .build());
+        MedicationDose dose = entityManager.persist(MedicationDose.builder()
+                .prescriptionItem(item)
+                .patient(patient)
+                .scheduledAt(start)
+                .status("Taken")
+                .confirmedAt(start.plusMinutes(5))
+                .confirmedBy(patient.getUserId())
+                .build());
+        entityManager.flush();
+        entityManager.clear();
+
+        MedicationDose reloaded = entityManager.find(MedicationDose.class, dose.getDoseId());
+
+        assertThat(reloaded.getPatient().getPatientId()).isEqualTo(patient.getPatientId());
+        assertThat(reloaded.getConfirmedBy()).isEqualTo(patient.getUserId());
+        assertThat(reloaded.getConfirmedAt()).isEqualTo(LocalDateTime.of(2026, 12, 8, 9, 5));
+        assertThat(reloaded.getPrescriptionItem().getItemId()).isEqualTo(item.getItemId());
+        assertThat(reloaded.getPrescriptionItem().getMedicineName()).isEqualTo("Thuốc mô phỏng");
+        Prescription reloadedPrescription = reloaded.getPrescriptionItem().getPrescription();
+        assertThat(reloadedPrescription.getPrescriptionId()).isEqualTo(prescription.getPrescriptionId());
+        assertThat(reloadedPrescription.getDoctorId()).isEqualTo(doctor.getDoctorId());
+        assertThat(reloadedPrescription.getAppointmentId()).isEqualTo(appointment.getAppointmentId());
+        assertThat(reloadedPrescription.getDiagnosis()).isEqualTo("Tăng huyết áp");
     }
 
     private User user(String name, UserRole role) {

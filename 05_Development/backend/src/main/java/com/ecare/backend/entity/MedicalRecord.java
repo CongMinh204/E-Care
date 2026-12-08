@@ -9,11 +9,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Nationalized;
 
 import java.math.BigDecimal;
 
@@ -31,16 +34,21 @@ public class MedicalRecord {
     @Column(name = "medical_record_id")
     private Integer medicalRecordId;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @NotNull
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "patient_id", nullable = false, unique = true)
     private Patient patient;
 
+    @Size(max = 5)
+    @Nationalized
     @Column(name = "blood_type", length = 5)
     private String bloodType;
 
+    @Nationalized
     @Column(name = "allergies", columnDefinition = "nvarchar(max)")
     private String allergies;
 
+    @Nationalized
     @Column(name = "past_diagnoses", columnDefinition = "nvarchar(max)")
     private String pastDiagnoses;
 
