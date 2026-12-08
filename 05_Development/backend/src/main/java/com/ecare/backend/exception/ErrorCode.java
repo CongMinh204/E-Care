@@ -3,7 +3,7 @@ package com.ecare.backend.exception;
 import org.springframework.http.HttpStatus;
 
 /**
- * Error codes returned to web and mobile in {@code {"code": ..., "message": ...}}.
+ * Error codes returned to web and mobile in the shared API response envelope.
  * The apps show their own translated text for each code; the message is for developers.
  */
 public enum ErrorCode {
@@ -14,9 +14,12 @@ public enum ErrorCode {
     WRONG_PLATFORM(HttpStatus.FORBIDDEN, "This account cannot log in on this application"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login required or the session has expired"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission for this action"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "Requested resource was not found"),
+    CONFLICT(HttpStatus.CONFLICT, "Operation conflicts with current resource state"),
     DOCTOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Doctor not found"),
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Notification not found"),
-    SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed");
+    SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed"),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 
     private final HttpStatus status;
     private final String defaultMessage;

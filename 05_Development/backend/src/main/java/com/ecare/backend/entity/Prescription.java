@@ -1,23 +1,38 @@
 package com.ecare.backend.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
 import java.time.LocalDate;
 
+@Entity
+@Table(name = "`Prescription`")
 @Getter
 @Setter
-@Entity
-@Table(name = "Prescription")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Prescription {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "prescription_id", nullable = false)
-    private Integer id;
+    @Column(name = "prescription_id")
+    private Integer prescriptionId;
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -25,18 +40,15 @@ public class Prescription {
     private Patient patient;
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "doctor_id", nullable = false)
-    private Doctor doctor;
+    @Column(name = "doctor_id", nullable = false)
+    private Integer doctorId;
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "appointment_id", nullable = false)
-    private Appointment appointment;
+    @Column(name = "appointment_id", nullable = false)
+    private Integer appointmentId;
 
     @Nationalized
-    @Lob
-    @Column(name = "diagnosis")
+    @Column(name = "diagnosis", columnDefinition = "nvarchar(max)")
     private String diagnosis;
 
     @NotNull
@@ -47,14 +59,12 @@ public class Prescription {
     private LocalDate endDate;
 
     @Nationalized
-    @Lob
-    @Column(name = "notes")
+    @Column(name = "notes", columnDefinition = "nvarchar(max)")
     private String notes;
 
-    @Size(max = 30)
     @NotNull
+    @Size(max = 30)
     @Nationalized
     @Column(name = "status", nullable = false, length = 30)
     private String status;
-
 }
