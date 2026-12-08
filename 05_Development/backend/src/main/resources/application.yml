@@ -5,7 +5,7 @@ spring:
     # Nothing secret in this file: host, user and password come from environment variables (see 05_Development/SETUP.md).
     # ECARE_DB_TRUST_CERT: true for a local SQL Server (default), false for the cloud database (Azure SQL).
     # ECARE_DB_URL: optional, replaces the whole URL if you need a different connection string.
-    url: ${ECARE_DB_URL:jdbc:sqlserver://${ECARE_DB_HOST:localhost}:${ECARE_DB_PORT:1433};databaseName=${ECARE_DB_NAME:ecare};encrypt=true;trustServerCertificate=${ECARE_DB_TRUST_CERT:true}}
+    url: jdbc:sqlserver://${ECARE_DB_URL}:1433;databaseName=ecare;encrypt=false;trustServerCertificate=false
     username: ${ECARE_DB_USER:ecare_app}
     password: ${ECARE_DB_PASSWORD}
   jpa:
