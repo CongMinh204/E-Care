@@ -59,6 +59,11 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 ## 4. Tech stack (decided, do not re-open)
 
 - **Back end:** Spring Boot (Maven), Java **21**, MVC layering `Controller → Service → Repository` plus entities and DTOs, REST + JSON. Spring Security with JWT (stateless, BCrypt in `password_hash`). Role permissions are fixed in code (no Permission table).
+  - Packages under `com.ecare.backend` by layer: `controller`, `service`, `repository`, `entity`, `dto`, `security`, `exception`, `config`.
+  - Hibernate uses names exactly as written (`PhysicalNamingStrategyStandardImpl`): every entity sets `@Table(name = "AuditLog")` and `@Column(name = "full_name")`. Table `User` is written ``@Table(name = "`User`")``.
+  - JWT HS256, subject = user id; key from `ECARE_JWT_SECRET` (random at start if empty), lifetime `ECARE_JWT_EXPIRATION_MINUTES` (default 480). No refresh token; logout only deletes the token in the app (plus audit entry). The filter reloads the account on every request, so a locked account loses access at once.
+  - URL rules: `/api/auth/login` public; `/api/admin/**` Administrator, `/api/staff/**` Staff, `/api/doctor/**` Doctor; everything else needs a login. Errors are `{"code": "...", "message": "..."}` (`ErrorCode` enum); the apps translate the code.
+  - Web roles: Doctor, Staff, Administrator. Mobile roles: Elderly, Family Member, Nurse, Caregiver. Login sends `platform` WEB/MOBILE and a wrong platform is refused (`WRONG_PLATFORM`).
 - **Database:** **SQL Server** (replaced PostgreSQL). The whole team uses **one shared Azure SQL database** (database `ecare`, one shared user `ecare_app`); a private local SQL Server is optional. Schema managed by **Flyway** (T-SQL files in `src/main/resources/db/migration`), `spring.jpa.hibernate.ddl-auto=validate` (Hibernate only checks the schema). Driver `mssql-jdbc` + `flyway-sqlserver`. Types: `uniqueidentifier` for UUID, `bit` for boolean, `nvarchar` for text, `datetimeoffset` for timestamps (appointment times use `DATETIME2(0)`).
 - **Primary keys:** `INT IDENTITY(1,1)`; `BIGINT IDENTITY` for VitalReading, Alert, Notification, AuditLog, MedicationDose.
 - **Connection** comes only from environment variables: `ECARE_DB_HOST`, `ECARE_DB_USER` (`ecare_app`), `ECARE_DB_PASSWORD` (secret), `ECARE_DB_TRUST_CERT` (`false` for the cloud, `true` for local), optional `ECARE_DB_NAME`, `ECARE_DB_PORT`, `ECARE_DB_URL`. `application.yml` holds no secret.
@@ -74,7 +79,8 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - **Never edit a migration that has already been merged or run** (`V1`, `V2`, `V3`, …): Flyway checks the checksum and will fail. Every change is a **new** numbered file.
 - Before adding a migration, tell the team which version number you take, so two people do not use the same number. Run a new back-end version against the shared database only after its migration is merged to `main`.
 - The data is shared: do not delete or overwrite other people's test data; use fake data only, never real patient data.
-- Current files: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`).
+- Current files: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`), `V4__seed_sample_accounts.sql` (one sample account per role, phones 0900000001–0900000007, emails `<role>@ecare.test`, shared sample password listed in `SETUP.md`; skipped when the phone exists).
+- Test a migration that is not merged yet only on a private local database (see `SETUP.md` section 5). `EcareBackendApplicationTests` (starts the app and runs Flyway) runs only with `ECARE_DB_TESTS=true`.
 - Physical schema: 31 tables: `User`, `Staff`, `Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Patient`, `FamilyLink`, `PasswordResetToken`, `WorkSchedule`, `MedicalRecord`, `ChronicCondition`, `CarePlan`, `Appointment`, `Prescription`, `PrescriptionItem`, `MedicationDose`, `AlertThreshold`, `CaregiverTaskType`, `CaregiverTask`, `NursingCareOrder`, `Device`, `VitalReading`, `FallEvent`, `Symptom`, `SymptomReport`, `SymptomReportItem`, `Alert`, `Notification`, `AuditLog`, `SystemSetting` (plus `flyway_schema_history`).
 
 ## 6. Domain decisions that affect code (latest wins)
@@ -83,6 +89,9 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - Administrator creates Staff; Staff create Doctor, Nurse and Caregiver; Elderly and Family Member self-register. The role is set at creation and cannot be changed (BR-03).
 - Each role has its own table linked 1-1 to `User` (`Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Staff`). No Administrator table: it is a role value in `User` only.
 - Password rule **BR-22**: at least 8 characters with an uppercase letter, a number and a special character.
+- Login (UC-01) by phone number or email. Email is not unique in the database: if an email belongs to several accounts the login is refused (`EMAIL_NOT_UNIQUE`) and the user must use the phone number. Checks in order: account exists, password, status Active, platform.
+- Audit log for login: `LOGIN`, `LOGIN_FAILED` (only for an existing account, because `AuditLog.actor_user_id` is NOT NULL), `LOGOUT`.
+- Accounts are locked, not deleted; Staff/Admin "reset password" gives a temporary password shown once (decided, not built yet).
 
 **Tables and naming**
 - `Appointment` (a medical appointment with its result: `findings`, `conclusion`, notes; keeps `scheduled_by` FK to `User`, has `scheduled_end` and `check_in_time`; no `measurements` column, numbers go in `findings`) and `MedicalRecord` (one per patient). The name `Examination` is retired everywhere. Use "medical appointment" in text.
@@ -114,7 +123,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - The elderly user labels severity (normal / abnormal / dangerous); the system does not classify. "Dangerous" raises a Critical alert. Every report goes to the responsible doctor; the doctor's reply goes only to the elderly user (BR-18, BR-19).
 - UC-62 Propose Medical Care Service is kept: the doctor's note; the patient then requests it as a caregiver task.
 - Family link by unique phone number; the other side accepts; either side can remove the link (`FamilyLink`, BR-02).
-- Self-registered profile = basic info + basic health indicators (status Registered). Booking only a caregiver service = Standard Service Account. Fully **Active** only after the medical appointment and completed profile.
+- Self-registered profile = basic info + basic health indicators (`Patient.status` **Inactive**; there is no "Registered" status). Booking only a caregiver service = Standard Service Account. Fully **Active** only after the medical appointment and completed profile.
 - A device is assigned to at most one patient; data from unassigned devices is rejected (BR-20). Every access to medical data is logged (BR-21).
 
 ## 7. Use cases (SRS Report 3, section 1.3.2)
@@ -146,7 +155,7 @@ Main workflows (swimlane diagrams, 1.2.x): Account Registration and Booking, Pat
 
 ## 10. Open items (2026-12-08)
 
-1. Spring Boot skeleton exists; implement entities from the ERD, sign-in and registration APIs first, then patient intake and booking, then the web screens from the mock-up.
+1. Web login for Administrator, Staff and Doctor is built (UC-01, UC-02, branch `dev_minhnc`, V4 not merged yet): back-end auth API, web login page, role shell with the mock-up menus; the role home pages are placeholders. Next: forgot password (UC-03), account screens, registration, patient intake and booking.
 2. SRS section 3 "Functional Requirements" (MF-01 … MF-13) is still empty; sections 4.2 and 5.2 and the screens flow (1.4.1) are not finished.
 3. Reports 4 and 7 and the task tracking sheet are not yet checked against the latest decisions above.
 4. Missing draw.io sources for three workflow diagrams (1.2.1b, 1.2.5, 1.2.7); a few old diagram files may be outdated (ask before deleting).
