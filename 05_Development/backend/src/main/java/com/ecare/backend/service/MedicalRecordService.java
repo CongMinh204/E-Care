@@ -1,0 +1,200 @@
+package com.ecare.backend.service;
+
+import com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto;
+import com.ecare.backend.dto.medicalrecord.ChronicConditionResponse;
+import com.ecare.backend.dto.medicalrecord.CreateChronicConditionRequest;
+import com.ecare.backend.dto.medicalrecord.MedicalRecordResponse;
+import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
+import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
+import com.ecare.backend.entity.ChronicCondition;
+import com.ecare.backend.entity.MedicalRecord;
+import com.ecare.backend.entity.Patient;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.ChronicConditionRepository;
+import com.ecare.backend.repository.MedicalRecordRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Set;
+
+@Service
+@RequiredArgsConstructor
+public class MedicalRecordService {
+
+    private static final Set<String> VALID_CONDITION_STATUSES = Set.of("Active", "Resolved");
+
+    private final MedicalRecordRepository medicalRecordRepository;
+    private final ChronicConditionRepository chronicConditionRepository;
+    private final PatientAccessService patientAccessService;
+    private final ClinicalQueryHelper queryHelper;
+
+    @Transactional(readOnly = true)
+    public MedicalRecordResponse getMedicalRecord(CurrentActor actor, Integer patientId) {
+        Patient patient = patientAccessService.findPatientOrThrow(patientId);
+        patientAccessService.requireCanViewPatient(actor, patient);
+
+        MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medical record not found"));
+
+        List<ChronicConditionResponse> conditions = chronicConditionRepository
+                .findByMedicalRecordMedicalRecordId(record.getMedicalRecordId())
+                .stream()
+                .map(this::toConditionResponse)
+                .toList();
+
+        List<AppointmentSummaryDto> appointments = queryHelper.findRecentAppointments(patientId);
+
+        queryHelper.recordAudit(
+                actor.userId(),
+                "VIEW_MEDICAL_RECORD",
+                "MedicalRecord",
+                record.getMedicalRecordId().longValue(),
+                "Viewed medical record for patient " + patientId,
+                actor.ipAddress()
+        );
+
+        return toRecordResponse(record, conditions, appointments);
+    }
+
+    @Transactional
+    public MedicalRecordResponse updateMedicalRecord(CurrentActor actor, Integer patientId,
+                                                     UpdateMedicalRecordRequest request) {
+        Patient patient = patientAccessService.findPatientOrThrow(patientId);
+        patientAccessService.requireResponsibleDoctor(actor, patient);
+
+        MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
+                .orElseGet(() -> MedicalRecord.builder().patient(patient).build());
+
+        record.setBloodType(request.bloodType());
+        record.setAllergies(request.allergies());
+        record.setPastDiagnoses(request.pastDiagnoses());
+        record.setHeightCm(request.heightCm());
+        record.setWeightKg(request.weightKg());
+        record.setUpdatedBy(actor.userId());
+
+        MedicalRecord saved = medicalRecordRepository.save(record);
+
+        queryHelper.recordAudit(
+                actor.userId(),
+                "UPDATE_MEDICAL_RECORD",
+                "MedicalRecord",
+                saved.getMedicalRecordId() == null ? null : saved.getMedicalRecordId().longValue(),
+                "Updated medical record for patient " + patientId,
+                actor.ipAddress()
+        );
+
+        List<ChronicConditionResponse> conditions = saved.getMedicalRecordId() == null
+                ? List.of()
+                : chronicConditionRepository.findByMedicalRecordMedicalRecordId(saved.getMedicalRecordId())
+                        .stream()
+                        .map(this::toConditionResponse)
+                        .toList();
+        List<AppointmentSummaryDto> appointments = queryHelper.findRecentAppointments(patientId);
+
+        return toRecordResponse(saved, conditions, appointments);
+    }
+
+    @Transactional
+    public ChronicConditionResponse addChronicCondition(CurrentActor actor, Integer patientId,
+                                                        CreateChronicConditionRequest request) {
+        Patient patient = patientAccessService.findPatientOrThrow(patientId);
+        patientAccessService.requireResponsibleDoctor(actor, patient);
+
+        MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
+                .orElseGet(() -> medicalRecordRepository.save(
+                        MedicalRecord.builder()
+                                .patient(patient)
+                                .updatedBy(actor.userId())
+                                .build()
+                ));
+
+        ChronicCondition condition = ChronicCondition.builder()
+                .medicalRecord(record)
+                .conditionName(request.conditionName().trim())
+                .diagnosedDate(request.diagnosedDate())
+                .severity(request.severity())
+                .notes(request.notes())
+                .status("Active")
+                .createdBy(actor.userId())
+                .build();
+
+        ChronicCondition saved = chronicConditionRepository.save(condition);
+
+        queryHelper.recordAudit(
+                actor.userId(),
+                "CREATE_CHRONIC_CONDITION",
+                "ChronicCondition",
+                saved.getConditionId() == null ? null : saved.getConditionId().longValue(),
+                "Added chronic condition " + saved.getConditionName() + " for patient " + patientId,
+                actor.ipAddress()
+        );
+
+        return toConditionResponse(saved);
+    }
+
+    @Transactional
+    public ChronicConditionResponse updateChronicCondition(CurrentActor actor, Integer conditionId,
+                                                           UpdateChronicConditionRequest request) {
+        ChronicCondition condition = chronicConditionRepository.findById(conditionId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Chronic condition not found"));
+
+        Patient patient = condition.getMedicalRecord().getPatient();
+        patientAccessService.requireResponsibleDoctor(actor, patient);
+
+        if (!VALID_CONDITION_STATUSES.contains(request.status())) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Status must be Active or Resolved");
+        }
+
+        condition.setConditionName(request.conditionName().trim());
+        condition.setDiagnosedDate(request.diagnosedDate());
+        condition.setSeverity(request.severity());
+        condition.setNotes(request.notes());
+        condition.setStatus(request.status());
+
+        ChronicCondition saved = chronicConditionRepository.save(condition);
+
+        queryHelper.recordAudit(
+                actor.userId(),
+                "UPDATE_CHRONIC_CONDITION",
+                "ChronicCondition",
+                saved.getConditionId().longValue(),
+                "Updated chronic condition status=" + saved.getStatus(),
+                actor.ipAddress()
+        );
+
+        return toConditionResponse(saved);
+    }
+
+    private MedicalRecordResponse toRecordResponse(MedicalRecord record,
+                                                   List<ChronicConditionResponse> conditions,
+                                                   List<AppointmentSummaryDto> appointments) {
+        return new MedicalRecordResponse(
+                record.getMedicalRecordId(),
+                record.getPatient().getPatientId(),
+                record.getBloodType(),
+                record.getAllergies(),
+                record.getPastDiagnoses(),
+                record.getHeightCm(),
+                record.getWeightKg(),
+                record.getUpdatedBy(),
+                conditions,
+                appointments
+        );
+    }
+
+    private ChronicConditionResponse toConditionResponse(ChronicCondition condition) {
+        return new ChronicConditionResponse(
+                condition.getConditionId(),
+                condition.getMedicalRecord().getMedicalRecordId(),
+                condition.getConditionName(),
+                condition.getDiagnosedDate(),
+                condition.getSeverity(),
+                condition.getNotes(),
+                condition.getStatus(),
+                condition.getCreatedBy()
+        );
+    }
+}
