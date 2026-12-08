@@ -6,11 +6,12 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @Entity
+@Table(name = "VitalReading")
 public class VitalReading {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,6 +52,6 @@ public class VitalReading {
 
     @NotNull
     @Column(name = "measured_at", nullable = false)
-    private Instant measuredAt;
+    private LocalDateTime measuredAt;
 
 }

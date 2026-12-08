@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 @Entity
+@Table(name = "AlertThreshold")
 public class AlertThreshold {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

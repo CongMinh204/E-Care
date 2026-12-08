@@ -1,55 +1,47 @@
 package com.ecare.backend.entity;
 
-import jakarta.persistence.*;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.Nationalized;
 
-import java.time.Instant;
-
+/** One entry of the system audit log (table AuditLog). The actor is always a known account. */
+@Entity
+@Table(name = "AuditLog")
 @Getter
 @Setter
-@Entity
+@NoArgsConstructor
 public class AuditLog {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "log_id", nullable = false)
-    private Long id;
+    @Column(name = "log_id")
+    private Long logId;
 
-    @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "actor_user_id", nullable = false)
-    private User actorUser;
+    @Column(name = "actor_user_id", nullable = false)
+    private Integer actorUserId;
 
-    @Size(max = 50)
-    @NotNull
-    @Nationalized
     @Column(name = "action_type", nullable = false, length = 50)
     private String actionType;
 
-    @Size(max = 100)
-    @NotNull
-    @Nationalized
     @Column(name = "target_entity", nullable = false, length = 100)
     private String targetEntity;
 
     @Column(name = "target_id")
     private Long targetId;
 
-    @Nationalized
-    @Lob
     @Column(name = "details")
     private String details;
 
-    @Size(max = 45)
-    @Nationalized
     @Column(name = "ip_address", length = 45)
     private String ipAddress;
 
-    @NotNull
     @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
+    private LocalDateTime createdAt;
 }

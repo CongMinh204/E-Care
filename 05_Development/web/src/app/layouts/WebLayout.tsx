@@ -1,0 +1,84 @@
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Icon } from '../../components/Icon'
+import { useI18n } from '../../i18n/context'
+import type { MessageKey } from '../../i18n/vi'
+import { useAuth } from '../auth-context'
+import { MENUS, isWebRole } from '../menus'
+import './WebLayout.css'
+
+/** Initials of the last two words of a name: "Trần Minh Quân" -> "MQ". */
+function initials(fullName: string): string {
+  const words = fullName.trim().split(/\s+/).filter(Boolean)
+  return words
+    .slice(-2)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
+/** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
+export function WebLayout() {
+  const { user, logout } = useAuth()
+  const { t } = useI18n()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  if (!user || !isWebRole(user.role)) return null
+  const menu = MENUS[user.role]
+
+  const current = menu.find((item) => location.pathname === item.path)
+  const titleKey: MessageKey = current ? (current.titleKey ?? current.labelKey) : 'common.profile'
+  const displayName = user.role === 'DOCTOR' ? `${t('role.doctorPrefix')} ${user.fullName}` : user.fullName
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <div className="layout">
+      <aside className="layout-sidebar">
+        <div className="layout-brand">
+          <span className="layout-brand-icon">
+            <Icon name="heart" size={19} />
+          </span>
+          <span className="layout-brand-name">{t('app.name')}</span>
+        </div>
+
+        <nav className="layout-nav">
+          {menu.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) => (isActive ? 'layout-nav-item active' : 'layout-nav-item')}
+            >
+              <Icon name={item.icon} />
+              {t(item.labelKey)}
+            </NavLink>
+          ))}
+        </nav>
+
+        <NavLink to="/profile" className="layout-user">
+          <span className="layout-avatar">{initials(user.fullName)}</span>
+          <span className="layout-user-text">
+            <span className="layout-user-name">{displayName}</span>
+            <span className="layout-user-role">{t(`role.${user.role}`)}</span>
+          </span>
+        </NavLink>
+        <button type="button" className="layout-logout" onClick={handleLogout}>
+          <Icon name="logout" size={18} />
+          {t('common.logout')}
+        </button>
+      </aside>
+
+      <div className="layout-main">
+        <header className="layout-header">
+          <h1>{t(titleKey)}</h1>
+          {current?.subtitleKey && <div className="layout-subtitle">{t(current.subtitleKey)}</div>}
+        </header>
+        <main className="layout-content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

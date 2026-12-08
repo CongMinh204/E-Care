@@ -7,11 +7,12 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @Entity
+@Table(name = "CaregiverTask")
 public class CaregiverTask {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,11 +40,11 @@ public class CaregiverTask {
 
     @NotNull
     @Column(name = "preferred_start", nullable = false)
-    private Instant preferredStart;
+    private LocalDateTime preferredStart;
 
     @NotNull
     @Column(name = "preferred_end", nullable = false)
-    private Instant preferredEnd;
+    private LocalDateTime preferredEnd;
 
     @Nationalized
     @Lob
@@ -57,10 +58,10 @@ public class CaregiverTask {
     private String status;
 
     @Column(name = "check_in_time")
-    private Instant checkInTime;
+    private LocalDateTime checkInTime;
 
     @Column(name = "check_out_time")
-    private Instant checkOutTime;
+    private LocalDateTime checkOutTime;
 
     @Nationalized
     @Lob

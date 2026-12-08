@@ -7,11 +7,12 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @Entity
+@Table(name = "FamilyLink")
 public class FamilyLink {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -46,9 +47,9 @@ public class FamilyLink {
 
     @NotNull
     @Column(name = "requested_at", nullable = false)
-    private Instant requestedAt;
+    private LocalDateTime requestedAt;
 
     @Column(name = "responded_at")
-    private Instant respondedAt;
+    private LocalDateTime respondedAt;
 
 }

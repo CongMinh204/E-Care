@@ -7,12 +7,13 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.LocalDate;
 
 @Getter
 @Setter
 @Entity
+@Table(name = "Appointment")
 public class Appointment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,11 +36,15 @@ public class Appointment {
 
     @NotNull
     @Column(name = "scheduled_start", nullable = false)
-    private Instant scheduledStart;
+    private LocalDateTime scheduledStart;
 
     @NotNull
     @Column(name = "scheduled_end", nullable = false)
-    private Instant scheduledEnd;
+    private LocalDateTime scheduledEnd;
+
+    // Set by UC-65 Check In Patient (V3 migration); null until the patient is checked in.
+    @Column(name = "check_in_time")
+    private LocalDateTime checkInTime;
 
     @Size(max = 30)
     @NotNull

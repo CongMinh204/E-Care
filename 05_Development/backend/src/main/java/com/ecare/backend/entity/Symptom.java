@@ -10,6 +10,7 @@ import org.hibernate.annotations.Nationalized;
 @Getter
 @Setter
 @Entity
+@Table(name = "Symptom")
 public class Symptom {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

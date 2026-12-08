@@ -10,6 +10,7 @@ import org.hibernate.annotations.Nationalized;
 @Getter
 @Setter
 @Entity
+@Table(name = "SystemSetting")
 public class SystemSetting {
     @Id
     @Size(max = 100)

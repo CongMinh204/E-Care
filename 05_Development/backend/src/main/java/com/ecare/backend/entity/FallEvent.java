@@ -7,11 +7,12 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @Entity
+@Table(name = "FallEvent")
 public class FallEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,11 +37,11 @@ public class FallEvent {
 
     @NotNull
     @Column(name = "detected_at", nullable = false)
-    private Instant detectedAt;
+    private LocalDateTime detectedAt;
 
     @NotNull
     @Column(name = "confirm_deadline_at", nullable = false)
-    private Instant confirmDeadlineAt;
+    private LocalDateTime confirmDeadlineAt;
 
     @Size(max = 30)
     @NotNull
@@ -49,6 +50,6 @@ public class FallEvent {
     private String confirmationStatus;
 
     @Column(name = "confirmed_at")
-    private Instant confirmedAt;
+    private LocalDateTime confirmedAt;
 
 }

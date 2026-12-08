@@ -9,6 +9,7 @@ import org.hibernate.annotations.Nationalized;
 @Getter
 @Setter
 @Entity
+@Table(name = "Caregiver")
 public class Caregiver {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

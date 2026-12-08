@@ -7,11 +7,12 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @Entity
+@Table(name = "MedicationDose")
 public class MedicationDose {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,7 +26,7 @@ public class MedicationDose {
 
     @NotNull
     @Column(name = "scheduled_at", nullable = false)
-    private Instant scheduledAt;
+    private LocalDateTime scheduledAt;
 
     @Size(max = 30)
     @NotNull
@@ -34,7 +35,7 @@ public class MedicationDose {
     private String status;
 
     @Column(name = "confirmed_at")
-    private Instant confirmedAt;
+    private LocalDateTime confirmedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "confirmed_by")

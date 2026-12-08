@@ -12,6 +12,7 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @Entity
+@Table(name = "CarePlan")
 public class CarePlan {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
