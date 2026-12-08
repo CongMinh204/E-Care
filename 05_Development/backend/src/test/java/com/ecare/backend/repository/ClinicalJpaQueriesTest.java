@@ -14,12 +14,14 @@ import com.ecare.backend.entity.FamilyLink;
 import com.ecare.backend.entity.FamilyMember;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.MedicationDose;
+import com.ecare.backend.entity.NursingCareOrder;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.Prescription;
 import com.ecare.backend.entity.PrescriptionItem;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.entity.UserStatus;
+import com.ecare.backend.entity.VitalReading;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.service.CarePlanService;
@@ -32,6 +34,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -411,6 +414,47 @@ class ClinicalJpaQueriesTest {
         assertThat(reloadedPrescription.getDoctorId()).isEqualTo(doctor.getDoctorId());
         assertThat(reloadedPrescription.getAppointmentId()).isEqualTo(appointment.getAppointmentId());
         assertThat(reloadedPrescription.getDiagnosis()).isEqualTo("Tăng huyết áp");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void vitalReadingKeepsOptionalNursingCareOrderAfterReload(boolean linkedToCareOrder) {
+        Doctor doctor = doctor("Test Doctor");
+        Patient patient = patient(doctor, "P001");
+        LocalDateTime measuredAt = LocalDateTime.of(2026, 12, 8, 9, 5);
+        NursingCareOrder order = null;
+        if (linkedToCareOrder) {
+            order = new NursingCareOrder();
+            order.setPatient(patient);
+            order.setDoctor(doctor);
+            order.setOrderTitle("Measure vital signs");
+            order.setOrderType("Monitoring");
+            order.setScheduledStart(measuredAt.minusMinutes(5));
+            order.setScheduledEnd(measuredAt.plusMinutes(25));
+            order.setRequiresVitals(true);
+            order.setRequiresMedAdmin(false);
+            order.setStatus("Open");
+            entityManager.persist(order);
+        }
+        VitalReading reading = new VitalReading();
+        reading.setPatient(patient);
+        reading.setNursingCareOrder(order);
+        reading.setHeartRate(80);
+        reading.setIsSimulated(false);
+        reading.setMeasuredAt(measuredAt);
+        entityManager.persistAndFlush(reading);
+        entityManager.clear();
+
+        VitalReading reloaded = entityManager.find(VitalReading.class, reading.getId());
+
+        assertThat(reloaded.getPatient().getPatientId()).isEqualTo(patient.getPatientId());
+        assertThat(reloaded.getHeartRate()).isEqualTo(80);
+        assertThat(reloaded.getMeasuredAt()).isEqualTo(measuredAt);
+        if (linkedToCareOrder) {
+            assertThat(reloaded.getNursingCareOrder().getId()).isEqualTo(order.getId());
+        } else {
+            assertThat(reloaded.getNursingCareOrder()).isNull();
+        }
     }
 
     private User user(String name, UserRole role) {
