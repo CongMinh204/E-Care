@@ -48,6 +48,9 @@ Then close the terminal and open a **new** one (and restart VS Code if you use i
 | `ECARE_DB_NAME` | Database name (optional) | default `ecare` |
 | `ECARE_DB_PORT` | Port (optional) | default `1433` |
 | `ECARE_DB_URL` | Whole connection URL (optional) | only if the default URL does not work for you |
+| `ECARE_JWT_SECRET` | Key that signs login tokens (optional, secret, at least 32 characters) | if empty, a random key is made at every start and everyone must log in again after a restart |
+| `ECARE_JWT_EXPIRATION_MINUTES` | Login lifetime (optional) | default `480` (8 hours) |
+| `ECARE_CORS_ORIGINS` | Web addresses allowed to call the API (optional, comma separated) | default `http://localhost:5173` |
 
 ## 4. Start the back end
 
@@ -68,6 +71,24 @@ Check: open `http://localhost:8080/actuator/health`. It must show `"status":"UP"
   2. Before adding a migration, tell the team which version number you take, so two people do not create the same number.
   3. Run a new version of the back end against the shared database only after the migration is merged to `main`.
 - The data is shared too: do not delete or overwrite other people's test data. Use only fake data, never real patient data.
+
+### Sample accounts (migration V4)
+One account per role, fake data only. All use the password `Ecare@2026`. Log in with the phone number or the email.
+
+| Role | Phone | Email | App |
+|---|---|---|---|
+| Administrator | 0900000001 | admin@ecare.test | web |
+| Staff | 0900000002 | staff@ecare.test | web |
+| Doctor | 0900000003 | doctor@ecare.test | web |
+| Nurse | 0900000004 | nurse@ecare.test | mobile |
+| Caregiver | 0900000005 | caregiver@ecare.test | mobile |
+| Elderly | 0900000006 | elderly@ecare.test | mobile |
+| Family Member | 0900000007 | family@ecare.test | mobile |
+
+The repository is public, so these accounts must be changed or locked before any real use.
+
+### Tests
+`.\mvnw.cmd test` runs the unit tests; they need no database. The test that starts the whole application (and runs Flyway on the database in your variables) runs only when `ECARE_DB_TESTS` is `true`.
 
 ### Look at the database (optional)
 In SSMS connect with:
@@ -93,6 +114,29 @@ If you want a private database on your computer (for experiments that must not t
 3. Set `ECARE_DB_HOST` to `localhost` and `ECARE_DB_TRUST_CERT` to `true` (or remove those two variables, `localhost` and `true` are the defaults), open a new terminal and start the back end as in section 4.
 
 To go back to the shared database, set the 4 variables of section 3 again.
+
+**Test a new migration on your local database only (before it is merged).** Keep the shared settings in your saved variables, save the local password once in its own variable `ECARE_LOCAL_DB_PASSWORD`, and override the connection only in the terminal that starts the back end:
+
+```
+$env:ECARE_DB_HOST = 'localhost'
+$env:ECARE_DB_TRUST_CERT = 'true'
+$env:ECARE_DB_PASSWORD = $env:ECARE_LOCAL_DB_PASSWORD
+java -jar target\backend-0.0.1-SNAPSHOT.jar
+```
+
+These overrides end when that terminal is closed.
+
+## 6. Start the web app
+
+Needs Node.js (current LTS). In `05_Development\web`:
+
+```
+copy .env.example .env
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. The back end must be running (section 4). `VITE_API_URL` in `.env` is the back-end address (default `http://localhost:8080`). Only Doctor, Staff and Administrator accounts can log in on the web.
 
 ## Troubleshooting
 

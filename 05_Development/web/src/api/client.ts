@@ -1,0 +1,74 @@
+// Small fetch wrapper for the E-Care REST API.
+// The address comes from VITE_API_URL (see .env.example).
+
+const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080').replace(/\/$/, '')
+const TOKEN_KEY = 'ecare.token'
+
+/** Error from the API. `code` is the back-end error code, e.g. INVALID_CREDENTIALS, or NETWORK_ERROR. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string) {
+    super(code)
+    this.status = status
+    this.code = code
+  }
+}
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
+let unauthorizedHandler: (() => void) | null = null
+
+/** Called when a logged-in request gets 401 (token expired or account locked). */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  /** false for public calls such as login: no token is sent. */
+  auth?: boolean
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const useAuth = options.auth !== false
+  const headers: Record<string, string> = {}
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  const token = getToken()
+  if (useAuth && token) headers.Authorization = `Bearer ${token}`
+
+  let response: Response
+  try {
+    response = await fetch(API_URL + path, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR')
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && useAuth) unauthorizedHandler?.()
+    let code = 'UNKNOWN_ERROR'
+    try {
+      const body = (await response.json()) as { code?: string }
+      if (body.code) code = body.code
+    } catch {
+      // body is not JSON
+    }
+    throw new ApiError(response.status, code)
+  }
+
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}

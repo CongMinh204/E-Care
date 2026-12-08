@@ -1,0 +1,39 @@
+package com.ecare.backend.service;
+
+import com.ecare.backend.entity.AuditLog;
+import com.ecare.backend.repository.AuditLogRepository;
+import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Writes entries to the system audit log (AuditLog). */
+@Service
+@RequiredArgsConstructor
+public class AuditLogService {
+
+    public static final String LOGIN = "LOGIN";
+    public static final String LOGIN_FAILED = "LOGIN_FAILED";
+    public static final String LOGOUT = "LOGOUT";
+
+    private final AuditLogRepository auditLogRepository;
+
+    /**
+     * Saves one entry in its own transaction, so it is kept even when the caller fails afterwards
+     * (for example a failed login that ends with an error response).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void record(Integer actorUserId, String actionType, String targetEntity, Long targetId,
+                       String details, String ipAddress) {
+        AuditLog entry = new AuditLog();
+        entry.setActorUserId(actorUserId);
+        entry.setActionType(actionType);
+        entry.setTargetEntity(targetEntity);
+        entry.setTargetId(targetId);
+        entry.setDetails(details);
+        entry.setIpAddress(ipAddress);
+        entry.setCreatedAt(LocalDateTime.now());
+        auditLogRepository.save(entry);
+    }
+}

@@ -1,10 +1,13 @@
 package com.ecare.backend.exception;
 
+import com.ecare.backend.dto.ApiError;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/** Turns exceptions from controllers into {@link ApiError} responses. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -23,5 +26,11 @@ public class GlobalExceptionHandler {
                 .orElse(ErrorCode.VALIDATION_ERROR.getDefaultMessage());
         return ResponseEntity.status(ErrorCode.VALIDATION_ERROR.getStatus())
                 .body(new ApiError(ErrorCode.VALIDATION_ERROR.name(), message));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(HttpMessageNotReadableException ex) {
+        ErrorCode code = ErrorCode.VALIDATION_ERROR;
+        return ResponseEntity.status(code.getStatus()).body(ApiError.of(code));
     }
 }

@@ -1,5 +1,6 @@
 package com.ecare.backend.exception;
 
+/** Business error that is sent to the client with its {@link ErrorCode}. */
 public class ApiException extends RuntimeException {
 
     private final ErrorCode errorCode;
