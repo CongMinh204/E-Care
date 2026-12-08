@@ -1,5 +1,6 @@
 package com.ecare.backend.controller;
 
+import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.dto.auth.LoginRequest;
 import com.ecare.backend.dto.auth.LoginResponse;
 import com.ecare.backend.dto.auth.UserInfoResponse;
@@ -19,20 +20,37 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** UC-01 Login, UC-02 Logout, and the current user. */
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request, ClientIp.of(http));
+    public ResponseEntity<ApiResponse<LoginResponse>> login(
+            @Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        var auth = authService.login(request, ClientIp.of(http));
+
+        return ResponseEntity.ok(
+                ApiResponse.<LoginResponse>builder()
+                        .success(true)
+                        .message("Login successful")
+                        .payload(auth)
+                        .build()
+        );
     }
 
     @GetMapping("/me")
-    public UserInfoResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
-        return authService.currentUser(user);
+    public ResponseEntity<ApiResponse<UserInfoResponse>> me(@AuthenticationPrincipal AuthenticatedUser user) {
+        var userInfo = authService.currentUser(user);
+
+        return ResponseEntity.ok(
+                ApiResponse.<UserInfoResponse>builder()
+                        .success(true)
+                        .message("Request successful")
+                        .payload(userInfo)
+                        .build()
+        );
     }
 
     @PostMapping("/logout")

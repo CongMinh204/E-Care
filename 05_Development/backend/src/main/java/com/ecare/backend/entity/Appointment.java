@@ -1,24 +1,35 @@
 package com.ecare.backend.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
-import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
+@Entity
+@Table(name = "`Appointment`")
 @Getter
 @Setter
-@Entity
-@Table(name = "Appointment")
+@NoArgsConstructor
 public class Appointment {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "appointment_id", nullable = false)
-    private Integer id;
+    @Column(name = "appointment_id")
+    private Integer appointmentId;
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -30,9 +41,8 @@ public class Appointment {
     @JoinColumn(name = "doctor_id", nullable = false)
     private Doctor doctor;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "scheduled_by")
-    private User scheduledBy;
+    @Column(name = "scheduled_by")
+    private Integer scheduledBy;
 
     @NotNull
     @Column(name = "scheduled_start", nullable = false)
@@ -42,32 +52,28 @@ public class Appointment {
     @Column(name = "scheduled_end", nullable = false)
     private LocalDateTime scheduledEnd;
 
-    // Set by UC-65 Check In Patient (V3 migration); null until the patient is checked in.
+    // Set by UC-65 Check In Patient (V3 migration); null until check-in.
     @Column(name = "check_in_time")
     private LocalDateTime checkInTime;
 
-    @Size(max = 30)
     @NotNull
+    @Size(max = 30)
     @Nationalized
     @Column(name = "status", nullable = false, length = 30)
     private String status;
 
     @Nationalized
-    @Lob
-    @Column(name = "findings")
+    @Column(name = "findings", columnDefinition = "nvarchar(max)")
     private String findings;
 
     @Nationalized
-    @Lob
-    @Column(name = "conclusion")
+    @Column(name = "conclusion", columnDefinition = "nvarchar(max)")
     private String conclusion;
 
     @Nationalized
-    @Lob
-    @Column(name = "frequency_note")
+    @Column(name = "frequency_note", columnDefinition = "nvarchar(max)")
     private String frequencyNote;
 
     @Column(name = "suggested_reexam_date")
     private LocalDate suggestedReexamDate;
-
 }
