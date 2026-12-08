@@ -3,9 +3,12 @@ package com.ecare.backend.service;
 import com.ecare.backend.dto.patient.PatientProfileResponse;
 import com.ecare.backend.dto.patient.PatientSummaryResponse;
 import com.ecare.backend.entity.Patient;
+import com.ecare.backend.entity.User;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.PatientRepository;
+import com.ecare.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +24,9 @@ public class PatientService {
 
     private final PatientRepository patientRepository;
     private final PatientAccessService patientAccessService;
-    private final ClinicalQueryHelper queryHelper;
+    private final UserRepository userRepository;
+    private final DoctorRepository doctorRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public List<PatientSummaryResponse> listPatients(CurrentActor actor, String search, String status) {
@@ -35,7 +41,8 @@ public class PatientService {
         }
 
         List<Integer> userIds = patients.stream().map(Patient::getUserId).distinct().toList();
-        Map<Integer, ClinicalQueryHelper.UserInfo> usersById = queryHelper.findUsersByIds(userIds);
+        Map<Integer, User> usersById = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getUserId, user -> user));
 
         String normalizedSearch = search == null ? null : search.trim().toLowerCase(Locale.ROOT);
         String normalizedStatus = status == null || status.isBlank() ? null : status.trim();
@@ -52,12 +59,12 @@ public class PatientService {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
         patientAccessService.requireCanViewPatient(actor, patient);
 
-        ClinicalQueryHelper.UserInfo userInfo = queryHelper.findUserById(patient.getUserId()).orElse(null);
+        User userInfo = userRepository.findById(patient.getUserId()).orElse(null);
         String doctorName = patient.getResponsibleDoctorId() == null
                 ? null
-                : queryHelper.findDoctorFullName(patient.getResponsibleDoctorId()).orElse(null);
+                : doctorRepository.findDoctorFullName(patient.getResponsibleDoctorId()).orElse(null);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "VIEW_PATIENT_PROFILE",
                 "Patient",
@@ -70,9 +77,9 @@ public class PatientService {
                 patient.getPatientId(),
                 patient.getUserId(),
                 patient.getPatientCode(),
-                userInfo == null ? null : userInfo.fullName(),
-                userInfo == null ? null : userInfo.phone(),
-                userInfo == null ? null : userInfo.email(),
+                userInfo == null ? null : userInfo.getFullName(),
+                userInfo == null ? null : userInfo.getPhone(),
+                userInfo == null ? null : userInfo.getEmail(),
                 patient.getDateOfBirth(),
                 patient.getGender(),
                 patient.getAddress(),
@@ -84,12 +91,12 @@ public class PatientService {
         );
     }
 
-    private PatientSummaryResponse toSummary(Patient patient, ClinicalQueryHelper.UserInfo userInfo) {
+    private PatientSummaryResponse toSummary(Patient patient, User userInfo) {
         return new PatientSummaryResponse(
                 patient.getPatientId(),
                 patient.getPatientCode(),
-                userInfo == null ? null : userInfo.fullName(),
-                userInfo == null ? null : userInfo.phone(),
+                userInfo == null ? null : userInfo.getFullName(),
+                userInfo == null ? null : userInfo.getPhone(),
                 patient.getDateOfBirth(),
                 patient.getGender(),
                 patient.getResponsibleDoctorId(),

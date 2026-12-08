@@ -11,6 +11,7 @@ import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.ChronicConditionRepository;
 import com.ecare.backend.repository.MedicalRecordRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,8 @@ public class MedicalRecordService {
     private final MedicalRecordRepository medicalRecordRepository;
     private final ChronicConditionRepository chronicConditionRepository;
     private final PatientAccessService patientAccessService;
-    private final ClinicalQueryHelper queryHelper;
+    private final AppointmentRepository appointmentRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public MedicalRecordResponse getMedicalRecord(CurrentActor actor, Integer patientId) {
@@ -45,9 +47,9 @@ public class MedicalRecordService {
                 .map(this::toConditionResponse)
                 .toList();
 
-        List<AppointmentSummaryDto> appointments = queryHelper.findRecentAppointments(patientId);
+        List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "VIEW_MEDICAL_RECORD",
                 "MedicalRecord",
@@ -77,7 +79,7 @@ public class MedicalRecordService {
 
         MedicalRecord saved = medicalRecordRepository.save(record);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "UPDATE_MEDICAL_RECORD",
                 "MedicalRecord",
@@ -92,7 +94,7 @@ public class MedicalRecordService {
                         .stream()
                         .map(this::toConditionResponse)
                         .toList();
-        List<AppointmentSummaryDto> appointments = queryHelper.findRecentAppointments(patientId);
+        List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
 
         return toRecordResponse(saved, conditions, appointments);
     }
@@ -123,7 +125,7 @@ public class MedicalRecordService {
 
         ChronicCondition saved = chronicConditionRepository.save(condition);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "CREATE_CHRONIC_CONDITION",
                 "ChronicCondition",
@@ -156,7 +158,7 @@ public class MedicalRecordService {
 
         ChronicCondition saved = chronicConditionRepository.save(condition);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "UPDATE_CHRONIC_CONDITION",
                 "ChronicCondition",

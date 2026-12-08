@@ -3,6 +3,8 @@ package com.ecare.backend.service;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.DoctorRepository;
+import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.PatientRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,7 +17,8 @@ import org.springframework.stereotype.Service;
 public class PatientAccessService {
 
     private final PatientRepository patientRepository;
-    private final ClinicalQueryHelper queryHelper;
+    private final DoctorRepository doctorRepository;
+    private final FamilyLinkRepository familyLinkRepository;
 
     public Patient findPatientOrThrow(Integer patientId) {
         return patientRepository.findById(patientId)
@@ -30,7 +33,7 @@ public class PatientAccessService {
             return;
         }
         if (actor.isDoctor()) {
-            Integer doctorId = queryHelper.findDoctorIdByUserId(actor.userId())
+            Integer doctorId = doctorRepository.findDoctorIdByUserId(actor.userId())
                     .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN));
             if (doctorId.equals(patient.getResponsibleDoctorId())) {
                 return;
@@ -38,7 +41,7 @@ public class PatientAccessService {
             throw new ApiException(ErrorCode.FORBIDDEN, "Doctor is not assigned to this patient");
         }
         if (actor.isFamilyMember()) {
-            if (queryHelper.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId())) {
+            if (familyLinkRepository.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId())) {
                 return;
             }
             throw new ApiException(ErrorCode.FORBIDDEN, "No accepted family link with this patient");
@@ -50,7 +53,7 @@ public class PatientAccessService {
         if (!actor.isDoctor()) {
             throw new ApiException(ErrorCode.FORBIDDEN, "Only the responsible doctor can perform this action");
         }
-        Integer doctorId = queryHelper.findDoctorIdByUserId(actor.userId())
+        Integer doctorId = doctorRepository.findDoctorIdByUserId(actor.userId())
                 .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN, "Doctor profile not found"));
         if (!doctorId.equals(patient.getResponsibleDoctorId())) {
             throw new ApiException(ErrorCode.FORBIDDEN, "Doctor is not the responsible doctor for this patient");
@@ -62,7 +65,7 @@ public class PatientAccessService {
         if (!actor.isDoctor()) {
             throw new ApiException(ErrorCode.FORBIDDEN);
         }
-        return queryHelper.findDoctorIdByUserId(actor.userId())
+        return doctorRepository.findDoctorIdByUserId(actor.userId())
                 .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN, "Doctor profile not found"));
     }
 }

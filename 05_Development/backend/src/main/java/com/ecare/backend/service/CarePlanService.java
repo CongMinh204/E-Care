@@ -8,6 +8,7 @@ import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.CarePlanRepository;
+import com.ecare.backend.repository.DoctorRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,8 @@ public class CarePlanService {
 
     private final CarePlanRepository carePlanRepository;
     private final PatientAccessService patientAccessService;
-    private final ClinicalQueryHelper queryHelper;
+    private final DoctorRepository doctorRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public List<CarePlanResponse> listCarePlans(CurrentActor actor, Integer patientId) {
@@ -37,7 +39,7 @@ public class CarePlanService {
 
         List<CarePlan> plans = carePlanRepository.findByPatientPatientIdOrderByStartDateDesc(patientId);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "VIEW_CARE_PLANS",
                 "Patient",
@@ -68,7 +70,7 @@ public class CarePlanService {
 
         CarePlan saved = carePlanRepository.save(carePlan);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "CREATE_CARE_PLAN",
                 "CarePlan",
@@ -101,7 +103,7 @@ public class CarePlanService {
 
         CarePlan saved = carePlanRepository.save(carePlan);
 
-        queryHelper.recordAudit(
+        auditLogService.record(
                 actor.userId(),
                 "UPDATE_CARE_PLAN",
                 "CarePlan",
@@ -120,7 +122,7 @@ public class CarePlanService {
     }
 
     private CarePlanResponse toResponse(CarePlan plan) {
-        String doctorName = queryHelper.findDoctorFullName(plan.getDoctorId()).orElse(null);
+        String doctorName = doctorRepository.findDoctorFullName(plan.getDoctorId()).orElse(null);
         return new CarePlanResponse(
                 plan.getCarePlanId(),
                 plan.getPatient().getPatientId(),
