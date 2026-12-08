@@ -4,7 +4,7 @@ Read this first in every session. Last updated: 2026-12-08.
 
 ## 0. How to work with Aiden
 
-- The project owner and team leader is **Aiden**. He chats in Vietnamese: **reply in Vietnamese, plain and short** (he often reads on a phone). Documents, code identifiers and code comments are in **English**. The mock-up UI text is Vietnamese.
+- The project owner and team leader is **Aiden**. He chats in Vietnamese: **reply in Vietnamese, plain and short** (he often reads on a phone). Code identifiers and code comments are in **English**. Explanatory and guide files in the repository (`05_Development/SETUP.md`, `05_Development/AUTH.md` and similar) are written in **Vietnamese only**, no English copy. The mock-up UI text is Vietnamese.
 - When you mention a use case, workflow or screen, say plainly what it is about, not only its ID.
 - **Do not commit, push or open a pull request without his approval.** He reviews first and decides. Only he merges into `main`.
 - Do not invent facts about the project. If something is not here or in the SRS, ask.
