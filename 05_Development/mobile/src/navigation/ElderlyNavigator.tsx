@@ -1,0 +1,52 @@
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { AppointmentListScreen } from '../common/AppointmentListScreen'
+import { BookAppointmentScreen } from '../common/BookAppointmentScreen'
+import { HomePlaceholder } from '../common/HomePlaceholder'
+import { ComingSoonScreen } from '../components/ComingSoonScreen'
+import { useI18n } from '../i18n/context'
+import { stackOptions, tabOptions } from './screenOptions'
+import { tabIcon } from './tabIcon'
+
+const Tab = createBottomTabNavigator()
+const Stack = createNativeStackNavigator()
+
+/** Tabs of the mock-up: Home, Medication, Appointments, Services. */
+function ElderlyTabs() {
+  const { t } = useI18n()
+  return (
+    <Tab.Navigator screenOptions={tabOptions}>
+      <Tab.Screen
+        name="Home"
+        component={HomePlaceholder}
+        options={{ title: t('tab.home'), headerShown: false, tabBarIcon: tabIcon('home-outline') }}
+      />
+      <Tab.Screen
+        name="Medication"
+        component={ComingSoonScreen}
+        options={{ title: t('tab.medication'), tabBarIcon: tabIcon('medkit-outline') }}
+      />
+      <Tab.Screen
+        name="Appointments"
+        component={AppointmentListScreen}
+        options={{ title: t('appointment.listTitle'), tabBarLabel: t('tab.appointments'), tabBarIcon: tabIcon('calendar-outline') }}
+      />
+      <Tab.Screen
+        name="Services"
+        component={ComingSoonScreen}
+        options={{ title: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
+      />
+    </Tab.Navigator>
+  )
+}
+
+/** Screens of the elderly user (ND_ mock-ups). */
+export function ElderlyNavigator() {
+  const { t } = useI18n()
+  return (
+    <Stack.Navigator screenOptions={stackOptions}>
+      <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
+    </Stack.Navigator>
+  )
+}

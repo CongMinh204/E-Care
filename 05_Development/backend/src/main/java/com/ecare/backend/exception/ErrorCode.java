@@ -18,6 +18,8 @@ public enum ErrorCode {
     CONFLICT(HttpStatus.CONFLICT, "Operation conflicts with current resource state"),
     DOCTOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Doctor not found"),
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Notification not found"),
+    SLOT_NOT_AVAILABLE(HttpStatus.CONFLICT, "This time slot is no longer available"),
+    PATIENT_TIME_CONFLICT(HttpStatus.CONFLICT, "The patient already has an appointment at this time"),
     SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 

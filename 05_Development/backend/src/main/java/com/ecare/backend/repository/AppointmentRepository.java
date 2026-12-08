@@ -28,4 +28,23 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     List<Appointment> findNotCancelledOverlapping(@Param("doctorUserId") Integer doctorUserId,
                                                   @Param("from") LocalDateTime from,
                                                   @Param("to") LocalDateTime to);
+
+    /** Appointments of a doctor (by doctor id) that are not cancelled and overlap [from, to). */
+    @Query("select a from Appointment a where a.doctor.doctorId = :doctorId and a.status <> 'Cancelled' "
+            + "and a.scheduledStart < :to and a.scheduledEnd > :from")
+    List<Appointment> findDoctorAppointmentsOverlapping(@Param("doctorId") Integer doctorId,
+                                                        @Param("from") LocalDateTime from,
+                                                        @Param("to") LocalDateTime to);
+
+    /** True when the patient already has an appointment (not cancelled) that overlaps [from, to). */
+    @Query("select count(a) > 0 from Appointment a where a.patient.patientId = :patientId "
+            + "and a.status <> 'Cancelled' and a.scheduledStart < :to and a.scheduledEnd > :from")
+    boolean patientHasOverlapping(@Param("patientId") Integer patientId,
+                                  @Param("from") LocalDateTime from,
+                                  @Param("to") LocalDateTime to);
+
+    /** Every appointment of a patient, newest first, with the doctor and the doctor's account loaded. */
+    @Query("select a from Appointment a join fetch a.doctor d join fetch d.user "
+            + "where a.patient.patientId = :patientId order by a.scheduledStart desc")
+    List<Appointment> findAllOfPatient(@Param("patientId") Integer patientId);
 }
