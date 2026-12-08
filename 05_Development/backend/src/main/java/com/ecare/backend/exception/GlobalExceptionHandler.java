@@ -4,6 +4,8 @@ import com.ecare.backend.dto.ApiError;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -17,7 +19,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(code.getStatus()).body(ApiError.of(code));
     }
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    /** Missing or invalid body fields, unreadable JSON, or a parameter of the wrong type (e.g. ?week=abc). */
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class, HandlerMethodValidationException.class})
     public ResponseEntity<ApiError> handleInvalidRequest(Exception ex) {
         ErrorCode code = ErrorCode.VALIDATION_ERROR;
         return ResponseEntity.status(code.getStatus()).body(ApiError.of(code));

@@ -3,9 +3,11 @@ import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { AccountListPage } from '../admin/AccountListPage'
 import { ComingSoon } from '../components/ComingSoon'
 import { PatientListPage } from '../doctor/PatientListPage'
+import { WorkSchedulePage } from '../doctor/WorkSchedulePage'
 import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
 import { LoginPage } from '../guest/LoginPage'
 import { CheckInPage } from '../staff/CheckInPage'
+import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
 import type { WebRole } from '../types/auth'
 import { RequireRole } from './RequireRole'
 import { RootRedirect } from './RootRedirect'
@@ -15,7 +17,9 @@ import { HOME_PATH, MENUS, WEB_ROLES } from './menus'
 /** Screens that are built. Every other menu item shows the "under development" page. */
 const PAGES: Record<string, ReactNode> = {
   [HOME_PATH.DOCTOR]: <PatientListPage />,
+  '/doctor/work-schedule': <WorkSchedulePage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
+  '/staff/doctor-schedules': <DoctorSchedulePage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountListPage />,
 }
 

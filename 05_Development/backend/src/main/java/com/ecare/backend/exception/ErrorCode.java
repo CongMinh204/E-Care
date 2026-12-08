@@ -13,7 +13,10 @@ public enum ErrorCode {
     ACCOUNT_LOCKED(HttpStatus.FORBIDDEN, "This account is locked"),
     WRONG_PLATFORM(HttpStatus.FORBIDDEN, "This account cannot log in on this application"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login required or the session has expired"),
-    FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission for this action");
+    FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission for this action"),
+    DOCTOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Doctor not found"),
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Notification not found"),
+    SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed");
 
     private final HttpStatus status;
     private final String defaultMessage;

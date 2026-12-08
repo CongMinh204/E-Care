@@ -39,7 +39,13 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
     { path: '/doctor/alerts', labelKey: 'menu.doctor.alerts', icon: 'alert' },
     { path: '/doctor/symptom-reports', labelKey: 'menu.doctor.symptomReports', icon: 'message' },
     { path: '/doctor/care-orders', labelKey: 'menu.doctor.careOrders', icon: 'clipboard' },
-    { path: '/doctor/work-schedule', labelKey: 'menu.doctor.workSchedule', icon: 'calendar' },
+    {
+      path: '/doctor/work-schedule',
+      labelKey: 'menu.doctor.workSchedule',
+      icon: 'calendar',
+      titleKey: 'page.doctor.workSchedule.title',
+      subtitleKey: 'page.doctor.workSchedule.subtitle',
+    },
   ],
   STAFF: [
     {
@@ -52,7 +58,13 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
     { path: '/staff/alerts', labelKey: 'menu.staff.alerts', icon: 'alert' },
     { path: '/staff/caregiver-tasks', labelKey: 'menu.staff.caregiverTasks', icon: 'clipboard' },
     { path: '/staff/devices', labelKey: 'menu.staff.devices', icon: 'watch' },
-    { path: '/staff/doctor-schedules', labelKey: 'menu.staff.doctorSchedules', icon: 'calendar' },
+    {
+      path: '/staff/doctor-schedules',
+      labelKey: 'menu.staff.doctorSchedules',
+      icon: 'calendar',
+      titleKey: 'page.staff.doctorSchedules.title',
+      subtitleKey: 'page.staff.doctorSchedules.subtitle',
+    },
     { path: '/staff/reports', labelKey: 'menu.staff.reports', icon: 'chart' },
     { path: '/staff/accounts', labelKey: 'menu.staff.accounts', icon: 'user' },
     { path: '/staff/thresholds', labelKey: 'menu.staff.thresholds', icon: 'sliders' },
