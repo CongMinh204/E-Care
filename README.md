@@ -48,6 +48,73 @@ Web and mobile only talk to the back end through the REST API. They do not share
 
 Run: see [`05_Development/SETUP.md`](05_Development/SETUP.md).
 
+#### API conventions
+
+**1. Versioned URLs**
+
+All application endpoints use the `/api/v1` prefix:
+
+```text
+POST /api/v1/auth/login
+GET  /api/v1/patients
+GET  /api/v1/patients/{patientId}/medical-record
+```
+
+**2. Thin controllers**
+
+Controllers receive and validate requests, call a Service, then build the HTTP
+response. Business rules belong in the Service, not in the Controller. Store
+the Service result in a local variable and use the typed `ApiResponse` builder:
+
+```java
+var record = medicalRecordService.getMedicalRecord(
+        CurrentActor.fromRequest(httpRequest), patientId);
+
+return ResponseEntity.ok(
+        ApiResponse.<MedicalRecordResponse>builder()
+                .success(true)
+                .message("Request successful")
+                .payload(record)
+                .build()
+);
+```
+
+**3. Shared response structure**
+
+- `success`: whether the operation succeeded.
+- `message`: a description of the result.
+- `payload`: the response DTO or list of DTOs, not a JPA entity.
+- `code`: the stable error code for failed requests.
+- `fieldErrors`: validation messages keyed by request field, when applicable.
+- Null fields are omitted from JSON.
+
+**4. Centralized error handling and validation**
+
+Use `GlobalExceptionHandler` and `ErrorCode` instead of repeating `try/catch`
+blocks in each Controller. Validate request DTOs with `@Valid` and constraints
+such as `@NotBlank`, `@NotNull`, and `@Size`. Spring Security errors use the
+same response structure. Web and mobile translate error codes locally rather
+than matching message text.
+
+**5. Meaningful HTTP status codes**
+
+| Status | Meaning |
+|---|---|
+| `200 OK` | Successful read, update, or login |
+| `201 Created` | Resource created |
+| `204 No Content` | Successful logout; no response body |
+| `400 Bad Request` | Invalid request data |
+| `401 Unauthorized` | Missing or invalid authentication |
+| `403 Forbidden` | Access denied |
+| `404 Not Found` | Resource not found |
+| `409 Conflict` | Conflict with the current resource state |
+| `500 Internal Server Error` | Unexpected server failure; no internal details returned |
+
+Do not return HTTP `200` for errors. `/actuator/health` keeps its standard
+unversioned, unwrapped response. See the
+[web API contract](05_Development/web/README.md#e-care-api-response-contract)
+for JSON examples and client-side handling.
+
 ### `web/` and `mobile/`
 
 Both apps put each role's screens in its own folder. The folders match the screen-file prefixes of the mock-up.
