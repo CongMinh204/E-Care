@@ -25,6 +25,11 @@ public class PatientAccessService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Patient not found"));
     }
 
+    /** Backward-compatible alias used by other modules (e.g. SymptomReportService, WatchService). */
+    public void requireCanViewPatient(CurrentActor actor, Patient patient) {
+        requireCanViewPatientProfile(actor, patient);
+    }
+
     /** UC-13 View Patient Profile: Staff, responsible Doctor (BR-01), Accepted Family Member (BR-02), or Elderly (self). */
     public void requireCanViewPatientProfile(CurrentActor actor, Patient patient) {
         if (actor.isStaff()) {
