@@ -1,0 +1,24 @@
+import { apiRequest } from '../client'
+import type {
+  ChronicCondition,
+  CreateChronicConditionRequest,
+  MedicalRecord,
+  UpdateChronicConditionRequest,
+  UpdateMedicalRecordRequest,
+} from '../../types/clinical'
+
+export function fetchMedicalRecord(patientId: string) {
+  return apiRequest<MedicalRecord>(`/api/v1/patients/${patientId}/medical-record`)
+}
+
+export function updateMedicalRecord(patientId: string, body: UpdateMedicalRecordRequest) {
+  return apiRequest<MedicalRecord>(`/api/v1/patients/${patientId}/medical-record`, { method: 'PUT', body })
+}
+
+export function addChronicCondition(patientId: string, body: CreateChronicConditionRequest) {
+  return apiRequest<ChronicCondition>(`/api/v1/patients/${patientId}/chronic-conditions`, { method: 'POST', body })
+}
+
+export function updateChronicCondition(conditionId: number, body: UpdateChronicConditionRequest) {
+  return apiRequest<ChronicCondition>(`/api/v1/chronic-conditions/${conditionId}`, { method: 'PUT', body })
+}
