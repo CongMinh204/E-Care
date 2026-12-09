@@ -2,6 +2,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
 import { BookAppointmentScreen } from '../elderly/BookAppointmentScreen'
+import { CareServicesScreen } from '../elderly/CareServicesScreen'
+import { FamilyLinksScreen } from '../elderly/FamilyLinksScreen'
+import { RequestCareTaskScreen } from '../elderly/RequestCareTaskScreen'
 import AlertsScreen from '../family/AlertsScreen'
 import HomeScreen from '../family/HomeScreen'
 import VitalsScreen from '../family/VitalsScreen'
@@ -35,8 +38,8 @@ function FamilyTabs() {
       />
       <Tab.Screen
         name="Services"
-        component={ComingSoonScreen}
-        options={{ title: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
+        component={CareServicesScreen}
+        options={{ title: 'Dịch vụ chăm sóc', tabBarLabel: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
       />
     </Tab.Navigator>
   )
@@ -50,6 +53,8 @@ export function FamilyNavigator() {
       <Stack.Screen name="Main" component={FamilyTabs} options={{ headerShown: false }} />
       <Stack.Screen name="Appointments" component={AppointmentListScreen} options={{ title: t('appointment.listTitle') }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
+      <Stack.Screen name="RequestCareTask" component={RequestCareTaskScreen} options={{ title: 'Đặt dịch vụ chăm sóc' }} />
+      <Stack.Screen name="FamilyLinks" component={FamilyLinksScreen} options={{ title: 'Liên kết người cao tuổi' }} />
     </Stack.Navigator>
   )
 }

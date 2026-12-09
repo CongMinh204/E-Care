@@ -22,10 +22,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
-    public ResponseEntity<ApiResponse<Void>> handleApiException(ApiException ex) {
+    public ResponseEntity<ApiResponse<Object>> handleApiException(ApiException ex) {
         ErrorCode code = ex.getErrorCode();
-        return ResponseEntity.status(code.getStatus())
-                .body(ApiResponse.failure(code.name(), ex.getMessage()));
+        ApiResponse<Object> body = ApiResponse.builder()
+                .success(false)
+                .code(code.name())
+                .message(ex.getMessage())
+                .payload(ex.getPayload())
+                .build();
+        return ResponseEntity.status(code.getStatus()).body(body);
     }
 
     @Override

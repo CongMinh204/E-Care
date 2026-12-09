@@ -1,0 +1,424 @@
+import { useFocusEffect } from '@react-navigation/native'
+import { useCallback, useState } from 'react'
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
+import {
+  acceptFamilyLink,
+  fetchFamilyLinks,
+  rejectFamilyLink,
+  removeFamilyLink,
+  sendFamilyLinkRequest,
+  type FamilyLinkGroup,
+  type FamilyLinkItem,
+} from '../api/common/familyLinks'
+import { ApiError } from '../api/client'
+import { useAuth } from '../auth/auth-context'
+import { Avatar } from '../components/Avatar'
+import { ErrorBox } from '../components/ErrorBox'
+import { LoadingView } from '../components/LoadingView'
+import { PrimaryButton } from '../components/PrimaryButton'
+import { colors, radius } from '../components/theme'
+import { errorKey, useI18n } from '../i18n/context'
+
+/** ND_LienKet (Elderly) & NN_LienKet (Family Member) — UC-09, UC-11, BR-02. */
+export function FamilyLinksScreen() {
+  const { user } = useAuth()
+  const { t } = useI18n()
+  const isElderly = user?.role === 'ELDERLY'
+
+  const [data, setData] = useState<FamilyLinkGroup | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [phone, setPhone] = useState('')
+  const [relationship, setRelationship] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [actionId, setActionId] = useState<number | null>(null)
+  const [formMsg, setFormMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const load = useCallback(async () => {
+    setLoadError(null)
+    try {
+      const res = await fetchFamilyLinks()
+      setData(res)
+    } catch (e) {
+      setLoadError(e instanceof ApiError ? e.code : 'UNKNOWN')
+    } finally {
+      setLoading(false)
+    }
+  }, [t])
+
+  useFocusEffect(
+    useCallback(() => {
+      void load()
+    }, [load]),
+  )
+
+  const handleSend = async () => {
+    const trimmedPhone = phone.trim()
+    const trimmedRel = relationship.trim()
+    if (!trimmedPhone) {
+      setFormMsg({ ok: false, text: 'Vui lòng nhập số điện thoại.' })
+      return
+    }
+    if (!/^[0-9+\-\s]{8,15}$/.test(trimmedPhone)) {
+      setFormMsg({ ok: false, text: 'Số điện thoại không đúng định dạng.' })
+      return
+    }
+    if (!trimmedRel) {
+      setFormMsg({ ok: false, text: 'Vui lòng nhập mối quan hệ.' })
+      return
+    }
+
+    setSubmitting(true)
+    setFormMsg(null)
+    try {
+      await sendFamilyLinkRequest({ phone: trimmedPhone, relationship: trimmedRel })
+      setPhone('')
+      setRelationship('')
+      setFormMsg({ ok: true, text: 'Đã gửi yêu cầu liên kết. Chờ đối phương xác nhận.' })
+      await load()
+    } catch (e) {
+      const text = e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN')
+      setFormMsg({ ok: false, text })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleAccept = async (item: FamilyLinkItem) => {
+    setActionId(item.id)
+    try {
+      await acceptFamilyLink(item.id)
+      await load()
+    } catch (e) {
+      Alert.alert('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const handleReject = async (item: FamilyLinkItem) => {
+    setActionId(item.id)
+    try {
+      await rejectFamilyLink(item.id)
+      await load()
+    } catch (e) {
+      Alert.alert('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const confirmRemove = (item: FamilyLinkItem, isAccepted: boolean) => {
+    Alert.alert(
+      isAccepted ? 'Hủy liên kết' : 'Hủy yêu cầu',
+      isAccepted
+        ? `Bạn có chắc muốn hủy liên kết với ${item.counterpartName}? Sau khi hủy, người thân sẽ không còn xem được dữ liệu hoặc đặt dịch vụ.`
+        : `Hủy yêu cầu liên kết đã gửi đến ${item.counterpartName}?`,
+      [
+        { text: 'Đóng', style: 'cancel' },
+        {
+          text: 'Xác nhận',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setActionId(item.id)
+              try {
+                await removeFamilyLink(item.id)
+                await load()
+              } catch (e) {
+                Alert.alert('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+              } finally {
+                setActionId(null)
+              }
+            })()
+          },
+        },
+      ],
+    )
+  }
+
+  if (loading && !data) return <LoadingView />
+  if (loadError && !data) return <ErrorBox code={loadError} onRetry={load} />
+
+  const incoming = data?.incomingPending ?? []
+  const outgoing = data?.outgoingPending ?? []
+  const accepted = data?.accepted ?? []
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {/* 1. Incoming requests */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Yêu cầu liên kết đến bạn</Text>
+          {incoming.length > 0 && (
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{incoming.length} mới</Text>
+            </View>
+          )}
+        </View>
+        {incoming.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>Chưa có yêu cầu liên kết nào đến bạn.</Text>
+          </View>
+        ) : (
+          incoming.map((item) => (
+            <View key={item.id} style={styles.card}>
+              <View style={styles.row}>
+                <Avatar name={item.counterpartName} size={42} />
+                <View style={styles.info}>
+                  <Text style={styles.name}>{item.counterpartName}</Text>
+                  <Text style={styles.meta}>
+                    {item.relationship} · {item.counterpartPhone}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.actionRow}>
+                <Pressable
+                  style={[styles.btnPrimary, actionId === item.id && styles.btnDisabled]}
+                  disabled={actionId === item.id}
+                  onPress={() => handleAccept(item)}
+                >
+                  <Text style={styles.btnPrimaryText}>Chấp nhận</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.btnSecondary, actionId === item.id && styles.btnDisabled]}
+                  disabled={actionId === item.id}
+                  onPress={() => handleReject(item)}
+                >
+                  <Text style={styles.btnSecondaryText}>Từ chối</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+
+      {/* 2. Send request form */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Gửi yêu cầu liên kết</Text>
+        <View style={styles.card}>
+          <Text style={styles.label}>
+            {isElderly ? 'Số điện thoại người thân' : 'Số điện thoại người cao tuổi'}
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="Ví dụ: 0900000002"
+            keyboardType="phone-pad"
+            maxLength={20}
+          />
+
+          <Text style={styles.label}>
+            {isElderly ? 'Quan hệ' : 'Quan hệ với người cao tuổi'}
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={relationship}
+            onChangeText={setRelationship}
+            placeholder="Ví dụ: Con trai, Con gái"
+            maxLength={50}
+          />
+
+          {formMsg && (
+            <View style={[styles.msgBox, formMsg.ok ? styles.msgOk : styles.msgErr]}>
+              <Text style={[styles.msgText, formMsg.ok ? styles.msgTextOk : styles.msgTextErr]}>
+                {formMsg.text}
+              </Text>
+            </View>
+          )}
+
+          <PrimaryButton
+            label={submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
+            busy={submitting}
+            onPress={handleSend}
+          />
+          <Text style={styles.hint}>Người kia cần chấp nhận thì liên kết mới có hiệu lực.</Text>
+        </View>
+      </View>
+
+      {/* 3. Outgoing pending requests */}
+      {outgoing.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Đang chờ chấp nhận</Text>
+          {outgoing.map((item) => (
+            <View key={item.id} style={styles.card}>
+              <View style={styles.row}>
+                <Avatar name={item.counterpartName} size={40} />
+                <View style={styles.info}>
+                  <Text style={styles.name}>{item.counterpartName}</Text>
+                  <Text style={styles.meta}>
+                    {item.relationship} · {item.counterpartPhone}
+                  </Text>
+                </View>
+                <View style={styles.pillAmber}>
+                  <Text style={styles.pillAmberText}>Chờ xác nhận</Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.linkDangerBtn}
+                disabled={actionId === item.id}
+                onPress={() => confirmRemove(item, false)}
+              >
+                <Text style={styles.linkDangerText}>Hủy yêu cầu</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* 4. Accepted links */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>
+          {isElderly ? 'Người thân đã liên kết' : 'Người cao tuổi đã liên kết'}
+        </Text>
+        {accepted.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>
+              {isElderly
+                ? 'Chưa có người thân nào được liên kết.'
+                : 'Chưa có người cao tuổi nào được liên kết.'}
+            </Text>
+          </View>
+        ) : (
+          accepted.map((item) => (
+            <View key={item.id} style={styles.card}>
+              <View style={styles.row}>
+                <Avatar name={item.counterpartName} size={42} />
+                <View style={styles.info}>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.name}>{item.counterpartName}</Text>
+                    {item.primaryContact && (
+                      <View style={styles.pillPrimary}>
+                        <Text style={styles.pillPrimaryText}>Liên hệ chính</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.meta}>
+                    {item.relationship} · {item.counterpartPhone}
+                  </Text>
+                </View>
+                <View style={styles.pillGreen}>
+                  <Text style={styles.pillGreenText}>Đã liên kết</Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.linkDangerBtn}
+                disabled={actionId === item.id}
+                onPress={() => confirmRemove(item, true)}
+              >
+                <Text style={styles.linkDangerText}>Hủy liên kết</Text>
+              </Pressable>
+            </View>
+          ))
+        )}
+      </View>
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 16, gap: 20, paddingBottom: 32 },
+  section: { gap: 10 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  countBadge: {
+    backgroundColor: colors.danger,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  countBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    gap: 10,
+  },
+  emptyCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+  },
+  emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  info: { flex: 1, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  name: { fontSize: 15, fontWeight: '700', color: colors.text },
+  meta: { fontSize: 13, color: colors.textMuted },
+  label: { fontSize: 14, fontWeight: '600', color: colors.text },
+  input: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: colors.text,
+  },
+  hint: { fontSize: 12, color: colors.textMuted, textAlign: 'center' },
+  actionRow: { flexDirection: 'row', gap: 10 },
+  btnPrimary: {
+    flex: 1,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  btnPrimaryText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  btnSecondary: {
+    flex: 1,
+    backgroundColor: '#f1f5f9',
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  btnSecondaryText: { color: colors.text, fontWeight: '600', fontSize: 14 },
+  btnDisabled: { opacity: 0.5 },
+  pillGreen: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  pillGreenText: { color: '#15803d', fontSize: 12, fontWeight: '700' },
+  pillAmber: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  pillAmberText: { color: '#b45309', fontSize: 12, fontWeight: '700' },
+  pillPrimary: {
+    backgroundColor: '#dbeafe',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  pillPrimaryText: { color: '#1d4ed8', fontSize: 11, fontWeight: '700' },
+  linkDangerBtn: { alignSelf: 'flex-end', paddingVertical: 4, paddingHorizontal: 6 },
+  linkDangerText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+  msgBox: { borderRadius: radius.md, padding: 10 },
+  msgOk: { backgroundColor: '#dcfce7' },
+  msgErr: { backgroundColor: '#fee2e2' },
+  msgText: { fontSize: 13, fontWeight: '600' },
+  msgTextOk: { color: '#166534' },
+  msgTextErr: { color: '#991b1b' },
+})

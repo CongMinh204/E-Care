@@ -16,6 +16,7 @@ import { CheckInPage } from '../staff/CheckInPage'
 import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
+import TaskCatalogPage from '../staff/TaskCatalogPage'
 import type { WebRole } from '../types/auth'
 import { RequireRole } from './RequireRole'
 import { RootRedirect } from './RootRedirect'
@@ -42,6 +43,7 @@ const PAGES: Record<string, ReactNode> = {
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
+  '/staff/task-catalog': <TaskCatalogPage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountListPage />,
 }
 

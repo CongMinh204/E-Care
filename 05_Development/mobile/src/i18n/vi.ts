@@ -100,6 +100,15 @@ export const vi = {
   'error.DOCTOR_NOT_FOUND': 'Không tìm thấy bác sĩ',
   'error.SLOT_NOT_AVAILABLE': 'Khung giờ này vừa có người đặt. Vui lòng chọn khung giờ khác.',
   'error.PATIENT_TIME_CONFLICT': 'Người khám đã có lịch hẹn khác vào giờ này',
+  'error.USER_NOT_FOUND': 'Không tìm thấy tài khoản với số điện thoại này',
+  'error.FAMILY_LINK_ALREADY_EXISTS': 'Đã tồn tại yêu cầu hoặc liên kết với tài khoản này',
+  'error.INVALID_FAMILY_LINK_TARGET': 'Tài khoản này không thể liên kết với vai trò của bạn',
+  'error.FAMILY_LINK_NOT_FOUND': 'Không tìm thấy yêu cầu liên kết',
+  'error.NOT_LINKED_PATIENT': 'Bạn chưa được liên kết với người cao tuổi này',
+  'error.CAREGIVER_TASK_TYPE_NOT_FOUND': 'Dịch vụ chăm sóc này hiện không còn hoạt động',
+  'error.NO_AVAILABLE_CAREGIVER': 'Hiện đã hết nhân viên chăm sóc rảnh trong khung giờ này',
+  'error.TASK_CANNOT_CANCEL': 'Không thể hủy yêu cầu vì nhân viên đã check-in hoặc đã hoàn thành',
+  'error.INVALID_TASK_STATE': 'Thao tác không hợp lệ ở trạng thái hiện tại',
   'error.UNKNOWN': 'Có lỗi xảy ra, vui lòng thử lại',
 } as const
 

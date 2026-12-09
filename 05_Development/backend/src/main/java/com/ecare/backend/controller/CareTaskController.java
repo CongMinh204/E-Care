@@ -1,0 +1,55 @@
+package com.ecare.backend.controller;
+
+import com.ecare.backend.dto.ApiResponse;
+import com.ecare.backend.dto.caretask.CareTaskResponse;
+import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
+import com.ecare.backend.service.CaregiverTaskService;
+import com.ecare.backend.service.CurrentActor;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Caregiver task endpoints for Elderly and Family Member (UC-28, UC-29, UC-34). */
+@RestController
+@RequestMapping("/api/v1/care-tasks")
+@RequiredArgsConstructor
+public class CareTaskController {
+
+    private final CaregiverTaskService caregiverTaskService;
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<CareTaskResponse>>> list(
+            @RequestParam(required = false) Integer patientId,
+            HttpServletRequest httpRequest) {
+        CurrentActor actor = CurrentActor.fromRequest(httpRequest);
+        List<CareTaskResponse> tasks = caregiverTaskService.listForElderlyOrFamily(patientId, actor);
+        return ResponseEntity.ok(ApiResponse.<List<CareTaskResponse>>builder()
+                .success(true)
+                .message("Request successful")
+                .payload(tasks)
+                .build());
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<CareTaskResponse>> create(
+            @Valid @RequestBody CreateCareTaskRequest request,
+            HttpServletRequest httpRequest) {
+        CurrentActor actor = CurrentActor.fromRequest(httpRequest);
+        CareTaskResponse created = caregiverTaskService.createTask(request, actor);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<CareTaskResponse>builder()
+                        .success(true)
+                        .message("Caregiver task created")
+                        .payload(created)
+                        .build());
+    }
+}

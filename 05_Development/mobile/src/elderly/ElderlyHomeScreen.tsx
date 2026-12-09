@@ -79,6 +79,8 @@ export default function ElderlyHomeScreen({ navigation }: any) {
           onPress={() => navigation.navigate('FallHistory')} />
         <NavButton icon="chatbubble-ellipses-outline" text="Triệu chứng và phản hồi"
           onPress={() => navigation.navigate('SymptomHistory')} />
+        <NavButton icon="people-outline" text="Người thân (Liên kết)"
+          onPress={() => navigation.navigate('FamilyLinks')} />
       </ScrollView>
     </View>
   );

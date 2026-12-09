@@ -1,0 +1,61 @@
+import { apiRequest } from '../client'
+
+export interface ActiveCaregiverTaskType {
+  id: number
+  code: string
+  taskName: string
+  description: string | null
+  estimatedDurationMin: number
+  isActive: boolean
+}
+
+export interface CareTaskItem {
+  id: number
+  patientId: number
+  patientName: string
+  patientCode: string
+  caregiverTaskTypeId: number
+  taskName: string
+  estimatedDurationMin: number
+  requestedByUserId: number
+  assignedCaregiverId: number | null
+  assignedCaregiverName: string | null
+  preferredStart: string
+  preferredEnd: string
+  requestNote: string | null
+  status: 'Requested' | 'Assigned' | 'In Progress' | 'Completed' | 'Cancelled'
+  checkInTime: string | null
+  checkOutTime: string | null
+  taskResult: string | null
+  observations: string | null
+  optionalMeasurements: string | null
+}
+
+export interface CreateCareTaskBody {
+  patientId?: number
+  caregiverTaskTypeId: number
+  preferredStart: string
+  preferredEnd?: string
+  requestNote?: string
+}
+
+export interface NextAvailablePayload {
+  nextAvailableInMinutes: number | null
+  nextAvailableAt: string | null
+}
+
+export function fetchActiveTaskTypes(): Promise<ActiveCaregiverTaskType[]> {
+  return apiRequest<ActiveCaregiverTaskType[]>('/api/v1/caregiver-task-types/active')
+}
+
+export function fetchCareTasks(patientId?: number): Promise<CareTaskItem[]> {
+  const qs = patientId != null ? `?patientId=${patientId}` : ''
+  return apiRequest<CareTaskItem[]>(`/api/v1/care-tasks${qs}`)
+}
+
+export function createCareTask(body: CreateCareTaskBody): Promise<CareTaskItem> {
+  return apiRequest<CareTaskItem>('/api/v1/care-tasks', {
+    method: 'POST',
+    body,
+  })
+}
