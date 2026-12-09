@@ -1,0 +1,156 @@
+package com.ecare.backend.service;
+
+import com.ecare.backend.dto.live.LiveAlert;
+import com.ecare.backend.dto.live.LiveVitals;
+import com.ecare.backend.dto.live.VitalHistoryResponse;
+import com.ecare.backend.dto.live.WatchDashboardResponse;
+import com.ecare.backend.dto.live.WatchDashboardResponse.Accel;
+import com.ecare.backend.dto.live.WatchDashboardResponse.Metric;
+import com.ecare.backend.dto.live.WatchDashboardResponse.WatchPatient;
+import com.ecare.backend.entity.Patient;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.DeviceRepository;
+import com.ecare.backend.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Live data of the watch board read from the serial port (LiveStore).
+ * The board is one device: its Device.device_uid comes from ECARE_SERIAL_DEVICE_UID,
+ * and its patient is the one Staff assigned to that device (BR-20).
+ */
+@Service
+public class WatchService {
+
+    private static final long ONLINE_MS = 5_000;
+    private static final int SPARK_SIZE = 8;
+
+    private final LiveStore store;
+    private final DeviceRepository deviceRepository;
+    private final UserRepository userRepository;
+    private final PatientAccessService patientAccess;
+    private final String deviceUid;
+
+    public WatchService(LiveStore store, DeviceRepository deviceRepository, UserRepository userRepository,
+                        PatientAccessService patientAccess,
+                        @Value("${ecare.serial.device-uid:${ECARE_SERIAL_DEVICE_UID:}}") String deviceUid) {
+        this.store = store;
+        this.deviceRepository = deviceRepository;
+        this.userRepository = userRepository;
+        this.patientAccess = patientAccess;
+        this.deviceUid = deviceUid;
+    }
+
+    @Transactional(readOnly = true)
+    public WatchDashboardResponse dashboard(CurrentActor actor) {
+        Patient patient = watchPatient(actor);
+        LiveVitals v = store.latest();
+        boolean online = v != null && System.currentTimeMillis() - v.receivedAt() < ONLINE_MS;
+        boolean finger = online && v.finger();
+        int bpm = finger ? v.bpm() : 0;
+        int spo2 = finger ? v.spo2() : 0;
+
+        List<LiveStore.Sample> history = store.history();
+        List<LiveStore.Sample> last = history.subList(Math.max(0, history.size() - SPARK_SIZE), history.size());
+        List<LiveAlert> open = store.alerts().stream().filter(a -> "OPEN".equals(a.status)).toList();
+
+        return new WatchDashboardResponse(
+                toWatchPatient(patient),
+                online,
+                finger,
+                v == null ? null : v.receivedAt(),
+                new Metric(bpm, status("hr", bpm), last.stream().map(LiveStore.Sample::bpm).toList()),
+                new Metric(spo2, status("spo2", spo2), last.stream().map(LiveStore.Sample::spo2).toList()),
+                new Accel(online ? v.g() : 0, online ? v.max() : 0),
+                online && v.help(),
+                online && v.fall(),
+                online && v.sos(),
+                open.isEmpty() ? null : open.get(0),
+                open.size());
+    }
+
+    @Transactional(readOnly = true)
+    public VitalHistoryResponse history(CurrentActor actor, String metric) {
+        if (!"hr".equals(metric) && !"spo2".equals(metric)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "metric must be hr or spo2");
+        }
+        watchPatient(actor);
+        List<VitalHistoryResponse.Point> points = store.history().stream()
+                .map(s -> new VitalHistoryResponse.Point(s.t(), "hr".equals(metric) ? s.bpm() : s.spo2()))
+                .toList();
+        return new VitalHistoryResponse(metric, points);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LiveAlert> alerts(CurrentActor actor) {
+        watchPatient(actor);
+        return store.alerts();
+    }
+
+    /** UC-40: only a family member or the doctor acknowledges an alert (BR-14). */
+    @Transactional(readOnly = true)
+    public void acknowledge(CurrentActor actor, long alertId) {
+        if (!actor.isDoctor() && !actor.isFamilyMember()) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        watchPatient(actor);
+        if (!store.acknowledge(alertId)) {
+            throw new ApiException(ErrorCode.ALERT_NOT_FOUND);
+        }
+    }
+
+    /** UC-41: only the responsible doctor resolves an alert (BR-14). */
+    @Transactional(readOnly = true)
+    public void resolve(CurrentActor actor, long alertId, String note) {
+        patientAccess.requireResponsibleDoctor(actor, watchPatient(actor));
+        String text = note == null ? "" : note.trim();
+        if (!store.resolve(alertId, text.length() > 500 ? text.substring(0, 500) : text)) {
+            throw new ApiException(ErrorCode.ALERT_NOT_FOUND);
+        }
+    }
+
+    /** The patient of the watch, after checking the caller may see this patient (BR-21). */
+    private Patient watchPatient(CurrentActor actor) {
+        if (deviceUid == null || deviceUid.isBlank()) {
+            throw new ApiException(ErrorCode.DEVICE_NOT_ASSIGNED);
+        }
+        Patient patient = deviceRepository.findByDeviceUid(deviceUid)
+                .map(d -> d.getPatient())
+                .orElseThrow(() -> new ApiException(ErrorCode.DEVICE_NOT_ASSIGNED));
+        if (patient == null) {
+            throw new ApiException(ErrorCode.DEVICE_NOT_ASSIGNED);
+        }
+        patientAccess.requireCanViewPatient(actor, patient);
+        return patient;
+    }
+
+    private WatchPatient toWatchPatient(Patient patient) {
+        var user = userRepository.findById(patient.getUserId());
+        String name = user.map(u -> u.getFullName()).orElse("");
+        String phone = user.map(u -> u.getPhone()).orElse(null);
+        Integer age = patient.getDateOfBirth() == null ? null
+                : Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears();
+        return new WatchPatient(patient.getPatientId(), patient.getPatientCode(), name, initials(name), age, phone);
+    }
+
+    /** "Nguyễn Thị Lan" -> "NL": first letter of the first and last word. */
+    static String initials(String name) {
+        String[] words = Arrays.stream(name.trim().split("\\s+")).filter(w -> !w.isEmpty()).toArray(String[]::new);
+        if (words.length == 0) return "";
+        String first = words[0].substring(0, 1);
+        return words.length == 1 ? first.toUpperCase() : (first + words[words.length - 1].substring(0, 1)).toUpperCase();
+    }
+
+    private static String status(String metric, int v) {
+        if (v <= 0) return "NONE";
+        if ("hr".equals(metric)) return (v > 120 || v < 50) ? "CRITICAL" : (v > 100 || v < 60) ? "WARNING" : "NORMAL";
+        return v < 90 ? "CRITICAL" : v < 94 ? "WARNING" : "NORMAL";
+    }
+}

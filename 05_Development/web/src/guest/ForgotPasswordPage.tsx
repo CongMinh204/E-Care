@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { requestPasswordReset, resetPassword } from '../api/auth'
+import { requestPasswordReset, resetPassword } from '../api/common/auth'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { PasswordInput } from '../components/PasswordInput'
 import { errorKey, useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
-import './LoginPage.css'
+import '../css/LoginPage.css'
 
 // Same rule as the back end (BR-22): 8+ characters, an uppercase letter, a number, a special character.
 const PASSWORD_RULE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/
