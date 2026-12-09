@@ -9,6 +9,9 @@ and code comments in English. Do not commit, push, or open a pull request withou
 approval. Preserve existing user changes and never write secrets into files or
 responses.
 
+User-facing notification titles and content must use plain Vietnamese for elderly
+users. Keep technical notification type codes and medicine names unchanged.
+
 ## API conventions
 
 These are the current owner-approved API conventions. They supersede the older
