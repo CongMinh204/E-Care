@@ -1,11 +1,12 @@
+/** Medical appointments (UC-10, UC-25). Called by Elderly and Family Member. */
 import type {
   Appointment,
   BookablePatient,
   BookingDoctor,
   CreateAppointmentInput,
   DaySlots,
-} from '../types/appointment'
-import { apiRequest } from './client'
+} from '../../types/appointment'
+import { apiRequest } from '../client'
 
 /** Patients the logged-in user may book for (the elderly user themself, or linked patients of a family member). */
 export function fetchBookablePatients(): Promise<BookablePatient[]> {

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notifications'
+import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from '../api/common/notifications'
 import { Icon } from '../components/Icon'
 import { useI18n } from '../i18n/context'
 import type { NotificationList } from '../types/notification'
-import './NotificationBell.css'
+import '../css/NotificationBell.css'
 
 /** How often the unread count is refreshed while the page is open. */
 const REFRESH_MS = 60_000

@@ -28,6 +28,9 @@ public enum ErrorCode {
     ALREADY_CHECKED_IN(HttpStatus.CONFLICT, "The patient is already checked in for this appointment"),
     CHECK_IN_NOT_TODAY(HttpStatus.CONFLICT, "Only today's appointments can be checked in"),
     REEXAM_DATE_NOT_AFTER_VISIT(HttpStatus.BAD_REQUEST, "The re-examination date must be after the visit"),
+    DEVICE_NOT_ASSIGNED(HttpStatus.NOT_FOUND, "The watch is not registered or not assigned to a patient"),
+    ALERT_NOT_FOUND(HttpStatus.NOT_FOUND, "Alert not found or already handled"),
+    SYMPTOM_REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "Symptom report not found"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 
     private final HttpStatus status;

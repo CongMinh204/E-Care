@@ -49,8 +49,9 @@ E-Care (Elderly Care Center) is a web + mobile platform attached to a **medical 
 | `05_Development/scripts/setup-sqlserver.ps1` | Optional script for a private local SQL Server |
 
 Layout: `05_Development/backend`, `05_Development/web` (Vite), `05_Development/mobile` (Expo), later `05_Development/simulator`.
-- `web/src/`: `app` (router, layouts, role guards), `api`, `components`, `i18n`, `types`, `guest` (guest home, login, reset password), `common` (profile, notifications), `doctor`, `staff`, `admin`.
-- `mobile/src/`: `navigation` (one navigator per role), `api`, `components`, `i18n`, `types`, `auth` (login, reset password, choose account type, register elderly / family), `common`, `elderly`, `family`, `nurse`, `caregiver`.
+- `web/src/`: `app` (router, layouts, role guards), `api`, `components`, `css` (every `.css` file), `i18n`, `types`, `guest` (guest home, login, reset password), `common` (profile, notifications), `doctor`, `staff`, `admin`.
+- `mobile/src/`: `navigation` (one navigator per role), `api`, `components` (styles stay in `StyleSheet` and `components/theme.ts`), `i18n`, `types`, `auth` (login, reset password, choose account type, register elderly / family), `common`, `elderly`, `family`, `nurse`, `caregiver`.
+- `api/` in both apps: `client.ts` (and `tokenStorage.ts` on mobile) at the root; one folder per actor holding the calls that actor makes (`api/doctor` for `/api/v1/doctor/**`, `api/staff` for `/api/v1/staff/**`, later `api/admin`, `api/elderly`, `api/family`, `api/nurse`, `api/caregiver`); `api/common` for calls shared by several roles (login, notifications, catalogs, mobile appointment booking used by Elderly and Family).
 - Screen folders follow the mock-up file prefixes: `Web_`/`Guest_` → web `guest`/`common`; `DR_` doctor, `ST_` staff, `AD_` admin; `Chung_`/`DK_` → mobile `common`/`auth`; `ND_` elderly, `NN_` family, `NS_` nurse, `CG_` caregiver.
 - Back-end address comes from `VITE_API_URL` (web) and `EXPO_PUBLIC_API_URL` (mobile); see each `.env.example`.
 

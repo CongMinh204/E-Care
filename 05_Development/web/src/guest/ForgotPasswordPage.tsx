@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n/context'
-import './LoginPage.css'
+import '../css/LoginPage.css'
 
 /** UC-03 Reset Password (mock-up Web_QuenMatKhau). Not built yet. */
 export function ForgotPasswordPage() {

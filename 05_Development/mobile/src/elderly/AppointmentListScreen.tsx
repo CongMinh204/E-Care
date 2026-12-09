@@ -7,7 +7,7 @@ import {
 } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { fetchAppointments } from "../api/appointments";
+import { fetchAppointments } from "../api/common/appointments";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/auth-context";
 import { Card } from "../components/Card";

@@ -7,7 +7,7 @@ import type { MessageKey } from '../../i18n/vi'
 import { useAuth } from '../auth-context'
 import { HeaderSearchContext } from '../header-search'
 import { MENUS, isWebRole } from '../menus'
-import './WebLayout.css'
+import '../../css/WebLayout.css'
 
 /** Initials of the last two words of a name: "Trần Minh Quân" -> "MQ". */
 function initials(fullName: string): string {

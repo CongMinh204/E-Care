@@ -2,7 +2,7 @@ import { useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
 import { SHIFT_TYPES, type ShiftType } from '../types/workSchedule'
 import { cellKey, toIsoDate, weekDays } from './week'
-import './WeekScheduleGrid.css'
+import '../css/WeekScheduleGrid.css'
 
 /** Hours of each shift, the same as ShiftType in the back end. */
 const SHIFT_HOURS: Record<ShiftType, string> = {

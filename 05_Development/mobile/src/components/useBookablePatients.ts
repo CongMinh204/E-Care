@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchBookablePatients } from '../api/appointments'
+import { fetchBookablePatients } from '../api/common/appointments'
 import { ApiError } from '../api/client'
 import type { BookablePatient } from '../types/appointment'
 

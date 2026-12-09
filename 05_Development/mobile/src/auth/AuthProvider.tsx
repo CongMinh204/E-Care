@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import * as authApi from '../api/auth'
+import * as authApi from '../api/common/auth'
 import { ApiError, setRequestToken, setUnauthorizedHandler } from '../api/client'
 import { loadToken, saveToken } from '../api/tokenStorage'
 import { isMobileRole, type UserInfo } from '../types/auth'

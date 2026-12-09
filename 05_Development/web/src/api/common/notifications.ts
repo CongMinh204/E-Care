@@ -1,5 +1,5 @@
-import type { NotificationList } from '../types/notification'
-import { apiRequest } from './client'
+import type { NotificationList } from '../../types/notification'
+import { apiRequest } from '../client'
 
 /** UC-47: newest notifications of the logged-in user and the unread count. */
 export function fetchNotifications(limit = 20): Promise<NotificationList> {

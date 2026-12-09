@@ -1,11 +1,11 @@
-import type { LoginResponse, UserInfo } from '../types/auth'
-import { apiRequest } from './client'
+import type { LoginResponse, UserInfo } from '../../types/auth'
+import { apiRequest } from '../client'
 
 /** UC-01 Login. identifier = phone number or email. */
 export function login(identifier: string, password: string): Promise<LoginResponse> {
   return apiRequest<LoginResponse>('/api/v1/auth/login', {
     method: 'POST',
-    body: { identifier, password, platform: 'MOBILE' },
+    body: { identifier, password, platform: 'WEB' },
     auth: false,
   })
 }

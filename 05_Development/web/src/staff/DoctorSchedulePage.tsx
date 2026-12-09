@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../api/client'
-import { fetchDoctorWeek, fetchDoctors, saveDoctorWeek } from '../api/workSchedule'
+import { fetchDoctorWeek, fetchDoctors, saveDoctorWeek } from '../api/staff/doctorSchedules'
 import { normalizeSearch, useHeaderSearch } from '../app/header-search'
 import { Icon } from '../components/Icon'
 import { WeekNav } from '../components/WeekNav'

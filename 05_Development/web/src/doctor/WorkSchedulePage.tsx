@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
-import { fetchMyWeek } from '../api/workSchedule'
+import { fetchMyWeek } from '../api/doctor/workSchedule'
 import { Icon } from '../components/Icon'
 import { WeekNav } from '../components/WeekNav'
 import { WeekScheduleGrid } from '../components/WeekScheduleGrid'

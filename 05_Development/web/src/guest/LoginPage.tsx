@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon'
 import { errorKey, useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
 import type { WebRole } from '../types/auth'
-import './LoginPage.css'
+import '../css/LoginPage.css'
 
 /** The page asked before login, if the role may open it; otherwise the role's home screen. */
 function targetAfterLogin(role: WebRole, from: unknown): string {
