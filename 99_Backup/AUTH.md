@@ -47,7 +47,7 @@ Yêu cầu đăng nhập có kèm `platform` (`WEB` hoặc `MOBILE`). Tài kho�
 1. Người dùng nhập số điện thoại hoặc email và mật khẩu. Web gọi `POST /api/auth/login` với `{identifier, password, platform}`.
 2. `SecurityConfig` cho phép URL này đi qua mà không cần token.
 3. `AuthService` kiểm tra **theo thứ tự**:
-   1. **Tài khoản.** Có chữ `@` thì là email (không phân biệt hoa thường), ngược lại là số điện thoại (bỏ khoảng trắng, dấu chấm, gạch ngang, ngoặc). Nếu một email thuộc nhiều tài khoản thì từ chối (`EMAIL_NOT_UNIQUE`), người dùng phải đăng nhập bằng số điện thoại.
+   1. **Tài khoản.** Có chữ `@` thì là email (không phân biệt hoa thường), ngược lại là số điện thoại (bỏ khoảng trắng, dấu chấm, gạch ngang, ngoặc). Email là duy nhất (có thể để trống), nên một email chỉ thuộc một tài khoản.
    2. **Mật khẩu.** So với mã băm BCrypt trong `User.password_hash`. Khi tài khoản không tồn tại, hệ thống vẫn so với một mã băm giả, để thời gian phản hồi bằng nhau.
    3. **Trạng thái.** Phải là `Active`; `Locked` trả `ACCOUNT_LOCKED`.
    4. **Nền tảng.** Phải khớp vai trò, nếu không trả `WRONG_PLATFORM`.
@@ -59,7 +59,6 @@ Trạng thái khóa và nền tảng chỉ được báo cho người **đã đ�
 | Kết quả | HTTP | `code` |
 |---|---|---|
 | Sai tài khoản hoặc mật khẩu | 401 | `INVALID_CREDENTIALS` |
-| Email dùng chung cho nhiều tài khoản | 409 | `EMAIL_NOT_UNIQUE` |
 | Tài khoản bị khóa | 403 | `ACCOUNT_LOCKED` |
 | Vai trò không được dùng nền tảng này | 403 | `WRONG_PLATFORM` |
 | Bỏ trống ô hoặc JSON sai | 400 | `VALIDATION_ERROR` |
