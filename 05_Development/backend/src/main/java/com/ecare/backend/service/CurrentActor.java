@@ -29,6 +29,10 @@ public record CurrentActor(Integer userId, String role, String ipAddress) {
         return "Family Member".equalsIgnoreCase(role);
     }
 
+    public boolean isNurse() {
+        return "Nurse".equalsIgnoreCase(role);
+    }
+
     /** Builds the actor from the logged-in user that the JWT filter put in the security context. */
     public static CurrentActor fromRequest(HttpServletRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
