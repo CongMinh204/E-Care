@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { requestPasswordReset, resetPassword } from '../api/auth'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
+import { PasswordInput } from '../components/PasswordInput'
 import { errorKey, useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
 import './LoginPage.css'
@@ -146,35 +147,23 @@ export function ForgotPasswordPage() {
               </div>
               <div className="field">
                 <label htmlFor="forgot-password">{t('forgot.newPassword')}</label>
-                <div className="field-input">
-                  <span className="field-icon">
-                    <Icon name="lock" />
-                  </span>
-                  <input
-                    id="forgot-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={submitting}
-                  />
-                </div>
+                <PasswordInput
+                  id="forgot-password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={submitting}
+                />
               </div>
               <div className="field">
                 <label htmlFor="forgot-confirm">{t('forgot.confirmPassword')}</label>
-                <div className="field-input">
-                  <span className="field-icon">
-                    <Icon name="lock" />
-                  </span>
-                  <input
-                    id="forgot-confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    disabled={submitting}
-                  />
-                </div>
+                <PasswordInput
+                  id="forgot-confirm"
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  disabled={submitting}
+                />
               </div>
               <div className="login-subtitle">{t('forgot.passwordRule')}</div>
               {error && (

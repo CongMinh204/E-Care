@@ -13,6 +13,8 @@ export const vi = {
   'login.password': 'Mật khẩu',
   'login.passwordPlaceholder': 'Nhập mật khẩu',
   'login.forgot': 'Quên mật khẩu?',
+  'password.show': 'Hiện mật khẩu',
+  'password.hide': 'Ẩn mật khẩu',
   'login.submit': 'Đăng nhập',
   'login.submitting': 'Đang đăng nhập…',
   'login.empty': 'Vui lòng nhập email hoặc số điện thoại và mật khẩu.',

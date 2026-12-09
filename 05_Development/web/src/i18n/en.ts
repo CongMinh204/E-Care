@@ -15,6 +15,8 @@ export const en: Record<MessageKey, string> = {
   'login.password': 'Password',
   'login.passwordPlaceholder': 'Enter your password',
   'login.forgot': 'Forgot password?',
+  'password.show': 'Show password',
+  'password.hide': 'Hide password',
   'login.submit': 'Log in',
   'login.submitting': 'Logging in…',
   'login.empty': 'Please enter your email or phone number and your password.',
