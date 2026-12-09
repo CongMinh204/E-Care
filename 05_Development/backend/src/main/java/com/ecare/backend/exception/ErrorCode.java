@@ -27,6 +27,7 @@ public enum ErrorCode {
     NOT_CHECKED_IN(HttpStatus.CONFLICT, "The patient has not been checked in for this appointment"),
     ALREADY_CHECKED_IN(HttpStatus.CONFLICT, "The patient is already checked in for this appointment"),
     CHECK_IN_NOT_TODAY(HttpStatus.CONFLICT, "Only today's appointments can be checked in"),
+    REEXAM_DATE_NOT_AFTER_VISIT(HttpStatus.BAD_REQUEST, "The re-examination date must be after the visit"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 
     private final HttpStatus status;

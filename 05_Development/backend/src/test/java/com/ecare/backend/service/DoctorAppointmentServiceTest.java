@@ -150,6 +150,6 @@ class DoctorAppointmentServiceTest {
         assertThatThrownBy(() -> service.saveCareNote(doctorUser, APPOINTMENT_ID,
                 new SaveCareNoteRequest("note", LocalDate.of(2026, 12, 1)), null))
                 .isInstanceOf(ApiException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
+                .extracting("errorCode").isEqualTo(ErrorCode.REEXAM_DATE_NOT_AFTER_VISIT);
     }
 }

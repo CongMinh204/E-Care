@@ -111,7 +111,7 @@ public class DoctorAppointmentService {
         }
         LocalDate reexam = request.suggestedReexamDate();
         if (reexam != null && !reexam.isAfter(appointment.getScheduledStart().toLocalDate())) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "The re-examination date must be after the visit");
+            throw new ApiException(ErrorCode.REEXAM_DATE_NOT_AFTER_VISIT);
         }
         appointment.setFrequencyNote(request.frequencyNote().trim());
         appointment.setSuggestedReexamDate(reexam);

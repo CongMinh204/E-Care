@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchCaregiverTaskTypes, fetchMyAppointment, recordResult, saveCareNote } from '../api/appointments'
-import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { ageOf, badgeKey, badgeOf, dateOf, initials, timeOf } from '../components/appointment'
 import '../components/appointment.css'
-import { errorKey, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorText, useI18n } from '../i18n/context'
+import { vi, type MessageKey } from '../i18n/vi'
 import type { CaregiverTaskTypeOption, DoctorAppointmentDetail } from '../types/appointment'
 
-function codeOf(err: unknown): string {
-  return err instanceof ApiError ? err.code : 'UNKNOWN'
+/** Vietnamese/English name of a caregiver service; a name without a translation is shown as stored. */
+function serviceName(t: (key: MessageKey) => string, name: string): string {
+  const key = `service.${name}`
+  return key in vi ? t(key as MessageKey) : name
 }
 
 type Tab = 'result' | 'note'
@@ -22,7 +23,7 @@ type Gender = 'Male' | 'Female' | 'Other'
 interface Loaded {
   id: number
   detail: DoctorAppointmentDetail | null
-  error: string | null
+  error: unknown
 }
 
 /**
@@ -46,7 +47,7 @@ export function AppointmentDetailPage() {
         if (!cancelled) setLoaded({ id, detail, error: null })
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoaded({ id, detail: null, error: codeOf(err) })
+        if (!cancelled) setLoaded({ id, detail: null, error: err })
       })
     return () => {
       cancelled = true
@@ -66,7 +67,7 @@ export function AppointmentDetailPage() {
     return (
       <>
         {back}
-        <div className="appt-message error">{t(errorKey(current.error ?? 'UNKNOWN'))}</div>
+        <div className="appt-message error">{errorText(t, current.error)}</div>
       </>
     )
   }
@@ -133,7 +134,7 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
 
   const handleSave = async () => {
     if (!findings.trim() || !conclusion.trim()) {
-      setError('result.required')
+      setError(t('result.required'))
       return
     }
     if (!window.confirm(t('result.confirm'))) return
@@ -147,7 +148,7 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
       onSaved(await recordResult(a.appointmentId, fullFindings, conclusion.trim()))
       setSaved(true)
     } catch (err) {
-      setError(errorKey(codeOf(err)))
+      setError(errorText(t, err))
     } finally {
       setSaving(false)
     }
@@ -186,7 +187,7 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
     right = (
       <div className="card">
         <h2 className="appt-card-title">{t('result.title')}</h2>
-        {error && <div className="appt-error">{t(error as MessageKey)}</div>}
+        {error && <div className="appt-error">{error}</div>}
         <div className="appt-form">
           <label>
             {t('result.findings')}
@@ -282,8 +283,10 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
   const [services, setServices] = useState<Set<number>>(new Set())
   const [reason, setReason] = useState('')
   const [types, setTypes] = useState<CaregiverTaskTypeOption[] | null>(null)
+  const [typesError, setTypesError] = useState<unknown>(null)
+  const [typesAttempt, setTypesAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<MessageKey | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const completed = a.status === 'Completed'
 
@@ -292,15 +295,21 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
     let cancelled = false
     fetchCaregiverTaskTypes()
       .then((list) => {
-        if (!cancelled) setTypes(list)
+        if (!cancelled) {
+          setTypes(list)
+          setTypesError(null)
+        }
       })
-      .catch(() => {
-        if (!cancelled) setTypes([])
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setTypes([])
+          setTypesError(err)
+        }
       })
     return () => {
       cancelled = true
     }
-  }, [completed])
+  }, [completed, typesAttempt])
 
   if (!completed) {
     return (
@@ -323,7 +332,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
 
   const handleSave = async () => {
     // The table keeps one text column for the note: every part is written as a labelled line.
-    const serviceNames = (types ?? []).filter((s) => services.has(s.id)).map((s) => s.taskName)
+    const serviceNames = (types ?? []).filter((s) => services.has(s.id)).map((s) => serviceName(t, s.taskName))
     const lines = [
       frequency && `${t('note.frequency')}: ${t(frequency)}`,
       extra.trim() && `${t('note.extra')}: ${extra.trim()}`,
@@ -331,7 +340,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
       reason.trim() && `${t('note.reason')}: ${reason.trim()}`,
     ].filter(Boolean)
     if (lines.length === 0) {
-      setError('note.required')
+      setError(t('note.required'))
       return
     }
     setSaving(true)
@@ -346,7 +355,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
       setServices(new Set())
       setReason('')
     } catch (err) {
-      setError(errorKey(codeOf(err)))
+      setError(errorText(t, err))
     } finally {
       setSaving(false)
     }
@@ -369,7 +378,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
         </div>
       )}
       {saved && <div className="appt-success">{t('note.saved')}</div>}
-      {error && <div className="appt-error">{t(error)}</div>}
+      {error && <div className="appt-error">{error}</div>}
       <div className="appt-columns">
         <div className="card">
           <h2 className="appt-card-title">{t('note.title')}</h2>
@@ -411,7 +420,22 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
               <Icon name="heart" size={18} />
               {t('note.servicesInfo')}
             </div>
-            {types === null ? (
+            {typesError !== null ? (
+              <div className="appt-error">
+                {t('note.servicesError')}: {errorText(t, typesError)}{' '}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setTypes(null)
+                    setTypesError(null)
+                    setTypesAttempt((n) => n + 1)
+                  }}
+                >
+                  {t('note.retry')}
+                </button>
+              </div>
+            ) : types === null ? (
               <div className="appt-muted">{t('common.loading')}</div>
             ) : types.length === 0 ? (
               <div className="appt-muted">{t('note.servicesEmpty')}</div>
@@ -419,7 +443,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
               types.map((s) => (
                 <label key={s.id} className="appt-check">
                   <input type="checkbox" checked={services.has(s.id)} onChange={() => toggleService(s.id)} />
-                  {s.taskName}
+                  {serviceName(t, s.taskName)}
                 </label>
               ))
             )}
