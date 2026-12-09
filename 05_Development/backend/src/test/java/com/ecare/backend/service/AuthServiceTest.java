@@ -1,7 +1,6 @@
 package com.ecare.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -20,7 +19,6 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.JwtService;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,7 +80,7 @@ class AuthServiceTest {
     @Test
     void staffLogsInWithEmailIgnoringCase() {
         User staff = account(2, UserRole.STAFF, UserStatus.Active);
-        when(userRepository.findAllByEmailIgnoreCase("Staff@Ecare.test")).thenReturn(List.of(staff));
+        when(userRepository.findByEmailIgnoreCase("Staff@Ecare.test")).thenReturn(Optional.of(staff));
 
         LoginResponse response = authService.login(new LoginRequest(" Staff@Ecare.test ", PASSWORD, Platform.WEB), IP);
 
@@ -148,18 +146,6 @@ class AuthServiceTest {
         ErrorCode code = errorOf(() -> authService.login(new LoginRequest("0900000003", PASSWORD, Platform.MOBILE), IP));
 
         assertThat(code).isEqualTo(ErrorCode.WRONG_PLATFORM);
-    }
-
-    @Test
-    void emailSharedBySeveralAccountsAsksForPhone() {
-        when(userRepository.findAllByEmailIgnoreCase("shared@ecare.test"))
-                .thenReturn(List.of(account(3, UserRole.DOCTOR, UserStatus.Active),
-                        account(4, UserRole.NURSE, UserStatus.Active)));
-
-        assertThatThrownBy(() -> authService.login(new LoginRequest("shared@ecare.test", PASSWORD, Platform.WEB), IP))
-                .isInstanceOf(ApiException.class)
-                .extracting(ex -> ((ApiException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.EMAIL_NOT_UNIQUE);
     }
 
     @Test

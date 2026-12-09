@@ -10,7 +10,6 @@ import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.security.JwtService;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -86,11 +85,7 @@ public class AuthService {
     private Optional<User> findAccount(String identifier) {
         String value = identifier.trim();
         if (value.contains("@")) {
-            List<User> users = userRepository.findAllByEmailIgnoreCase(value);
-            if (users.size() > 1) {
-                throw new ApiException(ErrorCode.EMAIL_NOT_UNIQUE);
-            }
-            return users.stream().findFirst();
+            return userRepository.findByEmailIgnoreCase(value);
         }
         return userRepository.findByPhone(normalizePhone(value));
     }
