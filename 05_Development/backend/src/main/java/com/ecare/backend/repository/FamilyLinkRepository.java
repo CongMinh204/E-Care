@@ -1,12 +1,12 @@
 package com.ecare.backend.repository;
 
 import com.ecare.backend.entity.FamilyLink;
+import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 
 public interface FamilyLinkRepository extends JpaRepository<FamilyLink, Integer> {
 
@@ -24,4 +24,13 @@ public interface FamilyLinkRepository extends JpaRepository<FamilyLink, Integer>
               and fl.status = 'Accepted'
             """)
     List<User> findAcceptedFamilyMemberUsers(@Param("patientId") Integer patientId);
+
+    /** Patients linked to a family member (by the family member's user id) with an accepted link. */
+    @Query("""
+            select fl.patient from FamilyLink fl
+            where fl.familyMember.user.userId = :userId
+              and fl.status = 'Accepted'
+            order by fl.patient.patientId
+            """)
+    List<Patient> findAcceptedPatients(@Param("userId") Integer userId);
 }
