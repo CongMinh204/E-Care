@@ -8,7 +8,7 @@ Back end, trong `backend/src/main/java/com/ecare/backend/`:
 
 | File | Làm gì |
 |---|---|
-| `controller/AuthController.java` | Nhận 3 yêu cầu: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` |
+| `controller/AuthController.java` | Nhận các yêu cầu: `login`, `me`, `logout`, `forgot-password`, `reset-password` (đường dẫn `/api/v1/auth/...`) |
 | `service/AuthService.java` | Logic đăng nhập: tìm tài khoản, kiểm tra mật khẩu, trạng thái, nền tảng |
 | `security/JwtService.java` | Tạo và kiểm tra token đăng nhập (JWT, HS256) |
 | `security/JwtAuthenticationFilter.java` | Chạy ở **mọi** yêu cầu, đọc token và xác định ai đang gọi |
@@ -18,7 +18,10 @@ Back end, trong `backend/src/main/java/com/ecare/backend/`:
 | `entity/UserRole.java` | 7 vai trò; mỗi vai trò thuộc web hoặc mobile |
 | `entity/User.java`, `entity/AuditLog.java` | Ánh xạ bảng `User` và `AuditLog` |
 | `repository/UserRepository.java` | Tìm tài khoản theo số điện thoại hoặc email |
-| `service/AuditLogService.java` | Ghi nhật ký `LOGIN`, `LOGIN_FAILED`, `LOGOUT` |
+| `service/PasswordResetService.java` | Quên mật khẩu (UC-03): tạo mã OTP, kiểm tra mã, đổi mật khẩu |
+| `service/OtpSender.java` | Gửi mã OTP: email cho nhân viên và người nhà; người cao tuổi dùng SMS (chưa nối, hiện chỉ ghi vào log) |
+| `entity/PasswordResetToken.java`, `repository/PasswordResetTokenRepository.java` | Bảng `PasswordResetToken`: mã (dạng băm), hạn dùng, đã dùng chưa, số lần nhập sai |
+| `service/AuditLogService.java` | Ghi nhật ký `LOGIN`, `LOGIN_FAILED`, `LOGOUT`, `PASSWORD_RESET_REQUEST`, `PASSWORD_RESET`, `PASSWORD_RESET_FAILED` |
 | `exception/ErrorCode.java`, `GlobalExceptionHandler.java` | Trả lỗi dạng `{"code": "...", "message": "..."}` |
 
 Web, trong `web/src/`:
@@ -26,6 +29,7 @@ Web, trong `web/src/`:
 | File | Làm gì |
 |---|---|
 | `guest/LoginPage.tsx` | Màn đăng nhập (mock-up `Web_DangNhap`) |
+| `guest/ForgotPasswordPage.tsx` | Màn quên mật khẩu 2 bước: xin mã, rồi nhập mã và mật khẩu mới |
 | `api/client.ts`, `api/auth.ts` | Gọi back end, tự gắn token, lưu token trong trình duyệt |
 | `app/AuthProvider.tsx`, `app/auth-context.ts` | Giữ thông tin "ai đang đăng nhập"; kiểm tra token đã lưu lúc mở trang |
 | `app/RequireRole.tsx` | Chặn vào trang sai vai trò |
@@ -115,6 +119,10 @@ Web kiểm tra vai trò chỉ để thuận tiện cho người dùng; back end 
 | `ECARE_JWT_SECRET` | Khóa ký token, ít nhất 32 ký tự, bí mật | để trống: mỗi lần khởi động tạo khóa ngẫu nhiên, nên khởi động lại là mọi người phải đăng nhập lại |
 | `ECARE_JWT_EXPIRATION_MINUTES` | Thời gian đăng nhập có hiệu lực | `480` (8 giờ) |
 | `ECARE_CORS_ORIGINS` | Địa chỉ web được phép gọi API (ngăn cách bằng dấu phẩy) | `http://localhost:5173` |
+| `ECARE_MAIL_HOST` | Máy chủ gửi email (Gmail: `smtp.gmail.com`) | để trống: không gửi email, mã OTP chỉ được ghi vào log của back end (dùng khi phát triển) |
+| `ECARE_MAIL_PORT` | Cổng SMTP | `587` |
+| `ECARE_MAIL_USERNAME`, `ECARE_MAIL_PASSWORD` | Tài khoản gửi và mật khẩu (Gmail: dùng "mật khẩu ứng dụng", bí mật) | để trống |
+| `ECARE_MAIL_FROM` | Địa chỉ người gửi hiện trong email (Gmail: trùng tài khoản gửi) | để trống |
 
 ## 8. Nhật ký hệ thống (AuditLog)
 
@@ -128,9 +136,31 @@ Web kiểm tra vai trò chỉ để thuận tiện cho người dùng; back end 
 
 Migration `V4` thêm mỗi vai trò một tài khoản để phát triển, danh sách nằm trong [SETUP.md](SETUP.md). Repository là public, nên phải đổi hoặc khóa các tài khoản này trước khi dùng thật.
 
-## 10. Chưa làm
+## 10. Quên mật khẩu bằng mã OTP (UC-03)
 
-- Quên mật khẩu (UC-03) và đổi mật khẩu (UC-04).
+Hai bước, đều **không cần đăng nhập**:
+
+1. **Xin mã:** `POST /api/v1/auth/forgot-password` với `{identifier}` (số điện thoại hoặc email).
+   - Lúc nào cũng trả cùng một câu "nếu tài khoản tồn tại, mã đã được gửi", để không ai dò được tài khoản nào có thật.
+   - Tài khoản có thật và đang `Active`: tạo mã 6 chữ số ngẫu nhiên, lưu **bản băm BCrypt** vào `PasswordResetToken.token_code` (không lưu mã gốc), hạn 10 phút, rồi gửi.
+   - Kênh gửi theo vai trò: **nhân viên và người nhà gửi qua email**; **người cao tuổi gửi SMS** (SMS thật chưa nối, hiện mã chỉ được ghi vào log back end).
+   - Muốn gửi lại phải chờ 60 giây. Mã mới thay mã cũ.
+2. **Đổi mật khẩu:** `POST /api/v1/auth/reset-password` với `{identifier, otp, newPassword}`.
+   - Mật khẩu mới phải đúng BR-22 (ít nhất 8 ký tự, có chữ hoa, số, ký tự đặc biệt).
+   - Mã sai, hết hạn, đã dùng hay tài khoản không có đều trả cùng một lỗi `INVALID_OTP` (400).
+   - Mỗi mã chỉ được nhập sai tối đa 5 lần (cột `failed_attempts`, migration V6), sau đó mã bị vô hiệu dù nhập đúng.
+   - Đúng thì lưu mật khẩu mới, đánh dấu mã đã dùng.
+
+Thông số (mã 6 số, 10 phút, 5 lần sai, 60 giây) là hằng số trong `PasswordResetService.java`.
+
+**Chạy thử khi chưa có email:** để trống `ECARE_MAIL_HOST`, bấm "Quên mật khẩu" rồi tìm trong log của back end dòng `Reset code for user ... DEV ONLY, code: 123456`. Đây chỉ dùng khi phát triển: ở bản chạy thật, mã không được hiện trong log.
+
+**Lưu ý:** token đăng nhập đã cấp trước khi đổi mật khẩu vẫn dùng được đến khi hết hạn (hệ thống chưa có cách thu hồi token). Tài khoản nhân viên và người nhà cần có email thì mới nhận được mã.
+
+## 11. Chưa làm
+
+- Gửi SMS thật cho người cao tuổi (UC-03) và đổi mật khẩu khi đã đăng nhập (UC-04).
+- Màn tạo tài khoản (UC-06, UC-64) và đăng ký (UC-08) phải bắt buộc nhập email với nhân viên và người nhà, vì mã OTP gửi qua email.
 - Làm mới token (refresh) và hủy token ở máy chủ.
 - Các màn hình quản lý tài khoản (UC-06, UC-64) và màn nhật ký hệ thống (UC-51).
 - Đăng nhập trên mobile (API đã nhận `platform: MOBILE`).

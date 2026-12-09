@@ -52,6 +52,7 @@ Sau đó đóng terminal và mở terminal **mới** (và khởi động lại V
 | `ECARE_JWT_SECRET` | Khóa ký token đăng nhập (tùy chọn, bí mật, ít nhất 32 ký tự) | để trống: mỗi lần khởi động tạo khóa ngẫu nhiên, nên khởi động lại là mọi người phải đăng nhập lại |
 | `ECARE_JWT_EXPIRATION_MINUTES` | Thời gian đăng nhập có hiệu lực (tùy chọn) | mặc định `480` (8 giờ) |
 | `ECARE_CORS_ORIGINS` | Địa chỉ web được phép gọi API (tùy chọn, ngăn cách bằng dấu phẩy) | mặc định `http://localhost:5173` |
+| `ECARE_MAIL_HOST`, `ECARE_MAIL_PORT`, `ECARE_MAIL_USERNAME`, `ECARE_MAIL_PASSWORD`, `ECARE_MAIL_FROM` | Gửi email mã OTP quên mật khẩu (tùy chọn; mật khẩu là bí mật). Gmail: `smtp.gmail.com`, cổng `587`, dùng "mật khẩu ứng dụng" | để trống: không gửi email, mã OTP chỉ hiện trong log của back end (xem `AUTH.md` mục 10) |
 
 ## 4. Chạy back end
 
