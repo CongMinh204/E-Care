@@ -1,4 +1,4 @@
-// Types matching the back-end DTOs of /api/auth (LoginResponse, UserInfoResponse).
+// Types matching the back-end DTOs of /api/v1/auth (LoginResponse, UserInfoResponse).
 
 export type Role =
   | 'ELDERLY'
