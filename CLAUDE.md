@@ -89,7 +89,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - Administrator creates Staff; Staff create Doctor, Nurse and Caregiver; Elderly and Family Member self-register. The role is set at creation and cannot be changed (BR-03).
 - Each role has its own table linked 1-1 to `User` (`Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Staff`). No Administrator table: it is a role value in `User` only.
 - Password rule **BR-22**: at least 8 characters with an uppercase letter, a number and a special character.
-- Login (UC-01) by phone number or email. Email is not unique in the database: if an email belongs to several accounts the login is refused (`EMAIL_NOT_UNIQUE`) and the user must use the phone number. Checks in order: account exists, password, status Active, platform.
+- Login (UC-01) by phone number or email. Email is optional but, when given, **unique** (like the phone number; `UQ_User_email` from V5, upper/lower case ignored). Checks in order: account exists, password, status Active, platform.
 - Audit log for login: `LOGIN`, `LOGIN_FAILED` (only for an existing account, because `AuditLog.actor_user_id` is NOT NULL), `LOGOUT`.
 - Accounts are locked, not deleted; Staff/Admin "reset password" gives a temporary password shown once (decided, not built yet).
 

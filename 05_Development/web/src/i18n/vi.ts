@@ -18,7 +18,6 @@ export const vi = {
   'login.empty': 'Vui lòng nhập email hoặc số điện thoại và mật khẩu.',
 
   'error.INVALID_CREDENTIALS': 'Email, số điện thoại hoặc mật khẩu không đúng.',
-  'error.EMAIL_NOT_UNIQUE': 'Email này dùng cho nhiều tài khoản. Vui lòng đăng nhập bằng số điện thoại.',
   'error.ACCOUNT_LOCKED': 'Tài khoản đã bị khóa. Vui lòng liên hệ trung tâm.',
   'error.WRONG_PLATFORM': 'Tài khoản này dùng trên ứng dụng di động E-Care, không đăng nhập trên web.',
   'error.VALIDATION_ERROR': 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.',

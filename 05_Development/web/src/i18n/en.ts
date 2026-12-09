@@ -20,7 +20,6 @@ export const en: Record<MessageKey, string> = {
   'login.empty': 'Please enter your email or phone number and your password.',
 
   'error.INVALID_CREDENTIALS': 'Wrong email, phone number or password.',
-  'error.EMAIL_NOT_UNIQUE': 'This email belongs to several accounts. Please log in with your phone number.',
   'error.ACCOUNT_LOCKED': 'This account is locked. Please contact the center.',
   'error.WRONG_PLATFORM': 'This account uses the E-Care mobile app and cannot log in on the web.',
   'error.VALIDATION_ERROR': 'Some information is not valid, please check it.',
