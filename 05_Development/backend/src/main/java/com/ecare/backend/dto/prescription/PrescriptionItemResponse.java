@@ -1,0 +1,22 @@
+package com.ecare.backend.dto.prescription;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class PrescriptionItemResponse {
+
+    private Integer itemId;
+    private String medicineName;
+    private String dosage;
+    private String unit;
+    private Integer frequencyPerDay;
+    private String scheduleTimes;
+    private Integer durationDays;
+    private String instructions;
+}

@@ -1,0 +1,334 @@
+package com.ecare.backend.service;
+
+import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
+import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
+import com.ecare.backend.dto.prescription.PrescriptionResponse;
+import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
+import com.ecare.backend.entity.Appointment;
+import com.ecare.backend.entity.MedicationDose;
+import com.ecare.backend.entity.Patient;
+import com.ecare.backend.entity.Prescription;
+import com.ecare.backend.entity.PrescriptionItem;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.AppointmentRepository;
+import com.ecare.backend.repository.DoctorRepository;
+import com.ecare.backend.repository.FamilyLinkRepository;
+import com.ecare.backend.repository.MedicationDoseRepository;
+import com.ecare.backend.repository.PatientRepository;
+import com.ecare.backend.repository.PrescriptionItemRepository;
+import com.ecare.backend.repository.PrescriptionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class PrescriptionServiceTest {
+
+    @Mock
+    private PrescriptionRepository prescriptionRepository;
+    @Mock
+    private PrescriptionItemRepository prescriptionItemRepository;
+    @Mock
+    private MedicationDoseRepository medicationDoseRepository;
+    @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
+    private DoctorRepository doctorRepository;
+    @Mock
+    private PatientRepository patientRepository;
+    @Mock
+    private FamilyLinkRepository familyLinkRepository;
+    @Mock
+    private AuditLogService auditLogService;
+
+    private PrescriptionService prescriptionService;
+
+    @BeforeEach
+    void setUp() {
+        PatientAccessService accessService = new PatientAccessService(
+                patientRepository, doctorRepository, familyLinkRepository);
+        prescriptionService = new PrescriptionService(
+                prescriptionRepository,
+                prescriptionItemRepository,
+                medicationDoseRepository,
+                appointmentRepository,
+                doctorRepository,
+                accessService,
+                auditLogService
+        );
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void responsibleDoctorCreatesPrescriptionAndGeneratesMedicationDoses() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Booked", LocalDateTime.of(2026, 12, 8, 9, 0));
+
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> {
+            Prescription p = inv.getArgument(0);
+            p.setPrescriptionId(55);
+            return p;
+        });
+        when(prescriptionItemRepository.save(any(PrescriptionItem.class))).thenAnswer(inv -> {
+            PrescriptionItem item = inv.getArgument(0);
+            item.setItemId(77);
+            return item;
+        });
+
+        PrescriptionItemRequest itemReq = PrescriptionItemRequest.builder()
+                .medicineName("Amlodipine")
+                .dosage("5")
+                .unit("mg")
+                .frequencyPerDay(2)
+                .scheduleTimes("20:00, 08:00")
+                .durationDays(3)
+                .instructions("After meal")
+                .build();
+
+        CreatePrescriptionRequest req = CreatePrescriptionRequest.builder()
+                .patientId(1)
+                .appointmentId(100)
+                .diagnosis("Hypertension")
+                .startDate(LocalDate.of(2026, 12, 9))
+                .endDate(LocalDate.of(2026, 12, 11))
+                .items(List.of(itemReq))
+                .build();
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        PrescriptionResponse res = prescriptionService.createPrescription(doctor, req);
+
+        assertThat(res.getPrescriptionId()).isEqualTo(55);
+        assertThat(res.getStatus()).isEqualTo("Active");
+        assertThat(res.getItems()).hasSize(1);
+        assertThat(res.getItems().getFirst().getScheduleTimes()).isEqualTo("08:00,20:00");
+
+        ArgumentCaptor<List<MedicationDose>> dosesCaptor = ArgumentCaptor.forClass(List.class);
+        verify(medicationDoseRepository).saveAll(dosesCaptor.capture());
+        List<MedicationDose> generated = dosesCaptor.getValue();
+        assertThat(generated).hasSize(6); // 3 days * 2 doses/day
+        assertThat(generated).allSatisfy(d -> assertThat(d.getStatus()).isEqualTo("Pending"));
+        assertThat(generated.getFirst().getScheduledAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 8, 0));
+
+        verify(auditLogService).record(
+                eq(300), eq("CREATE_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
+    }
+
+    @Test
+    void nonResponsibleDoctorCannotCreatePrescription() {
+        Patient patient = samplePatient(1, 10);
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(301)).thenReturn(Optional.of(99));
+
+        CreatePrescriptionRequest req = CreatePrescriptionRequest.builder()
+                .patientId(1)
+                .appointmentId(100)
+                .startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(3).build()))
+                .build();
+
+        CurrentActor otherDoctor = new CurrentActor(301, "Doctor", "127.0.0.1");
+
+        assertThatThrownBy(() -> prescriptionService.createPrescription(otherDoctor, req))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+    }
+
+    @Test
+    void createPrescriptionRejectsUncheckedInBookedAppointment() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Booked", null);
+
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+
+        CreatePrescriptionRequest req = CreatePrescriptionRequest.builder()
+                .patientId(1)
+                .appointmentId(100)
+                .startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(3).build()))
+                .build();
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+
+        assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CONFLICT);
+    }
+
+    @Test
+    void createPrescriptionRejectsMismatchedFrequencyAndScheduleTimes() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Completed", LocalDateTime.of(2026, 12, 8, 9, 0));
+
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+
+        CreatePrescriptionRequest req = CreatePrescriptionRequest.builder()
+                .patientId(1)
+                .appointmentId(100)
+                .startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .frequencyPerDay(2).scheduleTimes("08:00").durationDays(3).build()))
+                .build();
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+
+        assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.VALIDATION_ERROR);
+    }
+
+    @Test
+    void updatePrescriptionPreservesHistoricalItemsAndDeletesUnusedItems() {
+        Patient patient = samplePatient(1, 10);
+        Prescription existing = Prescription.builder()
+                .prescriptionId(55)
+                .patient(patient)
+                .doctorId(10)
+                .appointmentId(100)
+                .startDate(LocalDate.now())
+                .status("Active")
+                .build();
+        PrescriptionItem itemWithHistory = PrescriptionItem.builder().itemId(71).prescription(existing).build();
+        PrescriptionItem itemWithoutHistory = PrescriptionItem.builder().itemId(72).prescription(existing).build();
+
+        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(existing));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
+        when(prescriptionItemRepository.findByPrescriptionPrescriptionId(55))
+                .thenReturn(List.of(itemWithHistory, itemWithoutHistory));
+        when(medicationDoseRepository.existsByPrescriptionItemItemId(71)).thenReturn(true);
+        when(medicationDoseRepository.existsByPrescriptionItemItemId(72)).thenReturn(false);
+        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(prescriptionItemRepository.save(any(PrescriptionItem.class))).thenAnswer(inv -> {
+            PrescriptionItem item = inv.getArgument(0);
+            item.setItemId(73);
+            return item;
+        });
+
+        UpdatePrescriptionRequest req = UpdatePrescriptionRequest.builder()
+                .diagnosis("Updated diagnosis")
+                .startDate(LocalDate.now().plusDays(1))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .medicineName("Losartan").dosage("50").unit("mg")
+                        .frequencyPerDay(1).scheduleTimes("09:00").durationDays(2).build()))
+                .build();
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        PrescriptionResponse res = prescriptionService.updatePrescription(doctor, 55, req);
+
+        assertThat(res.getDiagnosis()).isEqualTo("Updated diagnosis");
+        verify(medicationDoseRepository)
+                .deleteFutureDoses(
+                        eq(55), eq("Pending"), any(LocalDateTime.class));
+        verify(prescriptionItemRepository, never()).delete(itemWithHistory);
+        verify(prescriptionItemRepository).delete(itemWithoutHistory);
+        verify(auditLogService).record(
+                eq(300), eq("UPDATE_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
+    }
+
+    @Test
+    void stopPrescriptionCancelsFuturePendingDosesAndMarksCancelled() {
+        Patient patient = samplePatient(1, 10);
+        Prescription existing = Prescription.builder()
+                .prescriptionId(55)
+                .patient(patient)
+                .doctorId(10)
+                .appointmentId(100)
+                .startDate(LocalDate.of(2026, 12, 8))
+                .status("Active")
+                .build();
+
+        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(existing));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
+        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(prescriptionItemRepository.findByPrescriptionPrescriptionId(55)).thenReturn(List.of());
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        PrescriptionResponse res = prescriptionService.stopPrescription(doctor, 55);
+
+        assertThat(res.getStatus()).isEqualTo("Cancelled");
+        verify(medicationDoseRepository)
+                .deleteFutureDoses(
+                        eq(55), eq("Pending"), any(LocalDateTime.class));
+        verify(auditLogService).record(
+                eq(300), eq("STOP_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
+    }
+
+    @Test
+    void stopPrescriptionRejectsAlreadyCancelledPrescription() {
+        Patient patient = samplePatient(1, 10);
+        Prescription cancelled = Prescription.builder()
+                .prescriptionId(55)
+                .patient(patient)
+                .doctorId(10)
+                .appointmentId(100)
+                .startDate(LocalDate.of(2026, 12, 8))
+                .status("Cancelled")
+                .build();
+
+        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(cancelled));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+
+        assertThatThrownBy(() -> prescriptionService.stopPrescription(doctor, 55))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CONFLICT);
+    }
+
+    private Patient samplePatient(int id, int doctorId) {
+        return Patient.builder()
+                .patientId(id)
+                .userId(101)
+                .responsibleDoctorId(doctorId)
+                .patientCode("PT-001")
+                .dateOfBirth(LocalDate.of(1950, 5, 10))
+                .gender("Male")
+                .status("Active")
+                .build();
+    }
+
+    private Appointment sampleAppointment(int id, Patient patient, String status, LocalDateTime checkInTime) {
+        Appointment a = new Appointment();
+        a.setAppointmentId(id);
+        a.setPatient(patient);
+        a.setStatus(status);
+        a.setCheckInTime(checkInTime);
+        return a;
+    }
+}
