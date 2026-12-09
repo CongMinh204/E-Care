@@ -1,8 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useState } from 'react'
 import {
-  Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +21,7 @@ import {
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/auth-context'
 import { Avatar } from '../components/Avatar'
+import { confirmAction, showNotice } from '../components/dialogs'
 import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
@@ -35,6 +36,7 @@ export function FamilyLinksScreen() {
 
   const [data, setData] = useState<FamilyLinkGroup | null>(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [phone, setPhone] = useState('')
@@ -52,8 +54,14 @@ export function FamilyLinksScreen() {
       setLoadError(e instanceof ApiError ? e.code : 'UNKNOWN')
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }, [t])
+
+  const onRefresh = () => {
+    setRefreshing(true)
+    void load()
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -99,7 +107,7 @@ export function FamilyLinksScreen() {
       await acceptFamilyLink(item.id)
       await load()
     } catch (e) {
-      Alert.alert('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+      showNotice('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
     } finally {
       setActionId(null)
     }
@@ -111,38 +119,32 @@ export function FamilyLinksScreen() {
       await rejectFamilyLink(item.id)
       await load()
     } catch (e) {
-      Alert.alert('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+      showNotice('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
     } finally {
       setActionId(null)
     }
   }
 
   const confirmRemove = (item: FamilyLinkItem, isAccepted: boolean) => {
-    Alert.alert(
+    confirmAction(
       isAccepted ? 'Hủy liên kết' : 'Hủy yêu cầu',
       isAccepted
         ? `Bạn có chắc muốn hủy liên kết với ${item.counterpartName}? Sau khi hủy, người thân sẽ không còn xem được dữ liệu hoặc đặt dịch vụ.`
         : `Hủy yêu cầu liên kết đã gửi đến ${item.counterpartName}?`,
-      [
-        { text: 'Đóng', style: 'cancel' },
-        {
-          text: 'Xác nhận',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setActionId(item.id)
-              try {
-                await removeFamilyLink(item.id)
-                await load()
-              } catch (e) {
-                Alert.alert('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
-              } finally {
-                setActionId(null)
-              }
-            })()
-          },
-        },
-      ],
+      () => {
+        void (async () => {
+          setActionId(item.id)
+          try {
+            await removeFamilyLink(item.id)
+            await load()
+          } catch (e) {
+            showNotice('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+          } finally {
+            setActionId(null)
+          }
+        })()
+      },
+      'Xác nhận',
     )
   }
 
@@ -154,7 +156,11 @@ export function FamilyLinksScreen() {
   const accepted = data?.accepted ?? []
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
       {/* 1. Incoming requests */}
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

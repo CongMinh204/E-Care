@@ -12,12 +12,12 @@ import {
   type NursingCareOrderItem,
 } from '../api/doctor/careOrders'
 import { errorMessage, useI18n } from '../i18n/context'
-import { Chip, IconPlus } from '../staff/StaffUi'
+import '../css/doctor.css'
 
 const ORDER_TYPES = [
-  'Đo chỉ số sinh tồn',
   'Tiêm',
   'Thay băng',
+  'Đo chỉ số sinh tồn',
   'Hỗ trợ uống thuốc',
   'Khác',
 ]
@@ -46,13 +46,20 @@ function formatDateTime(iso: string | null): string {
   )}:${pad2(d.getMinutes())}`
 }
 
-function orderStatusBadge(item: NursingCareOrderItem): { label: string; tone: 'blue' | 'amber' | 'green' } {
-  if (item.status === 'Completed') return { label: 'Hoàn tất', tone: 'green' }
-  if (item.checkInTime) return { label: 'Đang thực hiện', tone: 'amber' }
-  return { label: 'Đang mở', tone: 'blue' }
+function orderStatusMeta(
+  item: NursingCareOrderItem,
+): { label: string; cls: 'dr-chip--green' | 'dr-chip--amber' | 'dr-chip--blue' } {
+  if (item.status === 'Completed') return { label: 'Hoàn tất', cls: 'dr-chip--green' }
+  if (item.checkInTime) return { label: 'Đang thực hiện', cls: 'dr-chip--blue' }
+  return { label: 'Đang mở', cls: 'dr-chip--amber' }
 }
 
-/** DR_TaoYLenh — Doctor creates nursing care orders & views recent orders (UC-58). */
+function formatNurseName(name: string | null): string {
+  if (!name) return '—'
+  return name.startsWith('ĐD.') ? name : `ĐD. ${name}`
+}
+
+/** DR_TaoYLenh — Doctor creates nursing care orders & tracks recent orders (UC-58). */
 export default function CareOrdersPage() {
   const { t } = useI18n()
   const [patients, setPatients] = useState<DoctorPatientOption[]>([])
@@ -60,7 +67,7 @@ export default function CareOrdersPage() {
   const [loading, setLoading] = useState(true)
 
   const defaultStart = new Date(Date.now() + 30 * 60_000)
-  const defaultEnd = new Date(defaultStart.getTime() + 45 * 60_000)
+  const defaultEnd = new Date(defaultStart.getTime() + 60 * 60_000)
 
   const [patientId, setPatientId] = useState<string>('')
   const [orderTitle, setOrderTitle] = useState('')
@@ -102,6 +109,19 @@ export default function CareOrdersPage() {
       alive = false
     }
   }, [t])
+
+  const handleStartChange = (nextStart: string) => {
+    setScheduledStart(nextStart)
+    if (nextStart) {
+      const startDate = new Date(nextStart)
+      if (!Number.isNaN(startDate.getTime())) {
+        const endDate = new Date(scheduledEnd)
+        if (Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+          setScheduledEnd(toDatetimeLocal(new Date(startDate.getTime() + 60 * 60_000)))
+        }
+      }
+    }
+  }
 
   const openDetail = async (id: number) => {
     setDetailLoading(true)
@@ -151,7 +171,7 @@ export default function CareOrdersPage() {
       })
       setMsg({
         ok: true,
-        text: `Đã tạo y lệnh và tự phân công điều dưỡng: ${created.assignedNurseName ?? 'Điều dưỡng trung tâm'}.`,
+        text: `Đã tạo y lệnh và tự phân công ${formatNurseName(created.assignedNurseName)}.`,
       })
       setOrderTitle('')
       setInstructions('')
@@ -179,17 +199,17 @@ export default function CareOrdersPage() {
   }
 
   return (
-    <div className="st-page">
-      <div className="st-split">
-        {/* Left: Create care order form */}
-        <form className="st-card st-panel" onSubmit={handleSubmit}>
-          <h3 style={{ margin: 0 }}>Tạo y lệnh chăm sóc</h3>
+    <div className="dr-page">
+      <div className="dr-orders-grid">
+        {/* Left card: Create nursing care order */}
+        <form className="dr-orders-card" onSubmit={handleSubmit}>
+          <h3 className="dr-orders-card__title">Tạo y lệnh chăm sóc</h3>
 
-          <div className="st-field">
+          <div className="dr-orders-field">
             <label htmlFor="order-patient">Bệnh nhân</label>
             <select
               id="order-patient"
-              className="st-input"
+              className="dr-orders-select"
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
             >
@@ -202,11 +222,11 @@ export default function CareOrdersPage() {
             </select>
           </div>
 
-          <div className="st-field">
+          <div className="dr-orders-field">
             <label htmlFor="order-title">Tiêu đề</label>
             <input
               id="order-title"
-              className="st-input"
+              className="dr-orders-input"
               value={orderTitle}
               onChange={(e) => setOrderTitle(e.target.value)}
               placeholder="Ví dụ: Đo chỉ số buổi tối"
@@ -214,11 +234,11 @@ export default function CareOrdersPage() {
             />
           </div>
 
-          <div className="st-field">
+          <div className="dr-orders-field">
             <label htmlFor="order-type">Loại y lệnh</label>
             <select
               id="order-type"
-              className="st-input"
+              className="dr-orders-select"
               value={orderType}
               onChange={(e) => setOrderType(e.target.value)}
             >
@@ -230,192 +250,220 @@ export default function CareOrdersPage() {
             </select>
           </div>
 
-          <div className="st-field">
+          <div className="dr-orders-field">
             <label htmlFor="order-instructions">Hướng dẫn cho điều dưỡng</label>
             <textarea
               id="order-instructions"
-              className="st-input"
-              rows={3}
+              className="dr-orders-textarea"
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Mô tả chi tiết y lệnh, lưu ý chuyên môn..."
+              placeholder="Hướng dẫn thực hiện..."
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div className="st-field">
+          <div className="dr-orders-time-grid">
+            <div className="dr-orders-field">
               <label htmlFor="order-start">Bắt đầu</label>
               <input
                 id="order-start"
                 type="datetime-local"
-                className="st-input"
+                className="dr-orders-input"
                 value={scheduledStart}
-                onChange={(e) => setScheduledStart(e.target.value)}
+                onChange={(e) => handleStartChange(e.target.value)}
               />
             </div>
-            <div className="st-field">
+            <div className="dr-orders-field">
               <label htmlFor="order-end">Kết thúc</label>
               <input
                 id="order-end"
                 type="datetime-local"
-                className="st-input"
+                className="dr-orders-input"
                 value={scheduledEnd}
                 onChange={(e) => setScheduledEnd(e.target.value)}
               />
             </div>
           </div>
 
-          <label className="st-check">
-            <input
-              type="checkbox"
-              checked={requiresVitals}
-              onChange={(e) => setRequiresVitals(e.target.checked)}
-            />
-            Cần đo chỉ số sinh tồn
-          </label>
+          <div className="dr-orders-checks">
+            <label className="dr-orders-check">
+              <input
+                type="checkbox"
+                checked={requiresVitals}
+                onChange={(e) => setRequiresVitals(e.target.checked)}
+              />
+              <span>Cần đo chỉ số sinh tồn</span>
+            </label>
+            <label className="dr-orders-check">
+              <input
+                type="checkbox"
+                checked={requiresMedAdmin}
+                onChange={(e) => setRequiresMedAdmin(e.target.checked)}
+              />
+              <span>Cần ghi nhận cho thuốc</span>
+            </label>
+          </div>
 
-          <label className="st-check">
-            <input
-              type="checkbox"
-              checked={requiresMedAdmin}
-              onChange={(e) => setRequiresMedAdmin(e.target.checked)}
-            />
-            Cần ghi nhận cho thuốc
-          </label>
-
-          <div
-            style={{
-              background: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              color: '#1e40af',
-              borderRadius: 8,
-              padding: '8px 10px',
-              fontSize: 13,
-            }}
-          >
+          <div className="dr-orders-hint">
             Hệ thống tự phân công điều dưỡng đang rảnh vào khung giờ này.
           </div>
 
           {msg && (
-            <div className={`st-msg ${msg.ok ? 'st-msg--ok' : 'st-msg--err'}`}>{msg.text}</div>
+            <div className={`dr-orders-msg ${msg.ok ? 'dr-orders-msg--ok' : 'dr-orders-msg--err'}`}>
+              {msg.text}
+            </div>
           )}
 
-          <button type="submit" className="st-btn st-btn--block" disabled={submitting}>
-            <IconPlus /> {submitting ? 'Đang tạo y lệnh...' : 'Tạo y lệnh'}
+          <button type="submit" className="dr-btn dr-orders-submit" disabled={submitting}>
+            <span>+</span>
+            <span>{submitting ? 'Đang tạo y lệnh...' : 'Tạo y lệnh'}</span>
           </button>
         </form>
 
-        {/* Right: Recent care orders table + detail */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="st-card st-table-wrap">
-            <div style={{ padding: '14px 16px', borderBottom: '1px solid #e2e8f0' }}>
-              <h3 style={{ margin: 0 }}>Y lệnh gần đây</h3>
+        {/* Right column: Recent care orders table + selected order detail */}
+        <div className="dr-orders-right">
+          <div className="dr-orders-card">
+            <div className="dr-section__head">
+              <h3 className="dr-orders-card__title">Y lệnh gần đây</h3>
+              <span className="dr-foot">{orders.length} y lệnh</span>
             </div>
-            <table className="st-table">
-              <thead>
-                <tr>
-                  <th>Y lệnh</th>
-                  <th>Bệnh nhân</th>
-                  <th>Điều dưỡng</th>
-                  <th>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading && (
+
+            <div className="dr-orders-table-box dr-table-wrap">
+              <table className="dr-table">
+                <thead>
                   <tr>
-                    <td colSpan={4} className="st-empty">
-                      {t('common.loading')}
-                    </td>
+                    <th>Y lệnh</th>
+                    <th>Bệnh nhân</th>
+                    <th>Điều dưỡng</th>
+                    <th>Trạng thái</th>
                   </tr>
-                )}
-                {!loading &&
-                  orders.map((item) => {
-                    const badge = orderStatusBadge(item)
-                    return (
-                      <tr
-                        key={item.id}
-                        onClick={() => openDetail(item.id)}
-                        style={{
-                          cursor: 'pointer',
-                          backgroundColor: selected?.id === item.id ? '#eff6ff' : undefined,
-                        }}
-                      >
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{item.orderTitle}</div>
-                          <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {item.orderType} · {formatDateTime(item.scheduledStart)}
-                          </div>
-                        </td>
-                        <td>
-                          <div>{item.patientName}</div>
-                          <div style={{ fontSize: 12, color: '#64748b' }}>{item.patientCode}</div>
-                        </td>
-                        <td>{item.assignedNurseName ?? '—'}</td>
-                        <td>
-                          <Chip tone={badge.tone}>{badge.label}</Chip>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                {!loading && orders.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="st-empty">
-                      Chưa có y lệnh chăm sóc nào.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {loading && (
+                    <tr>
+                      <td colSpan={4} className="dr-empty">
+                        {t('common.loading')}
+                      </td>
+                    </tr>
+                  )}
+                  {!loading &&
+                    orders.map((item) => {
+                      const st = orderStatusMeta(item)
+                      const active = selected?.id === item.id
+                      return (
+                        <tr
+                          key={item.id}
+                          onClick={() => openDetail(item.id)}
+                          className={`dr-orders-row ${active ? 'dr-orders-row--active' : ''}`}
+                        >
+                          <td>
+                            <div className="dr-orders-title-cell">{item.orderTitle}</div>
+                            <div className="dr-orders-sub-cell">
+                              {item.orderType} · {formatDateTime(item.scheduledStart)}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{item.patientName}</div>
+                            <div className="dr-orders-sub-cell">{item.patientCode}</div>
+                          </td>
+                          <td>{formatNurseName(item.assignedNurseName)}</td>
+                          <td>
+                            <span className={`dr-chip ${st.cls}`}>
+                              <i />
+                              {st.label}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  {!loading && orders.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="dr-empty">
+                        Chưa có y lệnh chăm sóc nào.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           {selected && (
-            <div className="st-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ margin: 0 }}>Kết quả thực hiện: {selected.orderTitle}</h3>
-                <button type="button" className="st-link" onClick={() => setSelected(null)}>
+            <div className="dr-orders-card">
+              <div className="dr-section__head">
+                <h3 className="dr-orders-card__title">Chi tiết y lệnh: {selected.orderTitle}</h3>
+                <button
+                  type="button"
+                  className="dr-btn dr-btn--soft"
+                  style={{ height: 32, padding: '0 12px', fontSize: 13 }}
+                  onClick={() => setSelected(null)}
+                >
                   Đóng
                 </button>
               </div>
+
               {detailLoading ? (
-                <div>{t('common.loading')}</div>
+                <div className="dr-empty">{t('common.loading')}</div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
-                  <div>
-                    <strong>Bệnh nhân:</strong> {selected.patientName} ({selected.patientCode})
+                <>
+                  <div className="dr-orders-detail-grid">
+                    <div>
+                      <div className="dr-orders-detail-label">Bệnh nhân</div>
+                      <div>
+                        {selected.patientName} ({selected.patientCode})
+                      </div>
+                    </div>
+                    <div>
+                      <div className="dr-orders-detail-label">Điều dưỡng phụ trách</div>
+                      <div>{formatNurseName(selected.assignedNurseName)}</div>
+                    </div>
+                    <div>
+                      <div className="dr-orders-detail-label">Check-in</div>
+                      <div>{formatDateTime(selected.checkInTime)}</div>
+                    </div>
+                    <div>
+                      <div className="dr-orders-detail-label">Check-out</div>
+                      <div>{formatDateTime(selected.checkOutTime)}</div>
+                    </div>
                   </div>
-                  <div>
-                    <strong>Điều dưỡng:</strong> {selected.assignedNurseName ?? '—'}
+
+                  <div className="dr-orders-field">
+                    <div className="dr-orders-detail-label">Hướng dẫn của bác sĩ</div>
+                    <div>{selected.instructions || '—'}</div>
                   </div>
-                  <div>
-                    <strong>Hướng dẫn:</strong> {selected.instructions}
+
+                  <div className="dr-orders-field">
+                    <div className="dr-orders-detail-label">Ghi chú kết quả điều dưỡng</div>
+                    <div>{selected.resultNotes || 'Chưa có kết quả thực hiện.'}</div>
                   </div>
-                  <div>
-                    <strong>Check-in / Check-out:</strong> {formatDateTime(selected.checkInTime)} /{' '}
-                    {formatDateTime(selected.checkOutTime)}
-                  </div>
-                  <div>
-                    <strong>Ghi chú kết quả:</strong> {selected.resultNotes || 'Chưa có'}
-                  </div>
+
                   {selected.medicationAdminRecord && (
-                    <div>
-                      <strong>Thuốc đã cho uống:</strong> {selected.medicationAdminRecord}
+                    <div className="dr-orders-field">
+                      <div className="dr-orders-detail-label">Thuốc đã cho uống</div>
+                      <div>{selected.medicationAdminRecord}</div>
                     </div>
                   )}
+
                   {selected.vitals.length > 0 && (
-                    <div>
-                      <strong>Chỉ số sinh tồn đã đo:</strong>
-                      <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                    <div className="dr-orders-field">
+                      <div className="dr-orders-detail-label">
+                        Chỉ số sinh tồn đã đo ({selected.vitals.length})
+                      </div>
+                      <div className="dr-orders-vitals-list">
                         {selected.vitals.map((v) => (
-                          <li key={v.id}>
-                            {formatDateTime(v.measuredAt)}: Nhịp tim {v.heartRate ?? '—'} bpm, SpO₂{' '}
-                            {v.spo2 ?? '—'}%, HA {v.systolicBp ?? '—'}/{v.diastolicBp ?? '—'} mmHg,
-                            Nhiệt độ {v.temperature ?? '—'}°C
-                          </li>
+                          <div key={v.id} className="dr-orders-vital-item">
+                            <strong>{formatDateTime(v.measuredAt)}</strong>
+                            <span>Nhịp tim: {v.heartRate ?? '—'} bpm</span>
+                            <span>SpO₂: {v.spo2 ?? '—'}%</span>
+                            <span>
+                              HA: {v.systolicBp ?? '—'}/{v.diastolicBp ?? '—'} mmHg
+                            </span>
+                            <span>T°: {v.temperature ?? '—'}°C</span>
+                          </div>
                         ))}
-                      </ul>
+                      </div>
                     </div>
                   )}
-                </div>
+                </>
               )}
             </div>
           )}

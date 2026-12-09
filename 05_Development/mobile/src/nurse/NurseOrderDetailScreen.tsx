@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +19,7 @@ import {
   type NurseOrderDetail,
 } from '../api/nurse/careOrders'
 import { ErrorBox } from '../components/ErrorBox'
+import { showNotice } from '../components/dialogs'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
@@ -176,7 +176,7 @@ export function NurseOrderDetailScreen({ route }: any) {
       await saveNurseOrderResult(orderId, resultNotes)
       const updated = await checkOutNurseCareOrder(orderId)
       sync(updated)
-      Alert.alert('Hoàn tất y lệnh', 'Đã check-out và gửi thông báo kết quả cho bác sĩ chỉ định.')
+      showNotice('Hoàn tất y lệnh', 'Đã check-out và gửi thông báo kết quả cho bác sĩ chỉ định.')
     } catch (e) {
       setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
     } finally {

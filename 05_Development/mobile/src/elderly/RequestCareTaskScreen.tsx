@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import {
 } from '../api/common/careTasks'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/auth-context'
+import { showNotice } from '../components/dialogs'
 import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PatientSwitcher } from '../components/PatientSwitcher'
@@ -60,11 +60,14 @@ function buildNextDays(count: number): Date[] {
   })
 }
 
-function defaultStartMinutes(): number {
+function defaultSchedule(): { dayIndex: number; startMinutes: number } {
   const now = new Date()
   const mins = now.getHours() * 60 + now.getMinutes() + 30
   const rounded = Math.ceil(mins / 30) * 30
-  return Math.min(Math.max(rounded, 7 * 60), 20 * 60)
+  if (rounded > 20 * 60) {
+    return { dayIndex: 1, startMinutes: 8 * 60 }
+  }
+  return { dayIndex: 0, startMinutes: Math.max(rounded, 7 * 60) }
 }
 
 /** ND_DatDichVu (Elderly) & NN_DatDichVu (Family Member) — UC-28. */
@@ -79,9 +82,10 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
   const [typesError, setTypesError] = useState<string | null>(null)
 
   const days = useMemo(() => buildNextDays(7), [])
+  const initialSchedule = useMemo(() => defaultSchedule(), [])
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null)
-  const [dayIndex, setDayIndex] = useState(0)
-  const [startMinutes, setStartMinutes] = useState<number>(defaultStartMinutes)
+  const [dayIndex, setDayIndex] = useState(initialSchedule.dayIndex)
+  const [startMinutes, setStartMinutes] = useState<number>(initialSchedule.startMinutes)
   const [note, setNote] = useState('')
 
   const [submitting, setSubmitting] = useState(false)
@@ -152,17 +156,13 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
         preferredEnd: toLocalIso(preferredEndDate),
         requestNote: note.trim() || undefined,
       })
-      Alert.alert(
+      showNotice(
         'Đặt dịch vụ thành công',
         `Hệ thống đã phân công người chăm sóc: ${created.assignedCaregiverName ?? 'Nhân viên trung tâm'} (${formatTime(
           created.preferredStart,
         )} - ${formatTime(created.preferredEnd)}).`,
-        [
-          {
-            text: 'Xem dịch vụ',
-            onPress: () => navigation.navigate('Main', { screen: 'Services' }),
-          },
-        ],
+        () => navigation.navigate('Main', { screen: 'Services' }),
+        'Xem dịch vụ',
       )
     } catch (e) {
       if (e instanceof ApiError && e.code === 'NO_AVAILABLE_CAREGIVER') {

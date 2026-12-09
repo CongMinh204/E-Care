@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,7 @@ import {
   type CaregiverTaskDetail,
 } from '../api/caregiver/tasks'
 import { ApiError } from '../api/client'
+import { showNotice } from '../components/dialogs'
 import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
@@ -126,7 +126,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
       })
       const updated = await checkOutCaregiverTask(taskId)
       syncForm(updated)
-      Alert.alert('Hoàn thành công việc', 'Bạn đã check-out và gửi thông báo cho người cao tuổi & gia đình.')
+      showNotice('Hoàn thành công việc', 'Bạn đã check-out và gửi thông báo cho người cao tuổi & gia đình.')
     } catch (e) {
       setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
     } finally {

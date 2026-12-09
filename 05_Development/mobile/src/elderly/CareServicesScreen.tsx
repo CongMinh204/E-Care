@@ -1,9 +1,10 @@
 import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useState } from 'react'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { cancelCareTask, fetchCareTasks, type CareTaskItem } from '../api/common/careTasks'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/auth-context'
+import { confirmAction, showNotice } from '../components/dialogs'
 import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PatientSwitcher } from '../components/PatientSwitcher'
@@ -50,6 +51,7 @@ export function CareServicesScreen({ navigation }: any) {
   const patientState = useBookablePatients()
   const [tasks, setTasks] = useState<CareTaskItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
   const [expandedId, setExpandedId] = useState<number | null>(null)
@@ -70,8 +72,14 @@ export function CareServicesScreen({ navigation }: any) {
       setError(e instanceof ApiError ? e.code : 'UNKNOWN')
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }, [isFamily, selectedPatientId])
+
+  const onRefresh = () => {
+    setRefreshing(true)
+    void loadTasks()
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -80,32 +88,26 @@ export function CareServicesScreen({ navigation }: any) {
   )
 
   const confirmCancel = (task: CareTaskItem) => {
-    Alert.alert(
+    confirmAction(
       'Hủy yêu cầu dịch vụ',
       `Bạn có chắc muốn hủy yêu cầu "${task.taskName}" (${formatRange(
         task.preferredStart,
         task.preferredEnd,
       )})?`,
-      [
-        { text: 'Không', style: 'cancel' },
-        {
-          text: 'Hủy yêu cầu',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setCancellingId(task.id)
-              try {
-                await cancelCareTask(task.id)
-                await loadTasks()
-              } catch (e) {
-                Alert.alert('Không thể hủy', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
-              } finally {
-                setCancellingId(null)
-              }
-            })()
-          },
-        },
-      ],
+      () => {
+        void (async () => {
+          setCancellingId(task.id)
+          try {
+            await cancelCareTask(task.id)
+            await loadTasks()
+          } catch (e) {
+            showNotice('Không thể hủy', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+          } finally {
+            setCancellingId(null)
+          }
+        })()
+      },
+      'Hủy yêu cầu',
     )
   }
 
@@ -115,7 +117,11 @@ export function CareServicesScreen({ navigation }: any) {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
       {isFamily && patientState.selected && (
         <PatientSwitcher
           patients={patientState.patients}

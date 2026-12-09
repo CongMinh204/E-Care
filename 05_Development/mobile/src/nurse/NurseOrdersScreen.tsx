@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '../api/client'
 import { fetchNurseCareOrders, type NurseOrderItem } from '../api/nurse/careOrders'
 import { ErrorBox } from '../components/ErrorBox'
@@ -32,6 +32,7 @@ export function NurseOrdersScreen({ navigation }: any) {
   const [openOrders, setOpenOrders] = useState<NurseOrderItem[]>([])
   const [completedOrders, setCompletedOrders] = useState<NurseOrderItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -47,8 +48,14 @@ export function NurseOrdersScreen({ navigation }: any) {
       setError(e instanceof ApiError ? e.code : 'UNKNOWN')
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }, [])
+
+  const onRefresh = () => {
+    setRefreshing(true)
+    void load()
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -62,7 +69,11 @@ export function NurseOrdersScreen({ navigation }: any) {
   if (error) return <ErrorBox code={error} onRetry={load} />
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
       <View style={styles.tabs}>
         <Pressable
           style={[styles.tabBtn, tab === 'Open' && styles.tabBtnActive]}

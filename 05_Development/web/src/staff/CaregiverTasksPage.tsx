@@ -54,6 +54,7 @@ export default function CaregiverTasksPage() {
   const { t } = useI18n()
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [data, setData] = useState<StaffCareTaskListResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [errMsg, setErrMsg] = useState<string | null>(null)
@@ -62,10 +63,15 @@ export default function CaregiverTasksPage() {
   const [detailLoading, setDetailLoading] = useState(false)
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
     let alive = true
     setLoading(true)
     setErrMsg(null)
-    listStaffCaregiverTasks({ status, search })
+    listStaffCaregiverTasks({ status, search: debouncedSearch })
       .then((res) => {
         if (alive) setData(res)
       })
@@ -78,7 +84,7 @@ export default function CaregiverTasksPage() {
     return () => {
       alive = false
     }
-  }, [status, search, t])
+  }, [status, debouncedSearch, t])
 
   const openDetail = async (item: StaffCareTaskItem) => {
     setDetailLoading(true)
