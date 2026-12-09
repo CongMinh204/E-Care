@@ -2,7 +2,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
 import { BookAppointmentScreen } from '../elderly/BookAppointmentScreen'
-import { HomePlaceholder } from '../elderly/HomePlaceholder'
+import ElderlyHomeScreen from '../elderly/ElderlyHomeScreen'
+import FallHistoryScreen from '../elderly/FallHistoryScreen'
+import HealthScreen from '../elderly/HealthScreen'
+import SymptomHistoryScreen from '../elderly/SymptomHistoryScreen'
+import SymptomReportScreen from '../elderly/SymptomReportScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
 import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
@@ -18,7 +22,7 @@ function ElderlyTabs() {
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
         name="Home"
-        component={HomePlaceholder}
+        component={ElderlyHomeScreen}
         options={{ title: t('tab.home'), headerShown: false, tabBarIcon: tabIcon('home-outline') }}
       />
       <Tab.Screen
@@ -47,6 +51,10 @@ export function ElderlyNavigator() {
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
+      <Stack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   )
 }

@@ -28,6 +28,7 @@ public class SymptomStore {
     public static class Report {
         public long id;
         public Integer patientId;
+        public String patientCode;
         public String patientName;
         public List<String> symptoms;
         public String severity;          // MILD | MODERATE | SEVERE
@@ -53,11 +54,12 @@ public class SymptomStore {
         return reports.stream().filter(r -> r.id == id).findFirst();
     }
 
-    public Report create(Integer patientId, String patientName, List<String> symptoms, String severity,
+    public Report create(Integer patientId, String patientCode, String patientName, List<String> symptoms, String severity,
                          boolean dangerous, String note) {
         Report r = new Report();
         r.id = seq.getAndIncrement();
         r.patientId = patientId;
+        r.patientCode = patientCode;
         r.patientName = patientName;
         r.symptoms = List.copyOf(symptoms);
         r.severity = severity != null && LEVELS.contains(severity) ? severity : "MODERATE";

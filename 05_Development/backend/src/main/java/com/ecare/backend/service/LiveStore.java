@@ -83,6 +83,12 @@ public class LiveStore {
               .forEach(a -> a.status = "RESOLVED");
     }
 
+    /** UC-41: the doctor resolves an open or acknowledged alert with a note. */
+    public boolean resolve(long id, String note) {
+        return alerts.stream().filter(a -> a.id == id && !a.status.equals("RESOLVED"))
+                .findFirst().map(a -> { a.status = "RESOLVED"; a.note = note; return true; }).orElse(false);
+    }
+
     public boolean acknowledge(long id) {
         return alerts.stream().filter(a -> a.id == id && a.status.equals("OPEN"))
                 .findFirst().map(a -> { a.status = "ACKNOWLEDGED"; return true; }).orElse(false);

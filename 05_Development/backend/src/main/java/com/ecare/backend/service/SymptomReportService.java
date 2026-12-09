@@ -38,7 +38,7 @@ public class SymptomReportService {
         }
         Patient patient = patientRepository.findByUserId(actor.userId())
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Patient profile not found"));
-        return store.create(patient.getPatientId(), fullName(patient), request.symptoms(), request.severity(),
+        return store.create(patient.getPatientId(), patient.getPatientCode(), fullName(patient), request.symptoms(), request.severity(),
                 Boolean.TRUE.equals(request.dangerous()), request.note());
     }
 

@@ -9,5 +9,6 @@ public class LiveAlert {
     public String severity;  // CRITICAL | WARNING
     public String message;
     public String status;    // OPEN | ACKNOWLEDGED | RESOLVED
+    public String note;      // the doctor's note when resolving
     public Instant createdAt = Instant.now();
 }

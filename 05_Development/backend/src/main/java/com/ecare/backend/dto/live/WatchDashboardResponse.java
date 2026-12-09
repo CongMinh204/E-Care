@@ -18,7 +18,8 @@ public record WatchDashboardResponse(
         long openAlertCount) {
 
     /** The patient the watch is assigned to (Device.patient_id). */
-    public record WatchPatient(Integer patientId, String patientCode, String name, String initials, Integer age) {}
+    public record WatchPatient(Integer patientId, String patientCode, String name, String initials, Integer age,
+                               String phone) {}
 
     /** status: NONE | NORMAL | WARNING | CRITICAL; spark: the last 8 samples. */
     public record Metric(int value, String status, List<Integer> spark) {}

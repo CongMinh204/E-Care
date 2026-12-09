@@ -21,7 +21,7 @@ import java.util.List;
 
 /**
  * UC-44 Report Symptom, UC-45 Respond to Symptom Report, UC-46 View Symptom History.
- * Each report: id, patientId, patientName, symptoms[], severity, dangerous, note, createdAt,
+ * Each report: id, patientId, patientCode, patientName, symptoms[], severity, dangerous, note, createdAt,
  * status (SENT | REPLIED), reply { doctor, message, at } or null.
  */
 @RestController

@@ -106,6 +106,16 @@ public class WatchService {
         }
     }
 
+    /** UC-41: only the responsible doctor resolves an alert (BR-14). */
+    @Transactional(readOnly = true)
+    public void resolve(CurrentActor actor, long alertId, String note) {
+        patientAccess.requireResponsibleDoctor(actor, watchPatient(actor));
+        String text = note == null ? "" : note.trim();
+        if (!store.resolve(alertId, text.length() > 500 ? text.substring(0, 500) : text)) {
+            throw new ApiException(ErrorCode.ALERT_NOT_FOUND);
+        }
+    }
+
     /** The patient of the watch, after checking the caller may see this patient (BR-21). */
     private Patient watchPatient(CurrentActor actor) {
         if (deviceUid == null || deviceUid.isBlank()) {
@@ -122,10 +132,12 @@ public class WatchService {
     }
 
     private WatchPatient toWatchPatient(Patient patient) {
-        String name = userRepository.findById(patient.getUserId()).map(u -> u.getFullName()).orElse("");
+        var user = userRepository.findById(patient.getUserId());
+        String name = user.map(u -> u.getFullName()).orElse("");
+        String phone = user.map(u -> u.getPhone()).orElse(null);
         Integer age = patient.getDateOfBirth() == null ? null
                 : Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears();
-        return new WatchPatient(patient.getPatientId(), patient.getPatientCode(), name, initials(name), age);
+        return new WatchPatient(patient.getPatientId(), patient.getPatientCode(), name, initials(name), age, phone);
     }
 
     /** "Nguyễn Thị Lan" -> "NL": first letter of the first and last word. */

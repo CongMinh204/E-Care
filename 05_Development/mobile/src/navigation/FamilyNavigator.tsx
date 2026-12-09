@@ -2,7 +2,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
 import { BookAppointmentScreen } from '../elderly/BookAppointmentScreen'
-import { HomePlaceholder } from '../elderly/HomePlaceholder'
+import AlertsScreen from '../family/AlertsScreen'
+import HomeScreen from '../family/HomeScreen'
+import VitalsScreen from '../family/VitalsScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
 import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
@@ -18,18 +20,18 @@ function FamilyTabs() {
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
         name="Home"
-        component={HomePlaceholder}
+        component={HomeScreen}
         options={{ title: t('tab.home'), headerShown: false, tabBarIcon: tabIcon('home-outline') }}
       />
       <Tab.Screen
         name="Vitals"
-        component={ComingSoonScreen}
-        options={{ title: t('tab.vitals'), tabBarIcon: tabIcon('pulse-outline') }}
+        component={VitalsScreen}
+        options={{ title: t('tab.vitals'), headerShown: false, tabBarIcon: tabIcon('pulse-outline') }}
       />
       <Tab.Screen
         name="Alerts"
-        component={ComingSoonScreen}
-        options={{ title: t('tab.alerts'), tabBarIcon: tabIcon('warning-outline') }}
+        component={AlertsScreen}
+        options={{ title: t('tab.alerts'), headerShown: false, tabBarIcon: tabIcon('warning-outline') }}
       />
       <Tab.Screen
         name="Services"

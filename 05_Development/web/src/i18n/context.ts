@@ -49,3 +49,9 @@ export function errorText(t: (key: MessageKey) => string, err: unknown): string 
   if (isKey(key)) return t(key)
   return `${t('error.UNKNOWN')} (${t('error.code')}: ${err.code}, HTTP ${err.status})`
 }
+
+/** errorText for API errors; for other errors (checks done in the app), their own message. */
+export function errorMessage(t: (key: MessageKey) => string, err: unknown): string {
+  if (err instanceof ApiError) return errorText(t, err)
+  return err instanceof Error && err.message ? err.message : errorText(t, err)
+}
