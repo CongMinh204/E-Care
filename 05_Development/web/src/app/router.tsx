@@ -15,6 +15,8 @@ import AlertsPage from '../staff/AlertsPage'
 import { CheckInPage } from '../staff/CheckInPage'
 import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
+import StaffPatientListPage from '../staff/StaffPatientListPage'
+import StaffPatientProfilePage from '../staff/StaffPatientProfilePage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
 import type { WebRole } from '../types/auth'
 import { RequireRole } from './RequireRole'
@@ -28,6 +30,9 @@ const SUB_PAGES: Partial<Record<WebRole, RouteObject[]>> = {
     { path: '/doctor/appointments/:appointmentId', element: <AppointmentDetailPage /> },
     { path: '/doctor/patients/:id', element: <PatientDetailPage /> },
   ],
+  STAFF: [
+    { path: '/staff/patients/:id', element: <StaffPatientProfilePage /> },
+  ],
 }
 
 /** Screens that are built. Every other menu item shows the "under development" page. */
@@ -38,6 +43,7 @@ const PAGES: Record<string, ReactNode> = {
   '/doctor/symptom-reports': <SymptomReportsPage />,
   '/doctor/work-schedule': <WorkSchedulePage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
+  '/staff/patients': <StaffPatientListPage />,
   '/staff/alerts': <AlertsPage />,
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
