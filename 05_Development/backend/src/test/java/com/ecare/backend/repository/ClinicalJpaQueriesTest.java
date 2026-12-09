@@ -47,6 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -280,7 +281,8 @@ class ClinicalJpaQueriesTest {
     void patientProfileAuditIsSavedWithActorTargetDetailsAndTimestamp() {
         Patient patient = patient(null, "P001");
         User elderly = entityManager.find(User.class, patient.getUserId());
-        LocalDateTime before = LocalDateTime.now();
+        // The database keeps microseconds only, so compare from the start of the current microsecond.
+        LocalDateTime before = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
 
         patientService.getPatientProfile(actor(elderly, "Elderly"), patient.getPatientId());
 

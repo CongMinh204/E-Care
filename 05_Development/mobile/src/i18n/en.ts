@@ -90,7 +90,6 @@ export const en: Record<MessageKey, string> = {
 
   'error.NETWORK_ERROR': 'Cannot reach the server. Check the network and try again.',
   'error.INVALID_CREDENTIALS': 'Wrong phone number, email or password',
-  'error.EMAIL_NOT_UNIQUE': 'This email belongs to several accounts, log in with the phone number',
   'error.ACCOUNT_LOCKED': 'This account is locked',
   'error.WRONG_PLATFORM': 'This account can only log in on the website',
   'error.UNAUTHENTICATED': 'Your session has expired, please log in again',

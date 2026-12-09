@@ -88,7 +88,6 @@ export const vi = {
 
   'error.NETWORK_ERROR': 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
   'error.INVALID_CREDENTIALS': 'Sai số điện thoại, email hoặc mật khẩu',
-  'error.EMAIL_NOT_UNIQUE': 'Email này thuộc nhiều tài khoản, hãy đăng nhập bằng số điện thoại',
   'error.ACCOUNT_LOCKED': 'Tài khoản đã bị khóa',
   'error.WRONG_PLATFORM': 'Tài khoản này chỉ đăng nhập trên trang web',
   'error.UNAUTHENTICATED': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
