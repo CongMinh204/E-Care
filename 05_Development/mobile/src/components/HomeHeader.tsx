@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useAuth } from '../auth/auth-context'
-import { Avatar } from '../components/Avatar'
-import { colors, radius } from '../components/theme'
+import { Avatar } from './Avatar'
+import { colors, radius } from './theme'
 import { useI18n } from '../i18n/context'
 
 /** Blue greeting band at the top of the home screens, with a logout button (temporary place until Profile is built). */

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, radius } from '../components/theme'
 import { useI18n } from '../i18n/context'
 import type { AppointmentRoutes } from '../navigation/routes'
-import { HomeHeader } from './HomeHeader'
+import { HomeHeader } from '../components/HomeHeader'
 
 /**
  * Temporary home screen for the elderly user and family members: the real home (vitals, medication, alerts)

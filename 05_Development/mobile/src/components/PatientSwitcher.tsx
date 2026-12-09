@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { Avatar } from '../components/Avatar'
-import { ageFrom } from '../components/dates'
-import { colors, radius } from '../components/theme'
+import { Avatar } from './Avatar'
+import { ageFrom } from './dates'
+import { colors, radius } from './theme'
 import { useI18n } from '../i18n/context'
 import type { BookablePatient } from '../types/appointment'
 

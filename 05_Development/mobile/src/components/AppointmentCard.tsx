@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { StyleSheet, Text, View } from 'react-native'
-import { datePart, dayOfMonth, isoWeekday, monthOf, timePart } from '../components/dates'
-import { colors, radius } from '../components/theme'
+import { datePart, dayOfMonth, isoWeekday, monthOf, timePart } from './dates'
+import { colors, radius } from './theme'
 import { useI18n } from '../i18n/context'
 import type { Appointment } from '../types/appointment'
 

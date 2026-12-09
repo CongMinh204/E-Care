@@ -15,8 +15,8 @@ import { colors, radius } from '../components/theme'
 import { useI18n } from '../i18n/context'
 import type { AppointmentRoutes } from '../navigation/routes'
 import type { BookingDoctor, DaySlots } from '../types/appointment'
-import { PatientSwitcher } from './PatientSwitcher'
-import { useBookablePatients } from './useBookablePatients'
+import { PatientSwitcher } from '../components/PatientSwitcher'
+import { useBookablePatients } from '../components/useBookablePatients'
 
 /** How many days ahead the date strip shows. */
 const DAYS_AHEAD = 7

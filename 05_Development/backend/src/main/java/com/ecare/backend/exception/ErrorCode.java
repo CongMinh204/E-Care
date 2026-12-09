@@ -21,6 +21,12 @@ public enum ErrorCode {
     SLOT_NOT_AVAILABLE(HttpStatus.CONFLICT, "This time slot is no longer available"),
     PATIENT_TIME_CONFLICT(HttpStatus.CONFLICT, "The patient already has an appointment at this time"),
     SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed"),
+    APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Appointment not found"),
+    APPOINTMENT_NOT_OPEN(HttpStatus.CONFLICT, "Only a booked appointment can be checked in or get a result"),
+    APPOINTMENT_NOT_COMPLETED(HttpStatus.CONFLICT, "The care note is written after the appointment result"),
+    NOT_CHECKED_IN(HttpStatus.CONFLICT, "The patient has not been checked in for this appointment"),
+    ALREADY_CHECKED_IN(HttpStatus.CONFLICT, "The patient is already checked in for this appointment"),
+    CHECK_IN_NOT_TODAY(HttpStatus.CONFLICT, "Only today's appointments can be checked in"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 
     private final HttpStatus status;

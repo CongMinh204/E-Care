@@ -42,6 +42,10 @@ export interface Appointment {
   status: AppointmentStatus
   findings: string | null
   conclusion: string | null
+  /** The doctor's care note after the visit (frequency, proposed services…); only a note, nothing is booked. */
+  frequencyNote: string | null
+  /** yyyy-MM-dd; only the month is meaningful. */
+  suggestedReexamDate: string | null
 }
 
 export interface CreateAppointmentInput {

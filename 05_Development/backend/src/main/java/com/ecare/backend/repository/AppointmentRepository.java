@@ -1,10 +1,13 @@
 package com.ecare.backend.repository;
 
+import com.ecare.backend.dto.appointment.AppointmentRow;
 import com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto;
 import com.ecare.backend.entity.Appointment;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -47,4 +50,40 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     @Query("select a from Appointment a join fetch a.doctor d join fetch d.user "
             + "where a.patient.patientId = :patientId order by a.scheduledStart desc")
     List<Appointment> findAllOfPatient(@Param("patientId") Integer patientId);
+
+    /**
+     * Appointments that are not cancelled and start in [from, to), earliest first, with patient and doctor
+     * names. {@code doctorId} null means every doctor.
+     */
+    @Query("""
+            select new com.ecare.backend.dto.appointment.AppointmentRow(
+                a.appointmentId, a.scheduledStart, a.scheduledEnd, a.status, a.checkInTime,
+                p.patientId, p.patientCode, pu.fullName, pu.phone, d.doctorId, du.fullName)
+            from Appointment a
+            join a.patient p
+            join User pu on pu.userId = p.userId
+            join a.doctor d
+            join d.user du
+            where a.status <> 'Cancelled'
+              and a.scheduledStart >= :from and a.scheduledStart < :to
+              and (:doctorId is null or d.doctorId = :doctorId)
+            order by a.scheduledStart asc, a.appointmentId asc
+            """)
+    List<AppointmentRow> findRows(@Param("from") LocalDateTime from,
+                                  @Param("to") LocalDateTime to,
+                                  @Param("doctorId") Integer doctorId);
+
+    /** One appointment with its patient, doctor and the doctor's account loaded. */
+    @Query("select a from Appointment a join fetch a.patient join fetch a.doctor d join fetch d.user "
+            + "where a.appointmentId = :id")
+    Optional<Appointment> findWithPeople(@Param("id") Integer appointmentId);
+
+    /**
+     * UC-65: saves the check-in time only if the appointment is still Booked and not checked in yet.
+     * Returns 0 when another request was first or the appointment is not open, so a check-in happens once.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Appointment a set a.checkInTime = :time "
+            + "where a.appointmentId = :id and a.status = 'Booked' and a.checkInTime is null")
+    int markCheckedIn(@Param("id") Integer appointmentId, @Param("time") LocalDateTime time);
 }

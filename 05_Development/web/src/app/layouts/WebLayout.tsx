@@ -35,7 +35,10 @@ export function WebLayout() {
   if (!user || !isWebRole(user.role)) return null
   const menu = MENUS[user.role]
 
-  const current = menu.find((item) => location.pathname === item.path)
+  // A sub page (e.g. /doctor/appointments/12) takes the title of its menu item.
+  const current = menu.find(
+    (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+  )
   const titleKey: MessageKey = current ? (current.titleKey ?? current.labelKey) : 'common.profile'
   const displayName = user.role === 'DOCTOR' ? `${t('role.doctorPrefix')} ${user.fullName}` : user.fullName
 
