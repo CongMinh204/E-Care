@@ -112,7 +112,7 @@ class ApiResponseContractTest {
     @Test
     void patientProfileWrapsProfile() throws Exception {
         var profile = new PatientProfileResponse(1, 6, "TEST001", "Test Patient",
-                "0900000001", null, null, null, null, null, null, 9, "Test Doctor", "Active");
+                "0900000001", null, null, null, null, null, null, 9, "Test Doctor", "Active", 2);
         when(patientService.getPatientProfile(ACTOR, 1)).thenReturn(profile);
 
         assertSuccess(get("/api/v1/patients/1"), 200, "Request successful", profile);

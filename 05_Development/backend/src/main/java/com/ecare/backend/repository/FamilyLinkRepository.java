@@ -33,4 +33,11 @@ public interface FamilyLinkRepository extends JpaRepository<FamilyLink, Integer>
             order by fl.patient.patientId
             """)
     List<Patient> findAcceptedPatients(@Param("userId") Integer userId);
+
+    @Query("""
+            select count(distinct fl.familyMember.familyId) from FamilyLink fl
+            where fl.patient.patientId = :patientId
+              and fl.status = 'Accepted'
+            """)
+    long countAcceptedFamilyMembers(@Param("patientId") Integer patientId);
 }

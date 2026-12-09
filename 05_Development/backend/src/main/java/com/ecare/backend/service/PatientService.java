@@ -7,6 +7,7 @@ import com.ecare.backend.entity.User;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.DoctorRepository;
+import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class PatientService {
     private final PatientAccessService patientAccessService;
     private final UserRepository userRepository;
     private final DoctorRepository doctorRepository;
+    private final FamilyLinkRepository familyLinkRepository;
     private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
@@ -63,6 +65,7 @@ public class PatientService {
         String doctorName = patient.getResponsibleDoctorId() == null
                 ? null
                 : doctorRepository.findDoctorFullName(patient.getResponsibleDoctorId()).orElse(null);
+        int linkedFamilyCount = (int) familyLinkRepository.countAcceptedFamilyMembers(patient.getPatientId());
 
         auditLogService.record(
                 actor.userId(),
@@ -87,7 +90,8 @@ public class PatientService {
                 patient.getHealthBackground(),
                 patient.getResponsibleDoctorId(),
                 doctorName,
-                patient.getStatus()
+                patient.getStatus(),
+                linkedFamilyCount
         );
     }
 
