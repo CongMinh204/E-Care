@@ -108,6 +108,8 @@ export const vi = {
   'error.CAREGIVER_TASK_TYPE_NOT_FOUND': 'Dịch vụ chăm sóc này hiện không còn hoạt động',
   'error.NO_AVAILABLE_CAREGIVER': 'Hiện đã hết nhân viên chăm sóc rảnh trong khung giờ này',
   'error.TASK_CANNOT_CANCEL': 'Không thể hủy yêu cầu vì nhân viên đã check-in hoặc đã hoàn thành',
+  'error.TASK_RESULT_REQUIRED': 'Vui lòng nhập kết quả thực hiện trước khi check-out',
+  'error.CAREGIVER_TASK_NOT_FOUND': 'Không tìm thấy công việc chăm sóc',
   'error.INVALID_TASK_STATE': 'Thao tác không hợp lệ ở trạng thái hiện tại',
   'error.UNKNOWN': 'Có lỗi xảy ra, vui lòng thử lại',
 } as const

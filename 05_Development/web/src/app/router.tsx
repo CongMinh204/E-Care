@@ -12,6 +12,7 @@ import { WorkSchedulePage } from '../doctor/WorkSchedulePage'
 import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
 import { LoginPage } from '../guest/LoginPage'
 import AlertsPage from '../staff/AlertsPage'
+import CaregiverTasksPage from '../staff/CaregiverTasksPage'
 import { CheckInPage } from '../staff/CheckInPage'
 import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
@@ -40,6 +41,7 @@ const PAGES: Record<string, ReactNode> = {
   '/doctor/work-schedule': <WorkSchedulePage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
   '/staff/alerts': <AlertsPage />,
+  '/staff/caregiver-tasks': <CaregiverTasksPage />,
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,

@@ -7,6 +7,7 @@ public record CareTaskResponse(
         Integer patientId,
         String patientName,
         String patientCode,
+        String patientAddress,
         Integer caregiverTaskTypeId,
         String taskName,
         Integer estimatedDurationMin,

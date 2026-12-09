@@ -30,6 +30,14 @@ public record CurrentActor(Integer userId, String role, String ipAddress) {
         return "Family Member".equalsIgnoreCase(role);
     }
 
+    public boolean isCaregiver() {
+        return "Caregiver".equalsIgnoreCase(role);
+    }
+
+    public boolean isNurse() {
+        return "Nurse".equalsIgnoreCase(role);
+    }
+
     public static CurrentActor fromRequest(HttpServletRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null) {

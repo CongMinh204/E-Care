@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -51,5 +52,18 @@ public class CareTaskController {
                         .message("Caregiver task created")
                         .payload(created)
                         .build());
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<ApiResponse<CareTaskResponse>> cancel(
+            @PathVariable Integer id,
+            HttpServletRequest httpRequest) {
+        CurrentActor actor = CurrentActor.fromRequest(httpRequest);
+        CareTaskResponse cancelled = caregiverTaskService.cancelTask(id, actor);
+        return ResponseEntity.ok(ApiResponse.<CareTaskResponse>builder()
+                .success(true)
+                .message("Caregiver task cancelled")
+                .payload(cancelled)
+                .build());
     }
 }

@@ -1,11 +1,17 @@
 package com.ecare.backend.service;
 
 import com.ecare.backend.dto.caretask.CareTaskResponse;
+import com.ecare.backend.dto.caretask.CaregiverTaskDetailResponse;
 import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
 import com.ecare.backend.dto.caretask.NextAvailableResponse;
+import com.ecare.backend.dto.caretask.SaveCareTaskResultRequest;
+import com.ecare.backend.dto.caretask.StaffCareTaskListResponse;
 import com.ecare.backend.entity.Caregiver;
 import com.ecare.backend.entity.CaregiverTask;
 import com.ecare.backend.entity.CaregiverTaskType;
+import com.ecare.backend.entity.ChronicCondition;
+import com.ecare.backend.entity.FamilyLink;
+import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.UserStatus;
@@ -14,22 +20,29 @@ import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.CaregiverRepository;
 import com.ecare.backend.repository.CaregiverTaskRepository;
 import com.ecare.backend.repository.CaregiverTaskTypeRepository;
+import com.ecare.backend.repository.ChronicConditionRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
+import com.ecare.backend.repository.MedicalRecordRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Caregiver task booking and auto-assignment (UC-28, UC-29, UC-34). */
+/** Caregiver task booking, execution, cancellation and staff monitoring (UC-28..34). */
 @Service
 @RequiredArgsConstructor
 public class CaregiverTaskService {
@@ -41,6 +54,7 @@ public class CaregiverTaskService {
 
     private static final List<String> BUSY_STATUSES = List.of(STATUS_ASSIGNED, STATUS_IN_PROGRESS);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter HOUR_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final CaregiverTaskRepository caregiverTaskRepository;
     private final CaregiverTaskTypeRepository caregiverTaskTypeRepository;
@@ -48,6 +62,8 @@ public class CaregiverTaskService {
     private final PatientRepository patientRepository;
     private final FamilyLinkRepository familyLinkRepository;
     private final UserRepository userRepository;
+    private final MedicalRecordRepository medicalRecordRepository;
+    private final ChronicConditionRepository chronicConditionRepository;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
@@ -122,6 +138,311 @@ public class CaregiverTaskService {
         return caregiverTaskRepository.findByPatientIdOrderByPreferredStartDesc(patient.getPatientId()).stream()
                 .map(task -> toResponse(task, patientName))
                 .toList();
+    }
+
+    /** UC-29 / BR-09: Elderly or accepted Family Member cancels a task only before check-in. */
+    @Transactional
+    public CareTaskResponse cancelTask(Integer taskId, CurrentActor actor) {
+        ensureElderlyOrFamily(actor);
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+
+        Patient patient = task.getPatient();
+        if (actor.isElderly()) {
+            if (!Objects.equals(patient.getUserId(), actor.userId())) {
+                throw new ApiException(ErrorCode.FORBIDDEN);
+            }
+        } else if (!familyLinkRepository.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId())) {
+            throw new ApiException(ErrorCode.NOT_LINKED_PATIENT);
+        }
+
+        if (!STATUS_ASSIGNED.equals(task.getStatus()) || task.getCheckInTime() != null) {
+            throw new ApiException(ErrorCode.TASK_CANNOT_CANCEL);
+        }
+
+        task.setStatus(STATUS_CANCELLED);
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        User patientUser = userRepository.findById(patient.getUserId()).orElse(null);
+        String patientName = patientUser != null ? patientUser.getFullName() : patient.getPatientCode();
+
+        if (saved.getAssignedCaregiver() != null && saved.getAssignedCaregiver().getUser() != null) {
+            notificationService.send(
+                    saved.getAssignedCaregiver().getUser().getUserId(),
+                    "CAREGIVER_TASK_CANCELLED",
+                    "Công việc chăm sóc đã bị hủy",
+                    "Yêu cầu dịch vụ \"" + saved.getCaregiverTaskType().getTaskName() + "\" cho "
+                            + patientName + " lúc " + saved.getPreferredStart().format(TIME_FMT) + " đã bị hủy.",
+                    "CaregiverTask",
+                    saved.getId().longValue());
+        }
+
+        auditLogService.record(
+                actor.userId(),
+                "CANCEL_CAREGIVER_TASK",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Cancelled caregiver task before check-in",
+                actor.ipAddress());
+
+        return toResponse(saved, patientName);
+    }
+
+    /** UC-31: Caregiver views assigned tasks (active = Assigned + In Progress, completed = Completed). */
+    @Transactional(readOnly = true)
+    public List<CareTaskResponse> listForCaregiver(String tab, CurrentActor actor) {
+        Caregiver caregiver = requireCaregiver(actor);
+        List<CaregiverTask> tasks = "completed".equalsIgnoreCase(tab)
+                ? caregiverTaskRepository.findByCaregiverAndStatusOrderByCheckOutDesc(caregiver.getId(), STATUS_COMPLETED)
+                : caregiverTaskRepository.findByCaregiverAndStatusesOrderByStartAsc(caregiver.getId(), BUSY_STATUSES);
+
+        Map<Integer, User> patientUsers = loadPatientUsers(tasks);
+        return tasks.stream()
+                .map(task -> toResponse(task, resolvePatientName(task.getPatient(), patientUsers)))
+                .toList();
+    }
+
+    /** UC-32: Caregiver views task detail + patient health notes (logs VIEW_PATIENT_CARE_INFO). */
+    @Transactional
+    public CaregiverTaskDetailResponse getDetailForCaregiver(Integer taskId, CurrentActor actor) {
+        Caregiver caregiver = requireCaregiver(actor);
+        CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
+
+        auditLogService.record(
+                actor.userId(),
+                "VIEW_PATIENT_CARE_INFO",
+                "Patient",
+                task.getPatient().getPatientId().longValue(),
+                "Caregiver viewed patient health notes for CaregiverTask #" + task.getId(),
+                actor.ipAddress());
+
+        return buildDetailResponse(task);
+    }
+
+    /** UC-32: Caregiver checks in (Assigned -> In Progress). */
+    @Transactional
+    public CaregiverTaskDetailResponse checkIn(Integer taskId, CurrentActor actor) {
+        Caregiver caregiver = requireCaregiver(actor);
+        CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
+
+        if (!STATUS_ASSIGNED.equals(task.getStatus())) {
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an Assigned task can be checked in");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        task.setStatus(STATUS_IN_PROGRESS);
+        task.setCheckInTime(now);
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        String caregiverName = caregiver.getUser() != null ? caregiver.getUser().getFullName() : "Người chăm sóc";
+        notifyPatientAndFamily(
+                saved.getPatient(),
+                "CAREGIVER_TASK_CHECKED_IN",
+                "Người chăm sóc đã check-in",
+                caregiverName + " đã bắt đầu dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
+                        + "\" lúc " + now.format(HOUR_FMT) + ".",
+                saved.getId().longValue());
+
+        auditLogService.record(
+                actor.userId(),
+                "CHECK_IN_CAREGIVER_TASK",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Caregiver checked in at " + now,
+                actor.ipAddress());
+
+        return buildDetailResponse(saved);
+    }
+
+    /** UC-33 / BR-08: Caregiver saves/updates result while In Progress. */
+    @Transactional
+    public CaregiverTaskDetailResponse saveResult(
+            Integer taskId, SaveCareTaskResultRequest request, CurrentActor actor) {
+        Caregiver caregiver = requireCaregiver(actor);
+        CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
+
+        if (!STATUS_IN_PROGRESS.equals(task.getStatus())) {
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Result can only be saved while task is In Progress");
+        }
+
+        task.setTaskResult(trimToNull(request.taskResult()));
+        task.setObservations(trimToNull(request.observations()));
+        task.setOptionalMeasurements(trimToNull(request.optionalMeasurements()));
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+        return buildDetailResponse(saved);
+    }
+
+    /** UC-32 / UC-33 / BR-08: Caregiver checks out (In Progress -> Completed; requires non-empty taskResult). */
+    @Transactional
+    public CaregiverTaskDetailResponse checkOut(Integer taskId, CurrentActor actor) {
+        Caregiver caregiver = requireCaregiver(actor);
+        CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
+
+        if (!STATUS_IN_PROGRESS.equals(task.getStatus())) {
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an In Progress task can be checked out");
+        }
+        if (task.getTaskResult() == null || task.getTaskResult().isBlank()) {
+            throw new ApiException(ErrorCode.TASK_RESULT_REQUIRED);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        task.setStatus(STATUS_COMPLETED);
+        task.setCheckOutTime(now);
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        String caregiverName = caregiver.getUser() != null ? caregiver.getUser().getFullName() : "Người chăm sóc";
+        notifyPatientAndFamily(
+                saved.getPatient(),
+                "CAREGIVER_TASK_COMPLETED",
+                "Dịch vụ chăm sóc đã hoàn thành",
+                caregiverName + " đã hoàn thành dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
+                        + "\" lúc " + now.format(HOUR_FMT) + ".",
+                saved.getId().longValue());
+
+        auditLogService.record(
+                actor.userId(),
+                "COMPLETE_CAREGIVER_TASK",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Caregiver checked out at " + now,
+                actor.ipAddress());
+
+        return buildDetailResponse(saved);
+    }
+
+    /** UC-34 (ST_CongViec): Staff monitors all caregiver tasks with KPIs and filters (read-only). */
+    @Transactional(readOnly = true)
+    public StaffCareTaskListResponse listForStaff(String status, String search) {
+        List<CaregiverTask> all = caregiverTaskRepository.findAllDetailedOrderByPreferredStartDesc();
+        Map<Integer, User> patientUsers = loadPatientUsers(all);
+
+        LocalDate today = LocalDate.now();
+        long assignedCount = all.stream().filter(t -> STATUS_ASSIGNED.equals(t.getStatus())).count();
+        long inProgressCount = all.stream().filter(t -> STATUS_IN_PROGRESS.equals(t.getStatus())).count();
+        long completedTodayCount = all.stream()
+                .filter(t -> STATUS_COMPLETED.equals(t.getStatus())
+                        && t.getCheckOutTime() != null
+                        && t.getCheckOutTime().toLocalDate().equals(today))
+                .count();
+
+        String statusFilter = status == null ? "" : status.trim();
+        String keyword = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+
+        List<CareTaskResponse> items = all.stream()
+                .filter(t -> statusFilter.isEmpty() || statusFilter.equalsIgnoreCase(t.getStatus()))
+                .map(t -> toResponse(t, resolvePatientName(t.getPatient(), patientUsers)))
+                .filter(item -> keyword.isEmpty()
+                        || item.taskName().toLowerCase(Locale.ROOT).contains(keyword)
+                        || item.patientName().toLowerCase(Locale.ROOT).contains(keyword)
+                        || (item.patientCode() != null && item.patientCode().toLowerCase(Locale.ROOT).contains(keyword))
+                        || (item.assignedCaregiverName() != null
+                                && item.assignedCaregiverName().toLowerCase(Locale.ROOT).contains(keyword)))
+                .toList();
+
+        return new StaffCareTaskListResponse(assignedCount, inProgressCount, completedTodayCount, items);
+    }
+
+    /** UC-34 (ST_CongViec): Staff views read-only detail of one caregiver task. */
+    @Transactional(readOnly = true)
+    public CaregiverTaskDetailResponse getDetailForStaff(Integer taskId) {
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+        return buildDetailResponse(task);
+    }
+
+    private Caregiver requireCaregiver(CurrentActor actor) {
+        if (!actor.isCaregiver()) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        return caregiverRepository.findByUser_UserId(actor.userId())
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Caregiver profile not found"));
+    }
+
+    private CaregiverTask loadOwnedCaregiverTask(Integer taskId, Integer caregiverId) {
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+        if (task.getAssignedCaregiver() == null
+                || !Objects.equals(task.getAssignedCaregiver().getId(), caregiverId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        return task;
+    }
+
+    private void notifyPatientAndFamily(
+            Patient patient, String type, String title, String content, Long taskId) {
+        notificationService.send(patient.getUserId(), type, title, content, "CaregiverTask", taskId);
+        List<FamilyLink> acceptedLinks = familyLinkRepository.findAcceptedByPatientIdOrderByIdAsc(patient.getPatientId());
+        for (FamilyLink link : acceptedLinks) {
+            if (link.getFamilyMember() != null && link.getFamilyMember().getUser() != null) {
+                notificationService.send(
+                        link.getFamilyMember().getUser().getUserId(),
+                        type,
+                        title,
+                        content,
+                        "CaregiverTask",
+                        taskId);
+            }
+        }
+    }
+
+    private CaregiverTaskDetailResponse buildDetailResponse(CaregiverTask task) {
+        Patient patient = task.getPatient();
+        User patientUser = userRepository.findById(patient.getUserId()).orElse(null);
+        String patientName = patientUser != null ? patientUser.getFullName() : patient.getPatientCode();
+        Integer age = patient.getDateOfBirth() != null
+                ? Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears()
+                : null;
+
+        MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patient.getPatientId()).orElse(null);
+        String allergies = record != null ? record.getAllergies() : null;
+        List<String> activeConditions = record == null
+                ? List.of()
+                : chronicConditionRepository
+                        .findByMedicalRecordMedicalRecordIdAndStatus(record.getMedicalRecordId(), "Active")
+                        .stream()
+                        .map(ChronicCondition::getConditionName)
+                        .toList();
+
+        Caregiver cg = task.getAssignedCaregiver();
+        return new CaregiverTaskDetailResponse(
+                task.getId(),
+                patient.getPatientId(),
+                patientName,
+                patient.getPatientCode(),
+                age,
+                patient.getAddress(),
+                allergies,
+                activeConditions,
+                task.getCaregiverTaskType().getId(),
+                task.getCaregiverTaskType().getTaskName(),
+                task.getCaregiverTaskType().getEstimatedDurationMin(),
+                cg != null ? cg.getId() : null,
+                cg != null && cg.getUser() != null ? cg.getUser().getFullName() : null,
+                task.getPreferredStart(),
+                task.getPreferredEnd(),
+                task.getRequestNote(),
+                task.getStatus(),
+                task.getCheckInTime(),
+                task.getCheckOutTime(),
+                task.getTaskResult(),
+                task.getObservations(),
+                task.getOptionalMeasurements());
+    }
+
+    private Map<Integer, User> loadPatientUsers(List<CaregiverTask> tasks) {
+        Set<Integer> userIds = tasks.stream()
+                .map(t -> t.getPatient().getUserId())
+                .collect(Collectors.toSet());
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getUserId, Function.identity()));
+    }
+
+    private static String resolvePatientName(Patient patient, Map<Integer, User> users) {
+        User u = users.get(patient.getUserId());
+        return u != null ? u.getFullName() : patient.getPatientCode();
     }
 
     private Caregiver autoAssignCaregiver(LocalDateTime reqStart, LocalDateTime reqEnd, LocalDateTime now) {
@@ -242,6 +563,7 @@ public class CaregiverTaskService {
                 task.getPatient().getPatientId(),
                 patientName,
                 task.getPatient().getPatientCode(),
+                task.getPatient().getAddress(),
                 task.getCaregiverTaskType().getId(),
                 task.getCaregiverTaskType().getTaskName(),
                 task.getCaregiverTaskType().getEstimatedDurationMin(),

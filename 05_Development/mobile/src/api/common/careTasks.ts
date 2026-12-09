@@ -14,6 +14,7 @@ export interface CareTaskItem {
   patientId: number
   patientName: string
   patientCode: string
+  patientAddress?: string | null
   caregiverTaskTypeId: number
   taskName: string
   estimatedDurationMin: number
@@ -57,5 +58,11 @@ export function createCareTask(body: CreateCareTaskBody): Promise<CareTaskItem> 
   return apiRequest<CareTaskItem>('/api/v1/care-tasks', {
     method: 'POST',
     body,
+  })
+}
+
+export function cancelCareTask(id: number): Promise<CareTaskItem> {
+  return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/cancel`, {
+    method: 'POST',
   })
 }

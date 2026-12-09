@@ -21,7 +21,9 @@ import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.CaregiverRepository;
 import com.ecare.backend.repository.CaregiverTaskRepository;
 import com.ecare.backend.repository.CaregiverTaskTypeRepository;
+import com.ecare.backend.repository.ChronicConditionRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
+import com.ecare.backend.repository.MedicalRecordRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import java.time.LocalDateTime;
@@ -49,6 +51,10 @@ class CaregiverTaskServiceTest {
     private FamilyLinkRepository familyLinkRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private MedicalRecordRepository medicalRecordRepository;
+    @Mock
+    private ChronicConditionRepository chronicConditionRepository;
     @Mock
     private NotificationService notificationService;
     @Mock
@@ -154,6 +160,43 @@ class CaregiverTaskServiceTest {
                     assertThat(payload.nextAvailableInMinutes()).isEqualTo(25L);
                     assertThat(payload.nextAvailableAt()).isEqualTo(reqStart.plusMinutes(25));
                 });
+    }
+
+    @Test
+    void cancelTask_blockedAfterCheckIn() {
+        CaregiverTask inProgress = new CaregiverTask();
+        inProgress.setId(701);
+        inProgress.setPatient(patient);
+        inProgress.setCaregiverTaskType(taskType);
+        inProgress.setAssignedCaregiver(cg1);
+        inProgress.setStatus(CaregiverTaskService.STATUS_IN_PROGRESS);
+        inProgress.setCheckInTime(LocalDateTime.now().minusMinutes(5));
+
+        when(caregiverTaskRepository.findDetailedById(701)).thenReturn(Optional.of(inProgress));
+
+        assertThatThrownBy(() -> service.cancelTask(701, new CurrentActor(10, "Elderly", "127.0.0.1")))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.TASK_CANNOT_CANCEL);
+    }
+
+    @Test
+    void checkOut_requiresNonEmptyTaskResult() {
+        CaregiverTask inProgress = new CaregiverTask();
+        inProgress.setId(702);
+        inProgress.setPatient(patient);
+        inProgress.setCaregiverTaskType(taskType);
+        inProgress.setAssignedCaregiver(cg1);
+        inProgress.setStatus(CaregiverTaskService.STATUS_IN_PROGRESS);
+        inProgress.setTaskResult("   ");
+
+        when(caregiverRepository.findByUser_UserId(21)).thenReturn(Optional.of(cg1));
+        when(caregiverTaskRepository.findDetailedById(702)).thenReturn(Optional.of(inProgress));
+
+        assertThatThrownBy(() -> service.checkOut(702, new CurrentActor(21, "Caregiver", "127.0.0.1")))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.TASK_RESULT_REQUIRED);
     }
 
     private static Caregiver makeCaregiver(int id, int userId, String name) {
