@@ -5,6 +5,7 @@ import { fetchDashboard, type Dashboard, type Metric } from '../api/common/watch
 import { useAuth } from '../auth/auth-context';
 import { usePolling } from '../components/usePolling';
 import { useI18n } from '../i18n/context';
+import { LogoutButton } from '../components/LogoutButton';
 
 /** "Trần Văn Hùng" -> "VH" (last two words). */
 const userInitials = (name: string) =>
@@ -115,6 +116,7 @@ export default function HomeScreen({ navigation }: any) {
                 borderRadius: 5, backgroundColor: '#FF5A4F' }} />
             )}
           </TouchableOpacity>
+          <LogoutButton />
         </View>
       </SafeAreaView>
 

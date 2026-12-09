@@ -82,6 +82,30 @@ button:disabled {
   background: #fff;
 }
 
+/* Leave room on the right for the eye button. */
+.field-input input.field-input-password {
+  padding-right: 44px;
+}
+
+.field-eye {
+  position: absolute;
+  right: 4px;
+  top: 0;
+  height: 44px;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.field-eye:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
 .field-input input:focus {
   border-color: var(--color-primary);
   outline: none;

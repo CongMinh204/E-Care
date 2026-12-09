@@ -82,7 +82,7 @@ public class AuthService {
     }
 
     /** Identifier with "@" is an email, otherwise a phone number. */
-    private Optional<User> findAccount(String identifier) {
+    Optional<User> findAccount(String identifier) {
         String value = identifier.trim();
         if (value.contains("@")) {
             return userRepository.findByEmailIgnoreCase(value);

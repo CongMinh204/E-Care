@@ -53,7 +53,8 @@ public class SecurityConfig {
                         writeError(response, ErrorCode.FORBIDDEN, jsonMapper)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/forgot-password",
+                        "/api/v1/auth/reset-password").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMINISTRATOR")
                 .requestMatchers("/api/v1/staff/**").hasRole("STAFF")

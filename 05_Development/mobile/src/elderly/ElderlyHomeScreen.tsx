@@ -6,6 +6,7 @@ import { useAuth } from '../auth/auth-context';
 import { usePolling } from '../components/usePolling';
 import { C } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
+import { LogoutButton } from '../components/LogoutButton';
 
 function Big({ icon, color, label, value, unit }:
   { icon: any; color: string; label: string; value: string; unit: string }) {
@@ -53,11 +54,14 @@ export default function ElderlyHomeScreen({ navigation }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: danger ? C.red : C.blue }}>
-        <View style={{ padding: 20, gap: 4 }}>
-          <Text style={{ color: '#D6E3FF', fontSize: 16 }}>Xin chào</Text>
-          <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>
-            {d?.patient.name ?? user?.fullName}
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: 20, gap: 12 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: '#D6E3FF', fontSize: 16 }}>Xin chào</Text>
+            <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>
+              {d?.patient.name ?? user?.fullName}
+            </Text>
+          </View>
+          <LogoutButton />
         </View>
       </SafeAreaView>
 

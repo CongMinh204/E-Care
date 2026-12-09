@@ -94,6 +94,12 @@
   box-shadow: var(--shadow-card);
 }
 
+.login-card-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .login-title {
   margin: 0;
   font-size: 26px;
@@ -117,6 +123,16 @@
 .login-error {
   background: var(--color-danger-soft);
   color: var(--color-danger);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.login-info {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 14px;
