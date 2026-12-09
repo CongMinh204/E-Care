@@ -1,6 +1,6 @@
 package com.ecare.backend.config;
 
-import com.ecare.backend.dto.ApiError;
+import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.JwtAuthenticationFilter;
@@ -26,16 +26,19 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Stateless JWT security. Role rules by URL prefix:
- * /api/admin/** Administrator, /api/staff/** Staff, /api/doctor/** Doctor; everything else needs a login.
+ * /api/v1/admin/** Administrator, /api/v1/staff/** Staff, /api/v1/doctor/** Doctor;
+ * everything else needs a login.
  */
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, UserRepository userRepository)
+    SecurityFilterChain filterChain(
+            HttpSecurity http, JwtService jwtService, UserRepository userRepository, JsonMapper jsonMapper)
             throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -45,16 +48,16 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((request, response, ex) ->
-                        writeError(response, ErrorCode.UNAUTHENTICATED))
+                        writeError(response, ErrorCode.UNAUTHENTICATED, jsonMapper))
                 .accessDeniedHandler((request, response, ex) ->
-                        writeError(response, ErrorCode.FORBIDDEN)))
+                        writeError(response, ErrorCode.FORBIDDEN, jsonMapper)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
-                .requestMatchers("/api/admin/**").hasRole("ADMINISTRATOR")
-                .requestMatchers("/api/staff/**").hasRole("STAFF")
-                .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
+                .requestMatchers("/api/v1/admin/**").hasRole("ADMINISTRATOR")
+                .requestMatchers("/api/v1/staff/**").hasRole("STAFF")
+                .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")
                 .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository),
                     UsernamePasswordAuthenticationFilter.class);
@@ -81,10 +84,11 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    private static void writeError(HttpServletResponse response, ErrorCode code) throws IOException {
+    private static void writeError(HttpServletResponse response, ErrorCode code, JsonMapper jsonMapper)
+            throws IOException {
         response.setStatus(code.getStatus().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(ApiError.of(code).toJson());
+        jsonMapper.writeValue(response.getWriter(), ApiResponse.failure(code.name(), code.getDefaultMessage()));
     }
 }
