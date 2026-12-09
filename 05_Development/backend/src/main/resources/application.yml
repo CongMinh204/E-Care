@@ -1,17 +1,40 @@
 spring:
   application:
     name: ecare-backend
+  autoconfigure:
+    # Accounts come from the User table (JWT login), so Spring's default in-memory user is not needed.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   datasource:
-    url: jdbc:sqlserver://${ECARE_DB_HOST:localhost}:${ECARE_DB_PORT:1433};databaseName=${ECARE_DB_NAME:ecare};encrypt=true;trustServerCertificate=true
-    username: ${ECARE_DB_USER:sa}
-    password: ${ECARE_DB_PASSWORD:sa}
+    # Nothing secret in this file: host, user and password come from environment variables (see 05_Development/SETUP.md).
+    # ECARE_DB_TRUST_CERT: true for a local SQL Server (default), false for the cloud database (Azure SQL).
+    # ECARE_DB_URL: optional, replaces the whole URL if you need a different connection string.
+    url: ${ECARE_DB_URL:jdbc:sqlserver://${ECARE_DB_HOST:localhost}:${ECARE_DB_PORT:1433};databaseName=${ECARE_DB_NAME:ecare};encrypt=true;trustServerCertificate=${ECARE_DB_TRUST_CERT:true}}
+    username: ${ECARE_DB_USER:ecare_app}
+    password: ${ECARE_DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
+      naming:
+        # Use names exactly as written: every entity sets @Table(name = "AuditLog") and @Column(name = "full_name").
+        # (The Spring default would turn AuditLog into audit_log, which does not exist.)
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
     open-in-view: false
+    properties:
+      hibernate:
+        use_nationalized_character_data: true   # Java String maps to nvarchar (Vietnamese text)
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+ecare:
+  jwt:
+    # ECARE_JWT_SECRET: at least 32 characters. If it is empty, a random key is made at every start
+    # (everyone must log in again after a restart). Never write the real secret in this file.
+    secret: ${ECARE_JWT_SECRET:}
+    expiration-minutes: ${ECARE_JWT_EXPIRATION_MINUTES:480}
+  cors:
+    # Web apps allowed to call the API (comma separated). Default: the Vite dev server.
+    allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173}
 
 management:
   endpoints:

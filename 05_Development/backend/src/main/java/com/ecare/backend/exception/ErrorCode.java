@@ -1,0 +1,50 @@
+package com.ecare.backend.exception;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Error codes returned to web and mobile in the shared API response envelope.
+ * The apps show their own translated text for each code; the message is for developers.
+ */
+public enum ErrorCode {
+    VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Some fields are missing or invalid"),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong phone number, email or password"),
+    ACCOUNT_LOCKED(HttpStatus.FORBIDDEN, "This account is locked"),
+    WRONG_PLATFORM(HttpStatus.FORBIDDEN, "This account cannot log in on this application"),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login required or the session has expired"),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission for this action"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "Requested resource was not found"),
+    CONFLICT(HttpStatus.CONFLICT, "Operation conflicts with current resource state"),
+    DOCTOR_NOT_FOUND(HttpStatus.NOT_FOUND, "Doctor not found"),
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Notification not found"),
+    SLOT_NOT_AVAILABLE(HttpStatus.CONFLICT, "This time slot is no longer available"),
+    PATIENT_TIME_CONFLICT(HttpStatus.CONFLICT, "The patient already has an appointment at this time"),
+    SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed"),
+    APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Appointment not found"),
+    APPOINTMENT_NOT_OPEN(HttpStatus.CONFLICT, "Only a booked appointment can be checked in or get a result"),
+    APPOINTMENT_NOT_COMPLETED(HttpStatus.CONFLICT, "The care note is written after the appointment result"),
+    NOT_CHECKED_IN(HttpStatus.CONFLICT, "The patient has not been checked in for this appointment"),
+    ALREADY_CHECKED_IN(HttpStatus.CONFLICT, "The patient is already checked in for this appointment"),
+    CHECK_IN_NOT_TODAY(HttpStatus.CONFLICT, "Only today's appointments can be checked in"),
+    REEXAM_DATE_NOT_AFTER_VISIT(HttpStatus.BAD_REQUEST, "The re-examination date must be after the visit"),
+    DEVICE_NOT_ASSIGNED(HttpStatus.NOT_FOUND, "The watch is not registered or not assigned to a patient"),
+    ALERT_NOT_FOUND(HttpStatus.NOT_FOUND, "Alert not found or already handled"),
+    SYMPTOM_REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "Symptom report not found"),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
+
+    private final HttpStatus status;
+    private final String defaultMessage;
+
+    ErrorCode(HttpStatus status, String defaultMessage) {
+        this.status = status;
+        this.defaultMessage = defaultMessage;
+    }
+
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    public String getDefaultMessage() {
+        return defaultMessage;
+    }
+}

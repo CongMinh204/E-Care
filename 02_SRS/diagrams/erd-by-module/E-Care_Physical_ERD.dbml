@@ -193,7 +193,7 @@ Table "MedicationDose" {
   scheduled_at datetime2(0) [not null, note: 'Scheduled time of the dose']
   status nvarchar(30) [not null, note: 'Pending, Taken or Missed | CHECK IN (Pending, Taken, Missed)']
   confirmed_at datetime2(0) [note: 'Time of confirmation']
-  confirmed_by int [note: 'Elderly user, or the nurse when the nurse\'s schedule covers the dose time']
+  confirmed_by int [note: 'Elderly user, or the nurse checked in on a care order for the patient when the dose is due']
   Note: 'One scheduled dose generated from a prescription item.'
 }
 
