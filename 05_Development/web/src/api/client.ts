@@ -4,15 +4,25 @@
 const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080').replace(/\/$/, '')
 const TOKEN_KEY = 'ecare.token'
 
+interface ApiResponse<T> {
+  success: boolean
+  message: string
+  payload: T
+  code?: string
+  fieldErrors?: Record<string, string>
+}
+
 /** Error from the API. `code` is the back-end error code, e.g. INVALID_CREDENTIALS, or NETWORK_ERROR. */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  readonly fieldErrors?: Record<string, string>
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, fieldErrors?: Record<string, string>) {
     super(code)
     this.status = status
     this.code = code
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -60,15 +70,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (!response.ok) {
     if (response.status === 401 && useAuth) unauthorizedHandler?.()
     let code = 'UNKNOWN_ERROR'
+    let fieldErrors: Record<string, string> | undefined
     try {
-      const body = (await response.json()) as { code?: string }
+      const body = (await response.json()) as Partial<ApiResponse<never>>
       if (body.code) code = body.code
+      fieldErrors = body.fieldErrors
     } catch {
       // body is not JSON
     }
-    throw new ApiError(response.status, code)
+    throw new ApiError(response.status, code, fieldErrors)
   }
 
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  const body = (await response.json()) as ApiResponse<T>
+  return body.payload
 }
