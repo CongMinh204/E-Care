@@ -35,6 +35,7 @@ class ApiResponseContractTest {
     private static final CurrentActor ACTOR = new CurrentActor(4, "Doctor", "127.0.0.1");
     private final AuthService authService = mock(AuthService.class);
     private final PasswordResetService passwordResetService = mock(PasswordResetService.class);
+    private final ProfileService profileService = mock(ProfileService.class);
     private final PatientService patientService = mock(PatientService.class);
     private final MedicalRecordService medicalRecordService = mock(MedicalRecordService.class);
     private final CarePlanService carePlanService = mock(CarePlanService.class);
@@ -53,7 +54,7 @@ class ApiResponseContractTest {
     void setUp() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(USER, null, List.of()));
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService),
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService, profileService),
                         new PatientController(patientService), new MedicalRecordController(medicalRecordService),
                         new CarePlanController(carePlanService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

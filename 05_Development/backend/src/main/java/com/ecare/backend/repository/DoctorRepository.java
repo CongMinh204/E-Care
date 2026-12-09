@@ -23,6 +23,8 @@ public interface DoctorRepository extends JpaRepository<Doctor, Integer> {
     @EntityGraph(attributePaths = "user")
     List<Doctor> findAllByUser_StatusOrderByUser_FullNameAsc(UserStatus status);
 
+    Optional<Doctor> findByUser_UserId(Integer userId);
+
     boolean existsByUser_UserId(Integer userId);
 
     /** Loads and locks the doctor row so that two bookings for the same doctor run one after the other. */

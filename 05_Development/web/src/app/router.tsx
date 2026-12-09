@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { AccountListPage } from '../admin/AccountListPage'
 import { ComingSoon } from '../components/ComingSoon'
+import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
 import { AppointmentDetailPage } from '../doctor/AppointmentDetailPage'
 import { AppointmentListPage } from '../doctor/AppointmentListPage'
@@ -72,7 +73,7 @@ export const router = createBrowserRouter([
         <WebLayout />
       </RequireRole>
     ),
-    children: [{ path: '/profile', element: <ComingSoon /> }],
+    children: [{ path: '/profile', element: <ProfilePage /> }],
   },
   { path: '/', element: <RootRedirect /> },
   { path: '*', element: <RootRedirect /> },

@@ -16,6 +16,7 @@ public class AuditLogService {
     public static final String LOGIN = "LOGIN";
     public static final String LOGIN_FAILED = "LOGIN_FAILED";
     public static final String LOGOUT = "LOGOUT";
+    public static final String PROFILE_UPDATE = "PROFILE_UPDATE";
     public static final String PASSWORD_RESET_REQUEST = "PASSWORD_RESET_REQUEST";
     public static final String PASSWORD_RESET = "PASSWORD_RESET";
     public static final String PASSWORD_RESET_FAILED = "PASSWORD_RESET_FAILED";
