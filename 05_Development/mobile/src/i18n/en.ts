@@ -112,6 +112,7 @@ export const en: Record<MessageKey, string> = {
   'error.TASK_CANNOT_CANCEL': 'Cannot cancel after the caregiver has checked in or completed the task',
   'error.TASK_RESULT_REQUIRED': 'Task result is required before check-out',
   'error.CAREGIVER_TASK_NOT_FOUND': 'Caregiver task not found',
+  'error.DOSE_OUT_OF_ORDER_WINDOW': 'Dose is outside the nursing care order window',
   'error.INVALID_TASK_STATE': 'Action is not allowed in the current state',
   'error.UNKNOWN': 'Something went wrong, please try again',
 }

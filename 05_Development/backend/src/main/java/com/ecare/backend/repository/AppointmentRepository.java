@@ -86,4 +86,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     @Query("update Appointment a set a.checkInTime = :time "
             + "where a.appointmentId = :id and a.status = 'Booked' and a.checkInTime is null")
     int markCheckedIn(@Param("id") Integer appointmentId, @Param("time") LocalDateTime time);
+
+    @Query("select a from Appointment a join fetch a.doctor d join fetch d.user "
+            + "where a.scheduledStart >= :from and a.scheduledStart <= :to")
+    List<Appointment> findByScheduledStartBetweenWithDoctor(
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 }

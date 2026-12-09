@@ -3,8 +3,9 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { CaregiverTaskDetailScreen } from '../caregiver/CaregiverTaskDetailScreen'
 import { CaregiverTasksScreen } from '../caregiver/CaregiverTasksScreen'
 import { ProfilePlaceholder } from '../common/ProfilePlaceholder'
-import { ComingSoonScreen } from '../components/ComingSoonScreen'
 import { useI18n } from '../i18n/context'
+import { NurseOrderDetailScreen } from '../nurse/NurseOrderDetailScreen'
+import { NurseOrdersScreen } from '../nurse/NurseOrdersScreen'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
 
@@ -17,7 +18,7 @@ function CareStaffTabs({ role }: { role: 'NURSE' | 'CAREGIVER' }) {
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
         name="Work"
-        component={role === 'CAREGIVER' ? CaregiverTasksScreen : ComingSoonScreen}
+        component={role === 'CAREGIVER' ? CaregiverTasksScreen : NurseOrdersScreen}
         options={{
           title: role === 'NURSE' ? 'Y lệnh chăm sóc' : 'Công việc của tôi',
           tabBarLabel: role === 'NURSE' ? t('tab.orders') : t('tab.tasks'),
@@ -44,6 +45,11 @@ export function CareStaffNavigator({ role }: { role: 'NURSE' | 'CAREGIVER' }) {
         name="CaregiverTaskDetail"
         component={CaregiverTaskDetailScreen}
         options={{ title: 'Thực hiện công việc' }}
+      />
+      <Stack.Screen
+        name="NurseOrderDetail"
+        component={NurseOrderDetailScreen}
+        options={{ title: 'Thực hiện y lệnh' }}
       />
     </Stack.Navigator>
   )

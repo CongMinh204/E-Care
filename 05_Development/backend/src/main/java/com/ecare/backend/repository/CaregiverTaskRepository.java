@@ -79,4 +79,13 @@ public interface CaregiverTaskRepository extends JpaRepository<CaregiverTask, In
             order by ct.preferredStart desc, ct.id desc
             """)
     List<CaregiverTask> findAllDetailedOrderByPreferredStartDesc();
+
+    @Query("""
+            select ct from CaregiverTask ct
+            join fetch ct.caregiverTaskType
+            where ct.preferredStart >= :from and ct.preferredStart <= :to
+            """)
+    List<CaregiverTask> findByPreferredStartBetween(
+            @Param("from") java.time.LocalDateTime from,
+            @Param("to") java.time.LocalDateTime to);
 }
