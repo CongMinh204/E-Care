@@ -95,3 +95,6 @@
 
 /* Banner on screens that still use sample data (no API yet) */
 .st-sample { padding: 10px 14px; border-radius: 10px; background: #fdebcf; color: #b45f06; font-size: 13px; font-weight: 600; }
+
+/* Multi-line input in the account form */
+.st-textarea { height: auto; padding: 10px 12px; font-family: inherit; resize: vertical; }

@@ -25,6 +25,8 @@ public interface DoctorRepository extends JpaRepository<Doctor, Integer> {
 
     Optional<Doctor> findByUser_UserId(Integer userId);
 
+    boolean existsByLicenseNumberIgnoreCase(String licenseNumber);
+
     boolean existsByUser_UserId(Integer userId);
 
     /** Loads and locks the doctor row so that two bookings for the same doctor run one after the other. */

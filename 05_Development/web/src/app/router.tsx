@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
-import { AccountListPage } from '../admin/AccountListPage'
 import { ComingSoon } from '../components/ComingSoon'
+import { AccountManagementPage } from '../common/AccountManagementPage'
 import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
 import { AppointmentDetailPage } from '../doctor/AppointmentDetailPage'
@@ -43,7 +43,8 @@ const PAGES: Record<string, ReactNode> = {
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
-  [HOME_PATH.ADMINISTRATOR]: <AccountListPage />,
+  [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,
+  '/staff/accounts': <AccountManagementPage />,
 }
 
 function roleRoutes(role: WebRole): RouteObject {
