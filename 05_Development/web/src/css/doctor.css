@@ -104,3 +104,24 @@
   color: var(--dr-sub); padding: 10px 14px; background: var(--dr-soft); }
 .dr-table td { padding: 12px 14px; border-bottom: 1px solid var(--dr-line); }
 .dr-table tr:last-child td { border-bottom: 0; }
+
+/* Two-column layouts and inputs for patient detail tabs (M4 prototype) */
+.dr-cols { display: grid; grid-template-columns: minmax(300px, 44%) minmax(0, 1fr); gap: 16px; align-items: start; }
+.dr-cols--rx { grid-template-columns: minmax(0, 1fr) minmax(300px, 36%); }
+@media (max-width: 960px) { .dr-cols, .dr-cols--rx { grid-template-columns: 1fr; } }
+
+.dr-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 600px) { .dr-form-grid { grid-template-columns: 1fr; } }
+.dr-field { display: flex; flex-direction: column; gap: 6px; }
+.dr-input { height: 40px; border: 1px solid var(--dr-line); border-radius: 10px; padding: 0 12px;
+  font-size: 14px; color: var(--dr-text); background: #fff; width: 100%; box-sizing: border-box; }
+.dr-input:focus { outline: 2px solid var(--dr-blue-bg); border-color: var(--dr-blue); }
+.dr-btn--block { width: 100%; height: 42px; }
+.dr-msg--ok { color: var(--dr-green); }
+
+.dr-kv { display: flex; flex-direction: column; }
+.dr-kv__row { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--dr-line); }
+.dr-kv__row:last-child { border-bottom: 0; }
+.dr-kv__row span { color: var(--dr-sub); font-size: 13px; }
+.dr-kv__row strong { text-align: right; font-size: 14px; }
