@@ -20,12 +20,13 @@ public class AuditLogService {
     private final AuditLogRepository auditLogRepository;
 
     /**
-     * Saves one entry in its own transaction, so it is kept even when the caller fails afterwards
+     * Saves one entry in its own transaction, so it is kept even when the caller
+     * fails afterwards
      * (for example a failed login that ends with an error response).
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Integer actorUserId, String actionType, String targetEntity, Long targetId,
-                       String details, String ipAddress) {
+            String details, String ipAddress) {
         AuditLog entry = new AuditLog();
         entry.setActorUserId(actorUserId);
         entry.setActionType(actionType);

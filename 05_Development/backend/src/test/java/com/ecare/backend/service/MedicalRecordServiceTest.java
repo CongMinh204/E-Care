@@ -163,6 +163,48 @@ class MedicalRecordServiceTest {
                 .isEqualTo(ErrorCode.VALIDATION_ERROR);
     }
 
+    @Test
+    void responsibleDoctorAndAcceptedFamilyCanViewMedicalRecordAndLogAudit() {
+        Patient patient = samplePatient(1, 10);
+        MedicalRecord record = MedicalRecord.builder().medicalRecordId(50).patient(patient).bloodType("O+").build();
+
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
+        when(medicalRecordRepository.findByPatientPatientId(1)).thenReturn(Optional.of(record));
+        when(chronicConditionRepository.findByMedicalRecordMedicalRecordId(50)).thenReturn(List.of());
+        when(appointmentRepository.findRecentAppointments(1)).thenReturn(List.of());
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        CurrentActor family = new CurrentActor(201, "Family Member", "10.0.0.2");
+
+        assertThat(medicalRecordService.getMedicalRecord(doctor, 1).bloodType()).isEqualTo("O+");
+        assertThat(medicalRecordService.getMedicalRecord(family, 1).bloodType()).isEqualTo("O+");
+        verify(auditLogService).record(
+                eq(300), eq("VIEW_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("127.0.0.1"));
+        verify(auditLogService).record(
+                eq(201), eq("VIEW_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("10.0.0.2"));
+    }
+
+    @Test
+    void staffAndElderlyAreForbiddenFromViewingMedicalRecord() {
+        Patient patient = samplePatient(1, 10);
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+
+        CurrentActor staff = new CurrentActor(500, "Staff", "127.0.0.1");
+        CurrentActor elderly = new CurrentActor(101, "Elderly", "127.0.0.1");
+
+        assertThatThrownBy(() -> medicalRecordService.getMedicalRecord(staff, 1))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+
+        assertThatThrownBy(() -> medicalRecordService.getMedicalRecord(elderly, 1))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+    }
+
     private Patient samplePatient(int id, int doctorId) {
         return Patient.builder()
                 .patientId(id)

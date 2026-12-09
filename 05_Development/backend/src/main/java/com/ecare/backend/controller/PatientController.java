@@ -24,13 +24,20 @@ public class PatientController {
 
     private final PatientService patientService;
 
+    /**
+     *  Danh sách tìm kiếm bệnh nhân và xác định người dùng nào gọi API 
+     * 
+     * @param search :  danh sách tìm kiếm patient theo status 
+     * @param status : Active or Inactive 
+     * @return
+     */
     @GetMapping
     public ResponseEntity<ApiResponse<List<PatientSummaryResponse>>> listPatients(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
             HttpServletRequest httpRequest) {
-        var patients = patientService.listPatients(CurrentActor.fromRequest(httpRequest), search, status);
 
+        var patients = patientService.listPatients(CurrentActor.fromRequest(httpRequest), search, status);
         return ResponseEntity.ok(
                 ApiResponse.<List<PatientSummaryResponse>>builder()
                         .success(true)
@@ -44,8 +51,8 @@ public class PatientController {
     public ResponseEntity<ApiResponse<PatientProfileResponse>> getPatientProfile(
             @PathVariable Integer patientId,
             HttpServletRequest httpRequest) {
-        var patient = patientService.getPatientProfile(CurrentActor.fromRequest(httpRequest), patientId);
 
+        var patient = patientService.getPatientProfile(CurrentActor.fromRequest(httpRequest), patientId);
         return ResponseEntity.ok(
                 ApiResponse.<PatientProfileResponse>builder()
                         .success(true)

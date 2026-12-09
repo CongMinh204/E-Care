@@ -40,9 +40,9 @@ public class PatientService {
             throw new ApiException(ErrorCode.FORBIDDEN, "Only Doctor or Staff can view patient list");
         }
 
-        List<Integer> userIds = patients.stream().map(Patient::getUserId).distinct().toList();
+        List<Integer> userIds = patients.stream().map(patient -> patient.getUserId()).distinct().toList();
         Map<Integer, User> usersById = userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getUserId, user -> user));
+                .collect(Collectors.toMap(user -> user.getUserId(), user -> user));
 
         String normalizedSearch = search == null ? null : search.trim().toLowerCase(Locale.ROOT);
         String normalizedStatus = status == null || status.isBlank() ? null : status.trim();
@@ -57,7 +57,7 @@ public class PatientService {
     @Transactional(readOnly = true)
     public PatientProfileResponse getPatientProfile(CurrentActor actor, Integer patientId) {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
-        patientAccessService.requireCanViewPatient(actor, patient);
+        patientAccessService.requireCanViewPatientProfile(actor, patient);
 
         User userInfo = userRepository.findById(patient.getUserId()).orElse(null);
         String doctorName = patient.getResponsibleDoctorId() == null
