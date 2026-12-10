@@ -129,7 +129,7 @@ class ApiResponseContractTest {
 
     @Test
     void updateMedicalRecordWrapsUpdatedRecord() throws Exception {
-        var request = new UpdateMedicalRecordRequest("O", null, null, null, null);
+        var request = new UpdateMedicalRecordRequest("O+", null, null, null, null);
         when(medicalRecordService.updateMedicalRecord(ACTOR, 1, request)).thenReturn(medicalRecord);
 
         assertSuccess(json(put("/api/v1/patients/1/medical-record"), request),
@@ -139,7 +139,7 @@ class ApiResponseContractTest {
 
     @Test
     void addConditionKeepsCreatedStatus() throws Exception {
-        var request = new CreateChronicConditionRequest("Test condition", null, "Normal", null);
+        var request = new CreateChronicConditionRequest("Test condition", LocalDate.of(2026, 12, 1), "Normal", null);
         when(medicalRecordService.addChronicCondition(ACTOR, 1, request)).thenReturn(condition);
 
         assertSuccess(json(post("/api/v1/patients/1/chronic-conditions"), request),

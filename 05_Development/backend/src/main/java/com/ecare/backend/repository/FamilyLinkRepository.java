@@ -35,7 +35,7 @@ public interface FamilyLinkRepository extends JpaRepository<FamilyLink, Integer>
     List<Patient> findAcceptedPatients(@Param("userId") Integer userId);
 
     @Query("""
-            select count(distinct fl.familyMember.familyId) from FamilyLink fl
+            select count(distinct fl.familyMember.familyMemberId) from FamilyLink fl
             where fl.patient.patientId = :patientId
               and fl.status = 'Accepted'
             """)

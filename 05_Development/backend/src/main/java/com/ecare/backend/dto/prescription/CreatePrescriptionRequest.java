@@ -3,6 +3,7 @@ package com.ecare.backend.dto.prescription;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,6 +24,7 @@ public class CreatePrescriptionRequest {
     @NotNull
     private Integer appointmentId;
 
+    @Size(max = 2000)
     private String diagnosis;
 
     @NotNull
@@ -30,6 +32,7 @@ public class CreatePrescriptionRequest {
 
     private LocalDate endDate;
 
+    @Size(max = 2000)
     private String notes;
 
     @NotEmpty
