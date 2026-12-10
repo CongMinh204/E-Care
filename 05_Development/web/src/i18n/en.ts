@@ -73,6 +73,10 @@ export const en: Record<MessageKey, string> = {
 
   'page.doctor.patients.title': 'Patient list',
   'page.doctor.patients.subtitle': 'Patients under your care',
+  'page.doctor.patientDetail.title': 'Patient profile',
+  'page.doctor.patientDetail.subtitle': 'Patient details and clinical tracking',
+  'page.staff.patientDetail.title': 'Patient profile',
+  'page.staff.patientDetail.subtitle': 'Personal and contact details',
   'page.staff.checkIn.subtitle': 'Confirm that patients have arrived at the center',
   'page.admin.accounts.subtitle': 'Manage all accounts of the system',
   'page.doctor.workSchedule.title': 'My working schedule',

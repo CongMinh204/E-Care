@@ -6,6 +6,7 @@ import type { PatientSummary } from '../types/clinical'
 import { Avatar, Chip, IconCheck, IconDoc, IconSearch, StatCard } from './StaffUi'
 
 type StatusFilter = '' | 'Active' | 'Inactive'
+const PAGE_SIZE = 10
 
 function formatGender(gender: string): string {
   if (gender === 'Male') return 'Nam'
@@ -25,6 +26,7 @@ export default function StaffPatientListPage() {
   const [patients, setPatients] = useState<PatientSummary[]>([])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('')
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,7 +36,7 @@ export default function StaffPatientListPage() {
       setLoading(true)
       setError(null)
       fetchPatients(search, status)
-        .then(data => { if (alive) setPatients(data) })
+        .then(data => { if (alive) { setPatients(data); setPage(1) } })
         .catch(err => { if (alive) setError(errorMessage(t, err)) })
         .finally(() => { if (alive) setLoading(false) })
     }, 200)
@@ -43,6 +45,12 @@ export default function StaffPatientListPage() {
 
   const activeCount = patients.filter(p => p.status === 'Active').length
   const inactiveCount = patients.filter(p => p.status !== 'Active').length
+  const totalPages = Math.max(1, Math.ceil(patients.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const startIndex = (currentPage - 1) * PAGE_SIZE
+  const visiblePatients = patients.slice(startIndex, startIndex + PAGE_SIZE)
+  const from = patients.length === 0 ? 0 : startIndex + 1
+  const to = Math.min(startIndex + PAGE_SIZE, patients.length)
 
   return (
     <div className="st-page">
@@ -90,7 +98,7 @@ export default function StaffPatientListPage() {
             {loading && (
               <tr><td colSpan={6} className="st-empty">Đang tải danh sách bệnh nhân...</td></tr>
             )}
-            {!loading && patients.map(p => (
+            {!loading && visiblePatients.map(p => (
               <tr key={p.patientId} className="st-row-click"
                 onClick={() => navigate(`/staff/patients/${p.patientId}`)}>
                 <td>
@@ -123,6 +131,30 @@ export default function StaffPatientListPage() {
             )}
           </tbody>
         </table>
+        {!loading && patients.length > 0 && (
+          <div className="st-pagination">
+            <span>
+              Hiển thị <strong>{from}–{to}</strong> / <strong>{patients.length}</strong> bệnh nhân
+            </span>
+            <div className="st-pagination__pages">
+              <button type="button" className="st-pg" disabled={currentPage <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}>
+                Trước
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(n => (
+                <button key={n} type="button"
+                  className={`st-pg${n === currentPage ? ' st-pg--on' : ''}`}
+                  onClick={() => setPage(n)}>
+                  {n}
+                </button>
+              ))}
+              <button type="button" className="st-pg" disabled={currentPage >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+                Sau
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

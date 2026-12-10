@@ -71,6 +71,10 @@ export const vi = {
 
   'page.doctor.patients.title': 'Danh sách bệnh nhân',
   'page.doctor.patients.subtitle': 'Bệnh nhân bạn phụ trách',
+  'page.doctor.patientDetail.title': 'Hồ sơ bệnh nhân',
+  'page.doctor.patientDetail.subtitle': 'Thông tin chi tiết và theo dõi bệnh nhân',
+  'page.staff.patientDetail.title': 'Hồ sơ bệnh nhân',
+  'page.staff.patientDetail.subtitle': 'Thông tin cá nhân và liên hệ',
   'page.staff.checkIn.subtitle': 'Xác nhận bệnh nhân đã đến trung tâm',
   'page.admin.accounts.subtitle': 'Quản lý toàn bộ tài khoản hệ thống',
   'page.doctor.workSchedule.title': 'Lịch làm việc của tôi',
