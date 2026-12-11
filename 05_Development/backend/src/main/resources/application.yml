@@ -5,12 +5,20 @@ spring:
     # Accounts come from the User table (JWT login), so Spring's default in-memory user is not needed.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   datasource:
-    # Nothing secret in this file: host, user and password come from environment variables (see 05_Development/SETUP.md).
-    # ECARE_DB_TRUST_CERT: true for a local SQL Server (default), false for the cloud database (Azure SQL).
-    # ECARE_DB_URL: optional, replaces the whole URL if you need a different connection string.
-    url: ${ECARE_DB_URL:jdbc:sqlserver://${ECARE_DB_HOST:localhost}:${ECARE_DB_PORT:1433};databaseName=${ECARE_DB_NAME:ecare};encrypt=true;trustServerCertificate=${ECARE_DB_TRUST_CERT:true}}
-    username: ${ECARE_DB_USER:ecare_app}
-    password: ${ECARE_DB_PASSWORD}
+    url: jdbc:sqlserver://${ECARE_DB_URL:localhost}:1433;databaseName=ecare;encrypt=true;trustServerCertificate=true
+    username: ${ECARE_DB_USER:sa}
+    password: ${ECARE_DB_PASSWORD:Hieu15042005@sql}
+  mail:
+    # Sends the password reset code by email. Nothing secret here: all values come from environment variables.
+    # ECARE_MAIL_HOST empty = no mail server, the code is only written to the log (development).
+    # Gmail: host smtp.gmail.com, port 587, username = the Gmail address, password = an App Password.
+    host: ${ECARE_MAIL_HOST:}
+    port: ${ECARE_MAIL_PORT:587}
+    username: ${ECARE_MAIL_USERNAME:}
+    password: ${ECARE_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
   jpa:
     hibernate:
       ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
@@ -27,11 +35,19 @@ spring:
     locations: classpath:db/migration
 
 ecare:
+  mail:
+    # Sender address shown in the email (for Gmail it must be the same as the username).
+    from: ${ECARE_MAIL_FROM:}
   jwt:
     # ECARE_JWT_SECRET: at least 32 characters. If it is empty, a random key is made at every start
     # (everyone must log in again after a restart). Never write the real secret in this file.
     secret: ${ECARE_JWT_SECRET:}
     expiration-minutes: ${ECARE_JWT_EXPIRATION_MINUTES:480}
+  serial:
+    enabled: true
+    port: COM6
+    baud: 115200
+    device-uid: ${ECARE_SERIAL_DEVICE_UID:WATCH-COM6-01}
   cors:
     # Web apps allowed to call the API (comma separated). Default: the Vite dev server.
     allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173}
@@ -41,3 +57,7 @@ management:
     web:
       exposure:
         include: health
+  health:
+    mail:
+      # Without ECARE_MAIL_* the mail server is not set, and the check would turn /actuator/health to DOWN.
+      enabled: false

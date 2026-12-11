@@ -4,10 +4,11 @@ import { ApiError } from '../api/client'
 import { useAuth } from '../app/auth-context'
 import { HOME_PATH, MENUS, isWebRole } from '../app/menus'
 import { Icon } from '../components/Icon'
+import { PasswordInput } from '../components/PasswordInput'
 import { errorKey, useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
 import type { WebRole } from '../types/auth'
-import './LoginPage.css'
+import '../css/LoginPage.css'
 
 /** The page asked before login, if the role may open it; otherwise the role's home screen. */
 function targetAfterLogin(role: WebRole, from: unknown): string {
@@ -104,20 +105,14 @@ export function LoginPage() {
 
           <div className="field">
             <label htmlFor="login-password">{t('login.password')}</label>
-            <div className="field-input">
-              <span className="field-icon">
-                <Icon name="lock" />
-              </span>
-              <input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder={t('login.passwordPlaceholder')}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={submitting}
-              />
-            </div>
+            <PasswordInput
+              id="login-password"
+              autoComplete="current-password"
+              placeholder={t('login.passwordPlaceholder')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={submitting}
+            />
           </div>
 
           <Link to="/forgot-password" className="login-forgot">

@@ -1,0 +1,269 @@
+/* Appointment screens: DR_LichKham, DR_KetQuaKham, DR_GhiChu, ST_CheckIn. */
+.appt-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.appt-stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.appt-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.appt-stat-icon.blue { background: #e8f0fd; color: #1f5fd6; }
+.appt-stat-icon.purple { background: #efe9fd; color: #6b3fd4; }
+.appt-stat-icon.green { background: #e3f6ea; color: #1d8a4a; }
+.appt-stat-icon.amber { background: #fdf1dd; color: #b45309; }
+
+.appt-stat-label { font-size: 13px; color: var(--color-muted); font-weight: 500; }
+.appt-stat-value { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.appt-stat-sub { font-size: 12px; color: var(--color-primary); font-weight: 600; }
+
+.appt-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.appt-chips { display: flex; gap: 8px; }
+
+.appt-chip {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-input-border);
+  background: #fff;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.appt-chip.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.appt-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  min-width: 260px;
+  padding: 0 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  color: var(--color-muted);
+  background: #fff;
+}
+
+.appt-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  background: transparent;
+}
+
+.appt-select { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+
+.appt-select select,
+.appt-form select,
+.appt-form input,
+.appt-form textarea {
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.appt-select select { height: 40px; padding: 0 10px; min-width: 180px; }
+
+.appt-table-wrap { overflow-x: auto; }
+
+.appt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+.appt-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.appt-table td { padding: 12px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.appt-table tr:last-child td { border-bottom: none; }
+
+.appt-time { font-weight: 700; white-space: nowrap; }
+.appt-time small { display: block; font-weight: 500; color: var(--color-muted); font-size: 12px; }
+
+.appt-person { display: flex; align-items: center; gap: 10px; }
+.appt-person-name { font-weight: 600; }
+.appt-person-sub { font-size: 12px; color: var(--color-muted); }
+
+.appt-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.appt-avatar.large { width: 56px; height: 56px; font-size: 18px; }
+
+.appt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.appt-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.appt-badge.Booked { background: #e8f0fd; color: #1f5fd6; }
+.appt-badge.CheckedIn { background: #efe9fd; color: #6b3fd4; }
+.appt-badge.Completed { background: #e3f6ea; color: #1d8a4a; }
+.appt-badge.Cancelled { background: #eef1f6; color: #566680; }
+
+.appt-muted { color: var(--color-muted); font-size: 13px; }
+.appt-checkin-time { color: #1d8a4a; font-weight: 600; white-space: nowrap; }
+
+.appt-action {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-input-border);
+  background: #fff;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.appt-action.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.appt-action:disabled { opacity: 0.6; }
+
+.appt-message { padding: 24px 4px; color: var(--color-muted); }
+.appt-message.error,
+.appt-error { color: var(--color-danger); }
+.appt-error { background: var(--color-danger-soft); padding: 10px 14px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; }
+.appt-success { background: #e3f6ea; color: #1d8a4a; padding: 10px 14px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; }
+
+.appt-footer-note { margin-top: 14px; font-size: 13px; color: var(--color-muted); }
+
+/* Detail page */
+.appt-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 14px;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.appt-patient-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.appt-patient-name { font-size: 20px; font-weight: 700; }
+
+.appt-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-border); margin-bottom: 20px; }
+
+.appt-tab {
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.appt-tab.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+
+.appt-columns { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(320px, 2fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .appt-columns { grid-template-columns: 1fr; } }
+
+.appt-card-title { font-size: 16px; font-weight: 700; margin: 0 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.appt-facts { display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+.appt-fact-label { font-size: 12px; color: var(--color-muted); font-weight: 600; }
+
+.appt-info {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  color: #1b4fae;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.appt-form { display: flex; flex-direction: column; gap: 14px; }
+.appt-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.appt-form textarea { padding: 10px 12px; resize: vertical; min-height: 90px; line-height: 1.5; }
+.appt-form select,
+.appt-form input { height: 42px; padding: 0 12px; }
+.appt-form .appt-check { flex-direction: row; align-items: center; gap: 10px; font-weight: 500; }
+.appt-form .appt-check input { width: 18px; height: 18px; }
+
+.appt-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+.appt-buttons .btn-primary,
+.appt-buttons .btn-secondary { height: 42px; font-size: 15px; }
+
+.appt-text { white-space: pre-wrap; font-size: 14px; line-height: 1.6; margin: 4px 0 0; }
+
+/* Check-in dialog */
+.appt-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 38, 74, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.appt-dialog { width: 100%; max-width: 440px; }
+.appt-dialog h2 { font-size: 18px; margin: 0 0 8px; }
+.appt-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; margin: 16px 0 20px; }
+.appt-dialog dt { color: var(--color-muted); font-weight: 600; }
+.appt-dialog dd { margin: 0; font-weight: 600; }

@@ -4,7 +4,7 @@ Read this first in every session. Last updated: 2026-12-08.
 
 ## 0. How to work with Aiden
 
-- The project owner and team leader is **Aiden**. He chats in Vietnamese: **reply in Vietnamese, plain and short** (he often reads on a phone). Documents, code identifiers and code comments are in **English**. The mock-up UI text is Vietnamese.
+- The project owner and team leader is **Aiden**. He chats in Vietnamese: **reply in Vietnamese, plain and short** (he often reads on a phone). Code identifiers and code comments are in **English**. Explanatory and guide files in the repository (`05_Development/SETUP.md`, `05_Development/AUTH.md` and similar) are written in **Vietnamese only**, no English copy. The mock-up UI text is Vietnamese.
 - When you mention a use case, workflow or screen, say plainly what it is about, not only its ID.
 - **Do not commit, push or open a pull request without his approval.** He reviews first and decides. Only he merges into `main`.
 - Do not invent facts about the project. If something is not here or in the SRS, ask.
@@ -49,8 +49,9 @@ E-Care (Elderly Care Center) is a web + mobile platform attached to a **medical 
 | `05_Development/scripts/setup-sqlserver.ps1` | Optional script for a private local SQL Server |
 
 Layout: `05_Development/backend`, `05_Development/web` (Vite), `05_Development/mobile` (Expo), later `05_Development/simulator`.
-- `web/src/`: `app` (router, layouts, role guards), `api`, `components`, `i18n`, `types`, `guest` (guest home, login, reset password), `common` (profile, notifications), `doctor`, `staff`, `admin`.
-- `mobile/src/`: `navigation` (one navigator per role), `api`, `components`, `i18n`, `types`, `auth` (login, reset password, choose account type, register elderly / family), `common`, `elderly`, `family`, `nurse`, `caregiver`.
+- `web/src/`: `app` (router, layouts, role guards), `api`, `components`, `css` (every `.css` file), `i18n`, `types`, `guest` (guest home, login, reset password), `common` (profile, notifications), `doctor`, `staff`, `admin`.
+- `mobile/src/`: `navigation` (one navigator per role), `api`, `components` (styles stay in `StyleSheet` and `components/theme.ts`), `i18n`, `types`, `auth` (login, reset password, choose account type, register elderly / family), `common`, `elderly`, `family`, `nurse`, `caregiver`.
+- `api/` in both apps: `client.ts` (and `tokenStorage.ts` on mobile) at the root; one folder per actor holding the calls that actor makes (`api/doctor` for `/api/v1/doctor/**`, `api/staff` for `/api/v1/staff/**`, later `api/admin`, `api/elderly`, `api/family`, `api/nurse`, `api/caregiver`); `api/common` for calls shared by several roles (login, notifications, catalogs, mobile appointment booking used by Elderly and Family).
 - Screen folders follow the mock-up file prefixes: `Web_`/`Guest_` → web `guest`/`common`; `DR_` doctor, `ST_` staff, `AD_` admin; `Chung_`/`DK_` → mobile `common`/`auth`; `ND_` elderly, `NN_` family, `NS_` nurse, `CG_` caregiver.
 - Back-end address comes from `VITE_API_URL` (web) and `EXPO_PUBLIC_API_URL` (mobile); see each `.env.example`.
 
@@ -79,7 +80,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - **Never edit a migration that has already been merged or run** (`V1`, `V2`, `V3`, …): Flyway checks the checksum and will fail. Every change is a **new** numbered file.
 - Before adding a migration, tell the team which version number you take, so two people do not use the same number. Run a new back-end version against the shared database only after its migration is merged to `main`.
 - The data is shared: do not delete or overwrite other people's test data; use fake data only, never real patient data.
-- Current files: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`), `V4__seed_sample_accounts.sql` (one sample account per role, phones 0900000001–0900000007, emails `<role>@ecare.test`, shared sample password listed in `SETUP.md`; skipped when the phone exists).
+- Current files: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`), `V4__seed_sample_accounts.sql` (one sample account per role, phones 0900000001–0900000007, emails `<role>@ecare.test`, shared sample password listed in `SETUP.md`; skipped when the phone exists), `V5__unique_user_email.sql` (unique index on `User.email`, empty allowed), `V6__add_reset_token_failed_attempts.sql` (adds `PasswordResetToken.failed_attempts`).
 - Test a migration that is not merged yet only on a private local database (see `SETUP.md` section 5). `EcareBackendApplicationTests` (starts the app and runs Flyway) runs only with `ECARE_DB_TESTS=true`.
 - Physical schema: 31 tables: `User`, `Staff`, `Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Patient`, `FamilyLink`, `PasswordResetToken`, `WorkSchedule`, `MedicalRecord`, `ChronicCondition`, `CarePlan`, `Appointment`, `Prescription`, `PrescriptionItem`, `MedicationDose`, `AlertThreshold`, `CaregiverTaskType`, `CaregiverTask`, `NursingCareOrder`, `Device`, `VitalReading`, `FallEvent`, `Symptom`, `SymptomReport`, `SymptomReportItem`, `Alert`, `Notification`, `AuditLog`, `SystemSetting` (plus `flyway_schema_history`).
 
@@ -91,6 +92,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - Password rule **BR-22**: at least 8 characters with an uppercase letter, a number and a special character.
 - Login (UC-01) by phone number or email. Email is optional but, when given, **unique** (like the phone number; `UQ_User_email` from V5, upper/lower case ignored). Checks in order: account exists, password, status Active, platform.
 - Audit log for login: `LOGIN`, `LOGIN_FAILED` (only for an existing account, because `AuditLog.actor_user_id` is NOT NULL), `LOGOUT`.
+- Password reset (UC-03) uses a 6-digit OTP, valid 10 min, max 5 wrong tries, resend after 60 s (defaults in code). Channel by role: **email** for employees (Doctor, Staff, Administrator, Nurse, Caregiver, created with an email by Staff/Admin) and Family Member; **SMS to the phone** for Elderly (real SMS not connected yet; the code is only logged). Employee and Family Member accounts therefore need an email. Mail settings come from `ECARE_MAIL_*` environment variables.
 - Accounts are locked, not deleted; Staff/Admin "reset password" gives a temporary password shown once (decided, not built yet).
 
 **Tables and naming**

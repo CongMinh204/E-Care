@@ -1,0 +1,97 @@
+/* Staff pages (alerts, devices, symptom catalog). Prefix st- keeps it apart from other CSS. */
+.st-page {
+  --st-blue: #1f5fd6; --st-text: #14213d; --st-sub: #5b6b84; --st-line: #e3e8f0;
+  --st-bg-soft: #f3f6fb; --st-red: #c0392b; --st-red-bg: #fce4e1; --st-amber: #b45f06;
+  --st-amber-bg: #fdebcf; --st-green: #16875a; --st-green-bg: #ddf3e8; --st-blue-bg: #e4ecfb;
+  display: flex; flex-direction: column; gap: 16px; color: var(--st-text); font-size: 14px;
+}
+.st-card { background: #fff; border: 1px solid var(--st-line); border-radius: 14px; }
+.st-muted { color: var(--st-sub); }
+
+/* Stat cards */
+.st-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.st-stat { display: flex; align-items: center; gap: 14px; padding: 16px 18px; }
+.st-stat__icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; }
+.st-stat__icon--red { background: var(--st-red-bg); color: var(--st-red); }
+.st-stat__icon--blue { background: var(--st-blue-bg); color: var(--st-blue); }
+.st-stat__icon--green { background: var(--st-green-bg); color: var(--st-green); }
+.st-stat__label { color: var(--st-sub); font-size: 13px; }
+.st-stat__value { font-size: 26px; font-weight: 800; line-height: 1.2; }
+.st-stat__note { color: var(--st-red); font-size: 12px; font-weight: 600; }
+
+/* Pill filters */
+.st-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-pill { border: 1px solid var(--st-line); background: #fff; color: var(--st-text); border-radius: 999px;
+  padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.st-pill:hover { border-color: var(--st-blue); }
+.st-pill--on { background: var(--st-blue); border-color: var(--st-blue); color: #fff; }
+
+/* Table */
+.st-table-wrap { overflow-x: auto; }
+.st-table { width: 100%; border-collapse: collapse; }
+.st-table th { text-align: left; font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--st-sub); padding: 12px 16px; border-bottom: 1px solid var(--st-line); white-space: nowrap; }
+.st-table td { padding: 12px 16px; border-bottom: 1px solid var(--st-line); vertical-align: middle; }
+.st-table tr:last-child td { border-bottom: 0; }
+.st-table tbody tr.st-row-click { cursor: pointer; }
+.st-table tbody tr.st-row-click:hover { background: var(--st-bg-soft); }
+.st-empty { text-align: center; color: var(--st-sub); padding: 28px 16px; }
+
+/* Patient cell */
+.st-patient { display: inline-flex; align-items: center; gap: 10px; }
+.st-patient strong { display: block; font-size: 14px; }
+.st-patient small { display: block; color: var(--st-sub); font-size: 11px; }
+.st-avatar { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 12px; font-weight: 800; flex: none; }
+
+/* Status chips */
+.st-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px;
+  font-size: 12px; font-weight: 700; white-space: nowrap; }
+.st-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st-chip--red { color: var(--st-red); background: var(--st-red-bg); }
+.st-chip--amber { color: var(--st-amber); background: var(--st-amber-bg); }
+.st-chip--blue { color: var(--st-blue); background: var(--st-blue-bg); }
+.st-chip--green { color: var(--st-green); background: var(--st-green-bg); }
+.st-chip--grey { color: #475569; background: #e8ecf2; }
+
+/* Table + form on the right */
+.st-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 960px) { .st-split { grid-template-columns: 1fr; } }
+
+/* Toolbar */
+.st-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.st-search { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--st-line);
+  border-radius: 10px; padding: 0 12px; height: 38px; flex: 1; max-width: 320px; color: var(--st-sub); }
+.st-search input { border: 0; outline: 0; background: transparent; flex: 1; font-size: 14px; color: var(--st-text); }
+
+/* Buttons */
+.st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0;
+  border-radius: 10px; padding: 0 16px; height: 38px; font-size: 14px; font-weight: 700; cursor: pointer;
+  background: var(--st-blue); color: #fff; }
+.st-btn:hover { filter: brightness(1.08); }
+.st-btn:disabled { opacity: .55; cursor: not-allowed; }
+.st-btn--block { width: 100%; height: 42px; }
+.st-btn--ghost { background: #fff; color: var(--st-text); border: 1px solid var(--st-line); }
+.st-link { background: none; border: 0; padding: 0; color: var(--st-blue); font-weight: 700; cursor: pointer; font-size: 13px; }
+.st-link:hover { text-decoration: underline; }
+
+/* Form */
+.st-panel { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.st-panel h3 { margin: 0; font-size: 16px; }
+.st-field { display: flex; flex-direction: column; gap: 6px; }
+.st-field label { font-size: 12px; font-weight: 700; color: var(--st-sub); }
+.st-input { height: 40px; border: 1px solid var(--st-line); border-radius: 10px; padding: 0 12px; font-size: 14px;
+  color: var(--st-text); background: #fff; width: 100%; box-sizing: border-box; }
+.st-input:focus { outline: 2px solid var(--st-blue-bg); border-color: var(--st-blue); }
+.st-input-icon { position: relative; }
+.st-input-icon svg { position: absolute; left: 11px; top: 11px; color: var(--st-sub); }
+.st-input-icon .st-input { padding-left: 36px; }
+.st-check { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+.st-check input { width: 18px; height: 18px; accent-color: var(--st-blue); }
+.st-msg { font-size: 13px; font-weight: 600; }
+.st-msg--ok { color: var(--st-green); }
+.st-msg--err { color: var(--st-red); }
+.st-low { color: var(--st-red); font-weight: 700; }
+
+/* Banner on screens that still use sample data (no API yet) */
+.st-sample { padding: 10px 14px; border-radius: 10px; background: #fdebcf; color: #b45f06; font-size: 13px; font-weight: 600; }
