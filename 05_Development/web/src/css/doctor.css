@@ -99,6 +99,9 @@
 .dr-section__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .dr-chart { width: 100%; height: auto; display: block; }
 .dr-foot { margin: 0; color: var(--dr-sub); font-size: 12px; }
+.dr-rx-diagnosis { display: inline-block; max-width: 100%; box-sizing: border-box; padding: 6px 10px;
+  border-radius: 8px; background: var(--dr-blue-bg); color: var(--dr-blue); font-size: 13px;
+  font-weight: 600; overflow-wrap: anywhere; }
 
 .dr-table-wrap { overflow-x: auto; }
 .dr-table { width: 100%; border-collapse: collapse; }

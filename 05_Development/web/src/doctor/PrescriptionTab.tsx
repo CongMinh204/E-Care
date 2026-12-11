@@ -460,7 +460,9 @@ export default function PrescriptionTab({ patientId }: Props) {
 
               {(selectedRx.diagnosis || selectedRx.endDate) && (
                 <p className="dr-foot">
-                  {selectedRx.diagnosis ? `Chẩn đoán: ${selectedRx.diagnosis}.` : ''}
+                  {selectedRx.diagnosis && (
+                    <span className="dr-rx-diagnosis">Chẩn đoán: {selectedRx.diagnosis}.</span>
+                  )}
                   {selectedRx.endDate ? `${selectedRx.diagnosis ? ' ' : ''}Hiệu lực đến ${formatDate(selectedRx.endDate)}.` : ''}
                 </p>
               )}
