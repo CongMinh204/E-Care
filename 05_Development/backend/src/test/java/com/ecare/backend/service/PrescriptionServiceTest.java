@@ -260,6 +260,35 @@ class PrescriptionServiceTest {
     }
 
     @Test
+    void createPrescriptionRejectsDuplicateMedicineWithinSameRequest() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Completed", null);
+
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+
+        PrescriptionItemRequest first = PrescriptionItemRequest.builder()
+                .medicineName("Amlodipine 5mg").dosage("1").unit("Viên")
+                .frequencyPerDay(1).scheduleTimes("07:30").durationDays(30)
+                .instructions("Uống sau ăn sáng").build();
+        PrescriptionItemRequest second = PrescriptionItemRequest.builder()
+                .medicineName("amlodipine 5mg").dosage("1").unit("Viên")
+                .frequencyPerDay(1).scheduleTimes("19:30").durationDays(30)
+                .instructions("Uống sau ăn tối").build();
+
+        CreatePrescriptionRequest req = CreatePrescriptionRequest.builder()
+                .patientId(1).appointmentId(100).startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(first, second)).build();
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CONFLICT);
+    }
+
+    @Test
     void stopPrescriptionCancelsFuturePendingDosesAndMarksCancelled() {
         Patient patient = samplePatient(1, 10);
         Prescription existing = Prescription.builder()

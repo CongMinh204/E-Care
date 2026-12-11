@@ -42,9 +42,11 @@ public class PrescriptionItemRequest {
 
     @NotNull
     @Min(1)
-    @Max(365)
+    @Max(90)
     private Integer durationDays;
 
+    @NotBlank
     @Size(max = 2000)
+    @Pattern(regexp = "(?s).*\\p{L}.*", message = "instructions must contain at least one letter")
     private String instructions;
 }

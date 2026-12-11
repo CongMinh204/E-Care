@@ -85,7 +85,8 @@ class PrescriptionControllerContractTest {
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
                         .medicineName("Amlodipine").dosage("5").unit("mg")
-                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5).build()))
+                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5)
+                        .instructions("Uống sau ăn sáng").build()))
                 .build();
         when(prescriptionService.createPrescription(ACTOR, req)).thenReturn(sampleResponse);
 
@@ -129,7 +130,8 @@ class PrescriptionControllerContractTest {
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
                         .medicineName("Losartan").dosage("50").unit("mg")
-                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5).build()))
+                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5)
+                        .instructions("Uống sau ăn sáng").build()))
                 .build();
         when(prescriptionService.updatePrescription(ACTOR, 55, updateReq)).thenReturn(sampleResponse);
         when(prescriptionService.stopPrescription(ACTOR, 55)).thenReturn(sampleResponse);

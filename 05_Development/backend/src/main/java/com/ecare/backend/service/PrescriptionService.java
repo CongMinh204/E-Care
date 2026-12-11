@@ -59,6 +59,7 @@ public class PrescriptionService {
         validateDateRange(request.getStartDate(), request.getEndDate());
 
         List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
+        validateNoDuplicateActiveMedicines(patient.getPatientId(), null, parsedItems);
 
         Prescription prescription = Prescription.builder()
                 .patient(patient)
@@ -115,6 +116,7 @@ public class PrescriptionService {
         validateDateRange(request.getStartDate(), request.getEndDate());
 
         List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
+        validateNoDuplicateActiveMedicines(patient.getPatientId(), prescriptionId, parsedItems);
         LocalDateTime now = LocalDateTime.now();
 
         // Remove only future Pending doses; keep Taken/Missed doses intact (UC-19).
@@ -266,8 +268,14 @@ public class PrescriptionService {
         if (items == null || items.isEmpty()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Prescription must contain at least one medicine");
         }
+        java.util.Set<String> seenNames = new java.util.HashSet<>();
         List<ParsedItem> parsed = new ArrayList<>();
         for (PrescriptionItemRequest item : items) {
+            String normalizedName = item.getMedicineName().trim().toLowerCase(java.util.Locale.ROOT);
+            if (!seenNames.add(normalizedName)) {
+                throw new ApiException(ErrorCode.CONFLICT,
+                        "Duplicate medicine in prescription: " + item.getMedicineName().trim());
+            }
             List<LocalTime> times = MedicationScheduleUtils.parseScheduleTimes(
                     item.getScheduleTimes(), item.getFrequencyPerDay());
             String normalized = times.stream()
@@ -277,6 +285,37 @@ public class PrescriptionService {
             parsed.add(new ParsedItem(item, times, normalized));
         }
         return parsed;
+    }
+
+    private void validateNoDuplicateActiveMedicines(Integer patientId, Integer excludePrescriptionId,
+                                                    List<ParsedItem> parsedItems) {
+        List<Prescription> existing = prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(patientId);
+        if (existing == null || existing.isEmpty()) {
+            return;
+        }
+        java.util.Set<String> activeNames = new java.util.HashSet<>();
+        for (Prescription rx : existing) {
+            if (!STATUS_ACTIVE.equalsIgnoreCase(rx.getStatus())) {
+                continue;
+            }
+            if (excludePrescriptionId != null && excludePrescriptionId.equals(rx.getPrescriptionId())) {
+                continue;
+            }
+            List<PrescriptionItem> rxItems =
+                    prescriptionItemRepository.findByPrescriptionPrescriptionId(rx.getPrescriptionId());
+            for (PrescriptionItem item : rxItems) {
+                if (item.getMedicineName() != null) {
+                    activeNames.add(item.getMedicineName().trim().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        for (ParsedItem parsed : parsedItems) {
+            String name = parsed.request().getMedicineName().trim();
+            if (activeNames.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+                throw new ApiException(ErrorCode.CONFLICT,
+                        "Medicine is already in an active prescription: " + name);
+            }
+        }
     }
 
     private PrescriptionItem toEntity(Prescription prescription, PrescriptionItemRequest req,
