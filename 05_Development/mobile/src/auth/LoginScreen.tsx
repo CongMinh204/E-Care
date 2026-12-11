@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons'
+import { useNavigation } from '@react-navigation/native'
 import { useState } from 'react'
 import {
   KeyboardAvoidingView,
@@ -22,6 +23,7 @@ import { useAuth } from './auth-context'
 export function LoginScreen() {
   const { t } = useI18n()
   const { login } = useAuth()
+  const navigation = useNavigation()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -98,7 +100,13 @@ export function LoginScreen() {
               </Pressable>
             </View>
 
-            <Text style={styles.forgot}>{t('login.forgot')}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('ForgotPassword' as never)}
+              style={styles.forgotButton}
+            >
+              <Text style={styles.forgot}>{t('login.forgot')}</Text>
+            </Pressable>
 
             {missing && <Text style={styles.missing}>{t('login.required')}</Text>}
             {errorCode && <ErrorBox code={errorCode} />}
@@ -153,7 +161,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   input: { flex: 1, paddingVertical: 12, fontSize: 16, color: colors.text },
-  forgot: { alignSelf: 'flex-end', color: colors.primary, fontWeight: '600', marginTop: 4 },
+  forgotButton: { alignSelf: 'flex-end', marginTop: 4 },
+  forgot: { color: colors.primary, fontWeight: '600' },
   missing: { color: colors.danger, fontSize: 14 },
   submit: { marginTop: 12 },
   register: { textAlign: 'center', color: colors.primary, fontWeight: '600', marginTop: 16 },

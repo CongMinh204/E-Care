@@ -1,6 +1,7 @@
 import { NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useAuth } from '../auth/auth-context'
+import { ForgotPasswordScreen } from '../auth/ForgotPasswordScreen'
 import { LoginScreen } from '../auth/LoginScreen'
 import { LoadingView } from '../components/LoadingView'
 import { CareStaffNavigator } from './CareStaffNavigator'
@@ -20,6 +21,7 @@ export function RootNavigator() {
       {!user ? (
         <GuestStack.Navigator screenOptions={{ headerShown: false }}>
           <GuestStack.Screen name="Login" component={LoginScreen} />
+          <GuestStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         </GuestStack.Navigator>
       ) : user.role === 'ELDERLY' ? (
         <ElderlyNavigator />
