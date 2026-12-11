@@ -11,6 +11,7 @@ import { PatientListPage } from '../doctor/PatientListPage'
 import SymptomReportsPage from '../doctor/SymptomReportsPage'
 import { WorkSchedulePage } from '../doctor/WorkSchedulePage'
 import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
+import { GuestHomePage } from '../guest/GuestHomePage'
 import { LoginPage } from '../guest/LoginPage'
 import AlertsPage from '../staff/AlertsPage'
 import { CheckInPage } from '../staff/CheckInPage'
@@ -76,6 +77,6 @@ export const router = createBrowserRouter([
     ),
     children: [{ path: '/profile', element: <ProfilePage /> }],
   },
-  { path: '/', element: <RootRedirect /> },
+  { path: '/', element: <RootRedirect guestHome={<GuestHomePage />} /> },
   { path: '*', element: <RootRedirect /> },
 ])
