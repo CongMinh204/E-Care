@@ -16,7 +16,6 @@ interface Props {
   patientId: string
 }
 
-const BLOOD_TYPES = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 const APPT_PAGE_SIZE = 5
 const CONDITION_PAGE_SIZE = 5
 
@@ -67,9 +66,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
   // Left card: medical record form
   const [savedRecord, setSavedRecord] = useState<MedicalRecord | null>(null)
   const [editingRecord, setEditingRecord] = useState(true)
-  const [bloodType, setBloodType] = useState('')
   const [allergies, setAllergies] = useState('')
-  const [heightCm, setHeightCm] = useState('')
   const [weightKg, setWeightKg] = useState('')
   const [pastDiagnoses, setPastDiagnoses] = useState('')
 
@@ -95,9 +92,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
   const [success, setSuccess] = useState('')
 
   function fillFromRecord(record: MedicalRecord) {
-    setBloodType(record.bloodType ?? '')
     setAllergies(record.allergies ?? '')
-    setHeightCm(record.heightCm !== null ? String(record.heightCm) : '')
     setWeightKg(record.weightKg !== null ? String(record.weightKg) : '')
     setPastDiagnoses(record.pastDiagnoses ?? '')
     setConditions(record.chronicConditions)
@@ -147,34 +142,27 @@ export default function MedicalRecordTab({ patientId }: Props) {
     setError('')
     setSuccess('')
 
-    const cleanBloodType = bloodType.trim() || null
     const cleanAllergies = allergies.trim() || null
     const cleanPastDiagnoses = pastDiagnoses.trim() || null
-    const heightRaw = heightCm.trim()
     const weightRaw = weightKg.trim()
 
-    if (heightRaw && !/^\d+(\.\d+)?$/.test(heightRaw)) {
-      setError('Chiều cao phải là số hợp lệ trong khoảng 120 – 210 cm.')
-      return
-    }
     if (weightRaw && !/^\d+(\.\d+)?$/.test(weightRaw)) {
       setError('Cân nặng phải là số hợp lệ trong khoảng 30 – 120 kg.')
       return
     }
 
-    const parsedHeight = heightRaw ? Number(heightRaw) : null
     const parsedWeight = weightRaw ? Number(weightRaw) : null
 
-    if (!cleanBloodType && !cleanAllergies && !cleanPastDiagnoses && parsedHeight === null && parsedWeight === null) {
+    if (!cleanAllergies && !cleanPastDiagnoses && parsedWeight === null) {
       setError('Vui lòng nhập ít nhất một thông tin hồ sơ y tế.')
       return
     }
     if (cleanAllergies && cleanAllergies.length > 2000) {
-      setError('Dị ứng đã biết không được vượt quá 2000 ký tự.')
+      setError('Dị ứng không được vượt quá 2000 ký tự.')
       return
     }
     if (cleanAllergies && !/\p{L}/u.test(cleanAllergies)) {
-      setError('Dị ứng đã biết phải chứa chữ cái (không chỉ gồm số hoặc ký tự đặc biệt).')
+      setError('Dị ứng phải chứa chữ cái (không chỉ gồm số hoặc ký tự đặc biệt).')
       return
     }
     if (cleanPastDiagnoses && cleanPastDiagnoses.length > 2000) {
@@ -183,10 +171,6 @@ export default function MedicalRecordTab({ patientId }: Props) {
     }
     if (cleanPastDiagnoses && !/\p{L}/u.test(cleanPastDiagnoses)) {
       setError('Các chẩn đoán trước đây phải chứa chữ cái hợp lệ.')
-      return
-    }
-    if (parsedHeight !== null && (parsedHeight < 120 || parsedHeight > 210)) {
-      setError('Chiều cao phải nằm trong khoảng 120 – 210 cm.')
       return
     }
     if (parsedWeight !== null && (parsedWeight < 30 || parsedWeight > 120)) {
@@ -198,9 +182,9 @@ export default function MedicalRecordTab({ patientId }: Props) {
 
     try {
       const updated = await updateMedicalRecord(patientId, {
-        bloodType: cleanBloodType,
+        bloodType: savedRecord?.bloodType ?? null,
         allergies: cleanAllergies,
-        heightCm: parsedHeight,
+        heightCm: savedRecord?.heightCm ?? null,
         weightKg: parsedWeight,
         pastDiagnoses: cleanPastDiagnoses,
       })
@@ -355,30 +339,14 @@ export default function MedicalRecordTab({ patientId }: Props) {
       <div className="dr-cols">
         {/* Left card: Base medical record (Hồ sơ y tế nền) */}
         <form className="dr-card dr-section" onSubmit={handleSaveRecord} noValidate>
-          <h3>Hồ sơ y tế nền</h3>
+          <h3>Ghi nhận sau khám</h3>
 
           <div className="dr-form-grid">
             <div className="dr-field">
-              <label className="dr-label" htmlFor="mr-blood">Nhóm máu</label>
-              <select id="mr-blood" className="dr-input" value={bloodType}
-                disabled={!editingRecord || savingRecord}
-                onChange={(e) => setBloodType(e.target.value)}>
-                {BLOOD_TYPES.map((bt) => (
-                  <option key={bt || 'empty'} value={bt}>{bt || 'Chưa rõ'}</option>
-                ))}
-              </select>
-            </div>
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="mr-allergies">Dị ứng đã biết</label>
+              <label className="dr-label" htmlFor="mr-allergies">Dị ứng</label>
               <input id="mr-allergies" className="dr-input" value={allergies}
                 disabled={!editingRecord || savingRecord}
                 onChange={(e) => setAllergies(e.target.value)} placeholder="VD: Penicillin" />
-            </div>
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="mr-height">Chiều cao (cm)</label>
-              <input id="mr-height" type="text" inputMode="decimal" className="dr-input" value={heightCm}
-                disabled={!editingRecord || savingRecord}
-                onChange={(e) => setHeightCm(e.target.value)} placeholder="156" />
             </div>
             <div className="dr-field">
               <label className="dr-label" htmlFor="mr-weight">Cân nặng (kg)</label>
