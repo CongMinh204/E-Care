@@ -7,6 +7,7 @@ import CarePlanTab from './CarePlanTab'
 import { Avatar, PatientTabs } from './DoctorUi'
 import type { PatientTabKey } from './doctorFormat'
 import ExamResultsTab from './ExamResultsTab'
+import AppointmentHistoryTab from './AppointmentHistoryTab'
 import MedicalRecordTab from './MedicalRecordTab'
 import PatientOverviewTab from './PatientOverviewTab'
 import PrescriptionTab from './PrescriptionTab'
@@ -57,8 +58,9 @@ export default function PatientDetailPage() {
       {tab === 'record' && <MedicalRecordTab patientId={id} />}
       {tab === 'plan' && <CarePlanTab patientId={id} />}
       {tab === 'rx' && <PrescriptionTab patientId={id} />}
+      {tab === 'history' && <AppointmentHistoryTab key={id} patientId={id} />}
       {tab === 'exam' && <ExamResultsTab patientId={id} />}
-      {tab !== 'overview' && tab !== 'record' && tab !== 'plan' && tab !== 'rx' && tab !== 'exam' && <ComingSoon />}
+      {tab !== 'overview' && tab !== 'record' && tab !== 'plan' && tab !== 'rx' && tab !== 'history' && tab !== 'exam' && <ComingSoon />}
     </div>
   )
 }

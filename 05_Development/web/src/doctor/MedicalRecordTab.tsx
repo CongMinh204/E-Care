@@ -8,37 +8,20 @@ import {
   updateMedicalRecord,
 } from '../api/doctor/medicalRecord'
 import { errorMessage, useI18n } from '../i18n/context'
-import type { AppointmentSummary, ChronicCondition, MedicalRecord } from '../types/clinical'
+import type { ChronicCondition, MedicalRecord } from '../types/clinical'
 import { Chip, IconCheck } from './DoctorUi'
-import { fmtDay } from './doctorFormat'
 import { getMedicalRecordErrorMessage } from './clinicalErrors'
 
 interface Props {
   patientId: string
 }
 
-const APPT_PAGE_SIZE = 5
 const CONDITION_PAGE_SIZE = 5
 
 function formatIsoDate(isoDate: string | null): string | null {
   if (!isoDate) return null
   const parts = isoDate.split('-')
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate
-}
-
-function appointmentStatusMeta(status: string): { label: string; tone: 'green' | 'blue' | 'grey' } {
-  switch (status) {
-    case 'Completed':
-      return { label: 'Đã khám', tone: 'green' }
-    case 'Booked':
-      return { label: 'Đã đặt', tone: 'blue' }
-    case 'CheckedIn':
-      return { label: 'Đã check-in', tone: 'blue' }
-    case 'Cancelled':
-      return { label: 'Đã hủy', tone: 'grey' }
-    default:
-      return { label: status, tone: 'grey' }
-  }
 }
 
 function severityTone(severity: string | null) {
@@ -74,8 +57,6 @@ export default function MedicalRecordTab({ patientId }: Props) {
   // Chronic conditions + modal form (add / edit)
   const [conditions, setConditions] = useState<ChronicCondition[]>([])
   const [conditionPage, setConditionPage] = useState(1)
-  const [appointments, setAppointments] = useState<AppointmentSummary[]>([])
-  const [apptPage, setApptPage] = useState(1)
   const [showConditionModal, setShowConditionModal] = useState(false)
   const [editingCondition, setEditingCondition] = useState<ChronicCondition | null>(null)
   const [conditionName, setConditionName] = useState('')
@@ -98,8 +79,6 @@ export default function MedicalRecordTab({ patientId }: Props) {
     setPastDiagnoses(record.pastDiagnoses ?? '')
     setConditions(record.chronicConditions)
     setConditionPage(1)
-    setAppointments(record.appointments)
-    setApptPage(1)
   }
 
   useEffect(() => {
@@ -116,8 +95,6 @@ export default function MedicalRecordTab({ patientId }: Props) {
           setEditingRecord(true)
           setConditions([])
           setConditionPage(1)
-          setAppointments([])
-          setApptPage(1)
           setError('')
         } else {
           setError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
@@ -318,13 +295,6 @@ export default function MedicalRecordTab({ patientId }: Props) {
     return <div className="dr-card dr-section">Đang tải hồ sơ y tế...</div>
   }
 
-  const apptTotalPages = Math.max(1, Math.ceil(appointments.length / APPT_PAGE_SIZE))
-  const currentApptPage = Math.min(apptPage, apptTotalPages)
-  const apptStart = (currentApptPage - 1) * APPT_PAGE_SIZE
-  const visibleAppointments = appointments.slice(apptStart, apptStart + APPT_PAGE_SIZE)
-  const apptFrom = appointments.length === 0 ? 0 : apptStart + 1
-  const apptTo = Math.min(apptStart + APPT_PAGE_SIZE, appointments.length)
-
   const condTotalPages = Math.max(1, Math.ceil(conditions.length / CONDITION_PAGE_SIZE))
   const currentCondPage = Math.min(conditionPage, condTotalPages)
   const condStart = (currentCondPage - 1) * CONDITION_PAGE_SIZE
@@ -337,7 +307,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
       {error && <div className="dr-card dr-section dr-msg dr-msg--err">{error}</div>}
       {success && <div className="dr-card dr-section dr-msg dr-msg--ok">{success}</div>}
 
-      <div className="dr-cols">
+      <div className="dr-cols dr-cols--record">
         {/* Left card: Base medical record (Hồ sơ y tế nền) */}
         <form className="dr-card dr-section" onSubmit={handleSaveRecord} noValidate>
           <h3>Ghi nhận sau khám</h3>
@@ -387,140 +357,82 @@ export default function MedicalRecordTab({ patientId }: Props) {
           )}
         </form>
 
-        {/* Right card: Recent appointments (Lịch sử khám gần đây) */}
+        {/* Right card: Chronic conditions */}
         <div className="dr-card dr-section">
-          <h3>Lịch sử khám gần đây</h3>
+          <div className="dr-section__head">
+            <h3>Bệnh mạn tính</h3>
+            <button type="button" className="dr-btn dr-btn--soft" onClick={openAddConditionModal}>
+              + Thêm bệnh
+            </button>
+          </div>
+
           <div className="dr-table-wrap">
             <table className="dr-table">
               <thead>
                 <tr>
-                  <th>Thời gian</th>
-                  <th>Bác sĩ</th>
+                  <th>Bệnh mạn tính</th>
+                  <th>Ngày chẩn đoán</th>
+                  <th>Mức độ</th>
+                  <th>Ghi chú</th>
                   <th>Trạng thái</th>
-                  <th>Kết luận</th>
+                  <th className="dr-table__right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleAppointments.map((a) => {
-                  const st = appointmentStatusMeta(a.status)
-                  const summary = a.conclusion?.trim() || a.findings?.trim()
-                  return (
-                    <tr key={a.appointmentId}>
-                      <td>{fmtDay(a.scheduledStart, true)}</td>
-                      <td>{a.doctorName ?? <span className="dr-muted">Chưa rõ</span>}</td>
-                      <td><Chip tone={st.tone}>{st.label}</Chip></td>
-                      <td>{summary ? summary : <span className="dr-muted">Chưa có</span>}</td>
-                    </tr>
-                  )
-                })}
-                {appointments.length === 0 && (
-                  <tr><td colSpan={4} className="dr-empty">Chưa có lịch sử khám.</td></tr>
+                {visibleConditions.map((c) => (
+                  <tr key={c.conditionId}>
+                    <td className="dr-name-cell"><strong>{c.conditionName}</strong></td>
+                    <td className="dr-nowrap">{formatIsoDate(c.diagnosedDate) ?? <span className="dr-muted">Chưa rõ</span>}</td>
+                    <td className="dr-nowrap">
+                      {c.severity ? <Chip tone={severityTone(c.severity)}>{c.severity}</Chip> : <span className="dr-muted">—</span>}
+                    </td>
+                    <td className="dr-note-cell" title={c.notes?.trim() || undefined}>
+                      {c.notes?.trim() ? <span className="dr-clamp-2">{c.notes}</span> : <span className="dr-muted">Trống</span>}
+                    </td>
+                    <td className="dr-nowrap">
+                      <Chip tone={c.status === 'Active' ? 'blue' : 'green'}>
+                        {c.status === 'Active' ? 'Đang theo dõi' : 'Đã ổn định'}
+                      </Chip>
+                    </td>
+                    <td className="dr-table__right dr-nowrap">
+                      <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
+                        onClick={() => openEditConditionModal(c)}>
+                        Sửa
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {conditions.length === 0 && (
+                  <tr><td colSpan={6} className="dr-empty">Chưa có bệnh mạn tính nào.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
-          {appointments.length > APPT_PAGE_SIZE && (
+          {conditions.length > CONDITION_PAGE_SIZE && (
             <div className="dr-pagination" style={{ margin: '0 -18px -18px', borderRadius: '0 0 14px 14px' }}>
               <span>
-                Hiển thị <strong>{apptFrom}–{apptTo}</strong> / <strong>{appointments.length}</strong> lần khám
+                Hiển thị <strong>{condFrom}–{condTo}</strong> / <strong>{conditions.length}</strong> bệnh mạn tính
               </span>
               <div className="dr-pagination__pages">
-                <button type="button" className="dr-pg" disabled={currentApptPage <= 1}
-                  onClick={() => setApptPage((p) => Math.max(1, p - 1))}>
+                <button type="button" className="dr-pg" disabled={currentCondPage <= 1}
+                  onClick={() => setConditionPage((p) => Math.max(1, p - 1))}>
                   Trước
                 </button>
-                {Array.from({ length: apptTotalPages }, (_, i) => i + 1).map((n) => (
+                {Array.from({ length: condTotalPages }, (_, i) => i + 1).map((n) => (
                   <button key={n} type="button"
-                    className={`dr-pg${n === currentApptPage ? ' dr-pg--on' : ''}`}
-                    onClick={() => setApptPage(n)}>
+                    className={`dr-pg${n === currentCondPage ? ' dr-pg--on' : ''}`}
+                    onClick={() => setConditionPage(n)}>
                     {n}
                   </button>
                 ))}
-                <button type="button" className="dr-pg" disabled={currentApptPage >= apptTotalPages}
-                  onClick={() => setApptPage((p) => Math.min(apptTotalPages, p + 1))}>
+                <button type="button" className="dr-pg" disabled={currentCondPage >= condTotalPages}
+                  onClick={() => setConditionPage((p) => Math.min(condTotalPages, p + 1))}>
                   Sau
                 </button>
               </div>
             </div>
           )}
         </div>
-      </div>
-
-      {/* Full-width card: Chronic conditions (Bệnh mạn tính) */}
-      <div className="dr-card dr-section">
-        <div className="dr-section__head">
-          <h3>Bệnh mạn tính</h3>
-          <button type="button" className="dr-btn dr-btn--soft" onClick={openAddConditionModal}>
-            + Thêm bệnh
-          </button>
-        </div>
-
-        <div className="dr-table-wrap">
-          <table className="dr-table">
-            <thead>
-              <tr>
-                <th>Bệnh mạn tính</th>
-                <th>Ngày chẩn đoán</th>
-                <th>Mức độ</th>
-                <th>Ghi chú</th>
-                <th>Trạng thái</th>
-                <th className="dr-table__right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleConditions.map((c) => (
-                <tr key={c.conditionId}>
-                  <td className="dr-name-cell"><strong>{c.conditionName}</strong></td>
-                  <td className="dr-nowrap">{formatIsoDate(c.diagnosedDate) ?? <span className="dr-muted">Chưa rõ</span>}</td>
-                  <td className="dr-nowrap">
-                    {c.severity ? <Chip tone={severityTone(c.severity)}>{c.severity}</Chip> : <span className="dr-muted">—</span>}
-                  </td>
-                  <td className="dr-note-cell" title={c.notes?.trim() || undefined}>
-                    {c.notes?.trim() ? <span className="dr-clamp-2">{c.notes}</span> : <span className="dr-muted">Trống</span>}
-                  </td>
-                  <td className="dr-nowrap">
-                    <Chip tone={c.status === 'Active' ? 'blue' : 'green'}>
-                      {c.status === 'Active' ? 'Đang theo dõi' : 'Đã ổn định'}
-                    </Chip>
-                  </td>
-                  <td className="dr-table__right dr-nowrap">
-                    <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
-                      onClick={() => openEditConditionModal(c)}>
-                      Sửa
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {conditions.length === 0 && (
-                <tr><td colSpan={6} className="dr-empty">Chưa có bệnh mạn tính nào.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {conditions.length > CONDITION_PAGE_SIZE && (
-          <div className="dr-pagination" style={{ margin: '0 -18px -18px', borderRadius: '0 0 14px 14px' }}>
-            <span>
-              Hiển thị <strong>{condFrom}–{condTo}</strong> / <strong>{conditions.length}</strong> bệnh mạn tính
-            </span>
-            <div className="dr-pagination__pages">
-              <button type="button" className="dr-pg" disabled={currentCondPage <= 1}
-                onClick={() => setConditionPage((p) => Math.max(1, p - 1))}>
-                Trước
-              </button>
-              {Array.from({ length: condTotalPages }, (_, i) => i + 1).map((n) => (
-                <button key={n} type="button"
-                  className={`dr-pg${n === currentCondPage ? ' dr-pg--on' : ''}`}
-                  onClick={() => setConditionPage(n)}>
-                  {n}
-                </button>
-              ))}
-              <button type="button" className="dr-pg" disabled={currentCondPage >= condTotalPages}
-                onClick={() => setConditionPage((p) => Math.min(condTotalPages, p + 1))}>
-                Sau
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {showConditionModal && (
