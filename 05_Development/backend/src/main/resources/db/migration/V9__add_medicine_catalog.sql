@@ -1,4 +1,4 @@
--- E-Care V7__add_medicine_catalog.sql - standard medicine catalog (INN/generic + brand + Vietnamese name + strength)
+-- E-Care V9__add_medicine_catalog.sql - standard medicine catalog (INN/generic + brand + Vietnamese name + strength)
 -- aligned with Circular 26/2025/TT-BYT Article 6 Clauses 5 and 6.
 CREATE TABLE [Medicine] (
     [medicine_id] int IDENTITY(1,1) NOT NULL,
