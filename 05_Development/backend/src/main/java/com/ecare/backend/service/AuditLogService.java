@@ -18,6 +18,7 @@ public class AuditLogService {
     public static final String LOGOUT = "LOGOUT";
     public static final String PROFILE_UPDATE = "PROFILE_UPDATE";
     public static final String ACCOUNT_CREATE = "ACCOUNT_CREATE";
+    public static final String ACCOUNT_REGISTER = "ACCOUNT_REGISTER";
     public static final String ACCOUNT_UPDATE = "ACCOUNT_UPDATE";
     public static final String ACCOUNT_LOCK = "ACCOUNT_LOCK";
     public static final String ACCOUNT_UNLOCK = "ACCOUNT_UNLOCK";
