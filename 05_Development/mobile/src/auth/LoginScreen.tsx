@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useState } from 'react'
 import {
   KeyboardAvoidingView,
@@ -17,14 +18,16 @@ import { ErrorBox } from '../components/ErrorBox'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { useI18n } from '../i18n/context'
+import type { GuestRoutes } from '../navigation/routes'
 import { useAuth } from './auth-context'
 
 /** UC-01 Login (mock-up Chung_DangNhap). After login the navigator shows the screens of the user's role. */
 export function LoginScreen() {
   const { t } = useI18n()
   const { login } = useAuth()
-  const navigation = useNavigation()
-  const [identifier, setIdentifier] = useState('')
+  const navigation = useNavigation<NativeStackNavigationProp<GuestRoutes>>()
+  const params = useRoute<RouteProp<GuestRoutes, 'Login'>>().params
+  const [identifier, setIdentifier] = useState(params?.phone ?? '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -102,12 +105,13 @@ export function LoginScreen() {
 
             <Pressable
               accessibilityRole="button"
-              onPress={() => navigation.navigate('ForgotPassword' as never)}
+              onPress={() => navigation.navigate('ForgotPassword')}
               style={styles.forgotButton}
             >
               <Text style={styles.forgot}>{t('login.forgot')}</Text>
             </Pressable>
 
+            {params?.registered && <Text style={styles.registered}>{t('register.done')}</Text>}
             {missing && <Text style={styles.missing}>{t('login.required')}</Text>}
             {errorCode && <ErrorBox code={errorCode} />}
 
@@ -117,7 +121,9 @@ export function LoginScreen() {
               busy={submitting}
               style={styles.submit}
             />
-            <Text style={styles.register}>{t('login.register')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RegisterType')}>
+              <Text style={styles.register}>{t('login.register')}</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -163,6 +169,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, paddingVertical: 12, fontSize: 16, color: colors.text },
   forgotButton: { alignSelf: 'flex-end', marginTop: 4 },
   forgot: { color: colors.primary, fontWeight: '600' },
+  registered: { color: colors.success, fontSize: 14 },
   missing: { color: colors.danger, fontSize: 14 },
   submit: { marginTop: 12 },
   register: { textAlign: 'center', color: colors.primary, fontWeight: '600', marginTop: 16 },

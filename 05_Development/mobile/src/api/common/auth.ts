@@ -1,4 +1,4 @@
-import type { LoginResponse, UserInfo } from '../../types/auth'
+import type { LoginResponse, RegisterInput, UserInfo } from '../../types/auth'
 import { apiRequest } from '../client'
 
 /** UC-01 Login. identifier = phone number or email. */
@@ -31,4 +31,9 @@ export function resetPassword(identifier: string, otp: string, newPassword: stri
     body: { identifier, otp, newPassword },
     auth: false,
   })
+}
+
+/** UC-08 Register Account. The account is created; the user logs in afterwards. */
+export function register(input: RegisterInput): Promise<UserInfo> {
+  return apiRequest<UserInfo>('/api/v1/auth/register', { method: 'POST', body: input, auth: false })
 }

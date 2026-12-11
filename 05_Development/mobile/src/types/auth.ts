@@ -33,3 +33,17 @@ export interface LoginResponse {
   expiresAt: string
   user: UserInfo
 }
+
+/** Body of UC-08 Register Account. Elderly needs dateOfBirth and gender; Family Member needs email and address. */
+export interface RegisterInput {
+  accountType: 'ELDERLY' | 'FAMILY_MEMBER'
+  fullName: string
+  phone: string
+  email?: string
+  cccd: string
+  password: string
+  acceptTerms: boolean
+  dateOfBirth?: string // yyyy-mm-dd
+  gender?: 'MALE' | 'FEMALE' | 'OTHER'
+  address?: string
+}
