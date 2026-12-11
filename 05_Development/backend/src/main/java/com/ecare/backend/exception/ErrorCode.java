@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Some fields are missing or invalid"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong phone number, email or password"),
+    INVALID_OTP(HttpStatus.BAD_REQUEST, "The code is wrong or has expired"),
     ACCOUNT_LOCKED(HttpStatus.FORBIDDEN, "This account is locked"),
     WRONG_PLATFORM(HttpStatus.FORBIDDEN, "This account cannot log in on this application"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "Login required or the session has expired"),

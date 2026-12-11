@@ -37,4 +37,8 @@ public class PasswordResetToken {
     @Column(name = "used_at")
     private LocalDateTime usedAt;
 
+    /** Wrong tries of this code; the code is cancelled after a few (see PasswordResetService). */
+    @Column(name = "failed_attempts", nullable = false)
+    private Integer failedAttempts = 0;
+
 }
