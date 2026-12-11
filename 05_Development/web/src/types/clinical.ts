@@ -116,6 +116,7 @@ export interface UpdateCarePlanRequest {
 }
 
 export interface PrescriptionItemRequest {
+  medicineId: number
   medicineName: string
   dosage: string
   unit: string
@@ -145,6 +146,8 @@ export interface UpdatePrescriptionRequest {
 
 export interface PrescriptionItem {
   itemId: number
+  medicineId?: number | null
+  current?: boolean
   medicineName: string
   dosage: string
   unit: string
@@ -192,4 +195,15 @@ export interface MedicationAdherence {
   missedDoses: number
   pendingDoses: number
   adherenceRate: number
+}
+
+export interface MedicineOption {
+  medicineId: number
+  innName: string
+  brandName: string | null
+  viName: string | null
+  strength: string
+  defaultUnit: string
+  route: string
+  displayName: string
 }

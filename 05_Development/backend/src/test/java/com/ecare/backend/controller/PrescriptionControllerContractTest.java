@@ -59,6 +59,7 @@ class PrescriptionControllerContractTest {
             .status("Active")
             .items(List.of(PrescriptionItemResponse.builder()
                     .itemId(77)
+                    .medicineId(1)
                     .medicineName("Amlodipine")
                     .dosage("5")
                     .unit("mg")
@@ -90,7 +91,7 @@ class PrescriptionControllerContractTest {
                 .diagnosis("Hypertension")
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .medicineId(1).medicineName("Amlodipine").dosage("5").unit("mg")
                         .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5)
                         .instructions("Uống sau ăn sáng").build()))
                 .build();
@@ -103,6 +104,8 @@ class PrescriptionControllerContractTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("Created successfully"))
                 .andExpect(jsonPath("$.payload.prescriptionId").value(55))
+                .andExpect(jsonPath("$.payload.items[0].medicineId").value(1))
+                .andExpect(jsonPath("$.payload.items[0].current").value(true))
                 .andExpect(jsonPath("$.payload.items[0].medicineName").value("Amlodipine"));
 
         verify(prescriptionService).createPrescription(ACTOR, req);
@@ -127,9 +130,43 @@ class PrescriptionControllerContractTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"null", "0", "-1"})
+    void createPrescriptionRequiresPositiveCatalogId(String id) throws Exception {
+        mvc.perform(post("/api/v1/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"patientId":1,"appointmentId":100,"startDate":"2026-12-09",
+                                 "items":[{"medicineId":%s,"medicineName":"Amlodipine","dosage":"1","unit":"Viên",
+                                 "frequencyPerDay":1,"scheduleTimes":"08:00","durationDays":3,
+                                 "instructions":"Dữ liệu thử nghiệm"}]}
+                                """.formatted(id)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors['items[0].medicineId']").exists());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MEDICINE_NOT_AVAILABLE", "PRESCRIPTION_END_DATE_TOO_EARLY"})
+    void prescriptionIdentityValidationReturnsSpecificBadRequestCode(String code) throws Exception {
+        when(prescriptionService.createPrescription(eq(ACTOR), any(CreatePrescriptionRequest.class)))
+                .thenThrow(new ApiException(ErrorCode.valueOf(code)));
+        mvc.perform(post("/api/v1/prescriptions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"patientId":1,"appointmentId":100,"startDate":"2026-12-09",
+                                 "items":[{"medicineId":1,"dosage":"1","unit":"Viên","frequencyPerDay":1,
+                                 "scheduleTimes":"08:00","durationDays":3,"instructions":"Dữ liệu thử nghiệm"}]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.payload").doesNotExist());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {
             "DUPLICATE_MEDICINE", "MEDICINE_ALREADY_PRESCRIBED",
-            "APPOINTMENT_CANCELLED", "APPOINTMENT_NOT_READY_FOR_PRESCRIPTION"
+            "APPOINTMENT_CANCELLED", "APPOINTMENT_NOT_READY_FOR_PRESCRIPTION", "PRESCRIPTION_MEDICINE_UNRESOLVED"
     })
     void createPrescriptionPreservesSpecificConflictCode(String code) throws Exception {
         when(prescriptionService.createPrescription(eq(ACTOR), any(CreatePrescriptionRequest.class)))
@@ -139,7 +176,7 @@ class PrescriptionControllerContractTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"patientId":1,"appointmentId":100,"startDate":"2026-12-09",
-                                 "items":[{"medicineName":"Amlodipine","dosage":"1","unit":"Viên",
+                                 "items":[{"medicineId":1,"medicineName":"Amlodipine","dosage":"1","unit":"Viên",
                                  "frequencyPerDay":1,"scheduleTimes":"08:00","durationDays":3,
                                  "instructions":"Uống theo chỉ định"}]}
                                 """))
@@ -162,7 +199,7 @@ class PrescriptionControllerContractTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"startDate":"2026-12-09",
-                                 "items":[{"medicineName":"Amlodipine","dosage":"1","unit":"Viên",
+                                 "items":[{"medicineId":1,"medicineName":"Amlodipine","dosage":"1","unit":"Viên",
                                  "frequencyPerDay":1,"scheduleTimes":"08:00","durationDays":3,
                                  "instructions":"Uống theo chỉ định"}]}
                                 """))
@@ -196,7 +233,7 @@ class PrescriptionControllerContractTest {
                 .diagnosis("Updated")
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineName("Losartan").dosage("50").unit("mg")
+                        .medicineId(2).medicineName("Losartan").dosage("50").unit("mg")
                         .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5)
                         .instructions("Uống sau ăn sáng").build()))
                 .build();

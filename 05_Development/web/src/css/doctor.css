@@ -212,3 +212,19 @@
 }
 .dr-modal__close:hover { background: var(--dr-line); color: var(--dr-text); }
 .dr-modal__foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+/* Medicine autocomplete dropdown */
+.dr-ac { position: relative; }
+.dr-ac__menu {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40;
+  background: #fff; border: 1px solid var(--dr-line); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .12); max-height: 220px; overflow-y: auto;
+  padding: 4px;
+}
+.dr-ac__item {
+  width: 100%; border: 0; background: none; text-align: left; cursor: pointer;
+  padding: 8px 10px; border-radius: 8px; display: flex; justify-content: space-between;
+  align-items: center; gap: 10px; font-size: 13px; color: var(--dr-text);
+}
+.dr-ac__item:hover, .dr-ac__item--on { background: var(--dr-blue-bg); color: var(--dr-blue); }
+.dr-ac__item small { color: var(--dr-sub); white-space: nowrap; }

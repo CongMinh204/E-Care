@@ -6,6 +6,12 @@ export function getPrescriptionErrorMessage(err: unknown): string | null {
   switch (err.code) {
     case 'DUPLICATE_MEDICINE':
       return 'Đơn thuốc có thuốc bị trùng. Vui lòng kiểm tra lại danh sách thuốc.'
+    case 'MEDICINE_NOT_AVAILABLE':
+      return 'Thuốc không còn trong danh mục được phép kê. Vui lòng chọn lại.'
+    case 'PRESCRIPTION_MEDICINE_UNRESOLVED':
+      return 'Có thuốc cũ chưa xác định trong đơn đang dùng cùng thời gian. Hãy chọn lại thuốc từ danh mục ở đơn đó trước.'
+    case 'PRESCRIPTION_END_DATE_TOO_EARLY':
+      return 'Hiệu lực đến phải bằng hoặc sau ngày dùng cuối của tất cả thuốc trong đơn.'
     case 'MEDICINE_ALREADY_PRESCRIBED':
       return 'Thuốc đã có trong một đơn đang dùng khác của bệnh nhân.'
     case 'PRESCRIPTION_NOT_ACTIVE':

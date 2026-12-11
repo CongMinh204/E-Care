@@ -12,6 +12,9 @@ import lombok.NoArgsConstructor;
 public class PrescriptionItemResponse {
 
     private Integer itemId;
+    private Integer medicineId;
+    @Builder.Default
+    private boolean current = true;
     private String medicineName;
     private String dosage;
     private String unit;

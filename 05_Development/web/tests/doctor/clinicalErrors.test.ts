@@ -7,6 +7,9 @@ import { vi as messages } from '../../src/i18n/vi'
 describe('module-local clinical conflict messages', () => {
   it.each([
     ['DUPLICATE_MEDICINE', 'Đơn thuốc có thuốc bị trùng. Vui lòng kiểm tra lại danh sách thuốc.'],
+    ['MEDICINE_NOT_AVAILABLE', 'Thuốc không còn trong danh mục được phép kê. Vui lòng chọn lại.'],
+    ['PRESCRIPTION_MEDICINE_UNRESOLVED', 'Có thuốc cũ chưa xác định trong đơn đang dùng cùng thời gian. Hãy chọn lại thuốc từ danh mục ở đơn đó trước.'],
+    ['PRESCRIPTION_END_DATE_TOO_EARLY', 'Hiệu lực đến phải bằng hoặc sau ngày dùng cuối của tất cả thuốc trong đơn.'],
     ['MEDICINE_ALREADY_PRESCRIBED', 'Thuốc đã có trong một đơn đang dùng khác của bệnh nhân.'],
     ['PRESCRIPTION_NOT_ACTIVE', 'Đơn thuốc không còn ở trạng thái đang dùng, không thể sửa hoặc dừng lại.'],
     ['APPOINTMENT_CANCELLED', 'Buổi khám đã bị hủy, không thể kê đơn thuốc.'],

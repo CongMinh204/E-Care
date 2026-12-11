@@ -6,6 +6,7 @@ import com.ecare.backend.dto.prescription.PrescriptionItemResponse;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
 import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.Appointment;
+import com.ecare.backend.entity.Medicine;
 import com.ecare.backend.entity.MedicationDose;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.Prescription;
@@ -15,6 +16,7 @@ import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
+import com.ecare.backend.repository.MedicineRepository;
 import com.ecare.backend.repository.PrescriptionItemRepository;
 import com.ecare.backend.repository.PrescriptionRepository;
 import com.ecare.backend.utils.MedicationScheduleUtils;
@@ -27,10 +29,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Prescription creation, update, stop and automatic medication dose generation (UC-18, UC-19).
+ * Prescription creation, update, stop and automatic medication dose generation
+ * (UC-18, UC-19).
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +50,7 @@ public class PrescriptionService {
     private final MedicationDoseRepository medicationDoseRepository;
     private final AppointmentRepository appointmentRepository;
     private final DoctorRepository doctorRepository;
+    private final MedicineRepository medicineRepository;
     private final PatientAccessService patientAccessService;
     private final AuditLogService auditLogService;
 
@@ -59,7 +65,8 @@ public class PrescriptionService {
         validateDateRange(request.getStartDate(), request.getEndDate());
 
         List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
-        validateNoDuplicateActiveMedicines(patient.getPatientId(), null, parsedItems);
+        validateItemDateRanges(request.getStartDate(), request.getEndDate(), parsedItems);
+        validateNoDuplicateActiveMedicines(patient.getPatientId(), null, request.getStartDate(), parsedItems);
 
         Prescription prescription = Prescription.builder()
                 .patient(patient)
@@ -79,7 +86,7 @@ public class PrescriptionService {
 
         for (ParsedItem parsed : parsedItems) {
             PrescriptionItem savedItem = prescriptionItemRepository.save(
-                    toEntity(savedPrescription, parsed.request(), parsed.normalizedScheduleTimes()));
+                    toEntity(savedPrescription, parsed));
             savedItems.add(savedItem);
             dosesToSave.addAll(generateDoses(patient, savedItem, savedPrescription.getStartDate(),
                     parsed.times(), null));
@@ -94,18 +101,18 @@ public class PrescriptionService {
                 "CREATE_PRESCRIPTION",
                 "Prescription",
                 savedPrescription.getPrescriptionId() == null
-                        ? null : savedPrescription.getPrescriptionId().longValue(),
+                        ? null
+                        : savedPrescription.getPrescriptionId().longValue(),
                 "Created prescription for patient " + patient.getPatientId()
                         + " with " + savedItems.size() + " items and " + dosesToSave.size() + " doses",
-                actor.ipAddress()
-        );
+                actor.ipAddress());
 
         return toResponse(savedPrescription, savedItems);
     }
 
     @Transactional
     public PrescriptionResponse updatePrescription(CurrentActor actor, Integer prescriptionId,
-                                                   UpdatePrescriptionRequest request) {
+            UpdatePrescriptionRequest request) {
         Prescription prescription = findPrescriptionOrThrow(prescriptionId);
         Patient patient = prescription.getPatient();
         patientAccessService.requireResponsibleDoctor(actor, patient);
@@ -116,19 +123,23 @@ public class PrescriptionService {
         validateDateRange(request.getStartDate(), request.getEndDate());
 
         List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
-        validateNoDuplicateActiveMedicines(patient.getPatientId(), prescriptionId, parsedItems);
+        validateItemDateRanges(request.getStartDate(), request.getEndDate(), parsedItems);
+        List<PrescriptionItem> existingItems = prescriptionItemRepository.findByPrescriptionPrescriptionId(prescriptionId);
+        validateNoDuplicateActiveMedicines(patient.getPatientId(), prescriptionId, request.getStartDate(), parsedItems);
         LocalDateTime now = LocalDateTime.now();
 
         // Remove only future Pending doses; keep Taken/Missed doses intact (UC-19).
         medicationDoseRepository.deleteFutureDoses(prescriptionId, DOSE_PENDING, now);
 
-        // Delete old items only if no historical doses still reference them (avoids FK violation).
-        List<PrescriptionItem> existingItems =
-                prescriptionItemRepository.findByPrescriptionPrescriptionId(prescriptionId);
+        // Retain snapshots referenced by historical doses, but exclude them from the
+        // current regimen.
         for (PrescriptionItem oldItem : existingItems) {
-            if (!medicationDoseRepository.existsByPrescriptionItemItemId(oldItem.getItemId())) {
-                prescriptionItemRepository.delete(oldItem);
-            }
+            oldItem.setCurrent(false);
+        }
+        if (!existingItems.isEmpty()) {
+            prescriptionItemRepository.saveAll(existingItems);
+            // Retire versions before IDENTITY inserts reach the filtered unique index.
+            prescriptionItemRepository.flush();
         }
 
         prescription.setDiagnosis(request.getDiagnosis());
@@ -142,7 +153,7 @@ public class PrescriptionService {
 
         for (ParsedItem parsed : parsedItems) {
             PrescriptionItem savedItem = prescriptionItemRepository.save(
-                    toEntity(savedPrescription, parsed.request(), parsed.normalizedScheduleTimes()));
+                    toEntity(savedPrescription, parsed));
             newItems.add(savedItem);
             regeneratedDoses.addAll(generateDoses(patient, savedItem, savedPrescription.getStartDate(),
                     parsed.times(), now));
@@ -159,14 +170,16 @@ public class PrescriptionService {
                 savedPrescription.getPrescriptionId().longValue(),
                 "Updated prescription with " + newItems.size()
                         + " new items and " + regeneratedDoses.size() + " future doses",
-                actor.ipAddress()
-        );
+                actor.ipAddress());
 
-        return toResponse(savedPrescription, newItems);
+        List<PrescriptionItem> allVersions = new ArrayList<>(existingItems);
+        allVersions.addAll(newItems);
+        return toResponse(savedPrescription, allVersions);
     }
 
     /**
-     *  Dừng thuốc 
+     * Dừng thuốc
+     * 
      * @param actor
      * @param prescriptionId
      * @return
@@ -191,8 +204,7 @@ public class PrescriptionService {
                 "Prescription",
                 saved.getPrescriptionId().longValue(),
                 "Stopped prescription and cancelled future pending doses",
-                actor.ipAddress()
-        );
+                actor.ipAddress());
 
         List<PrescriptionItem> items = prescriptionItemRepository.findByPrescriptionPrescriptionId(prescriptionId);
         return toResponse(saved, items);
@@ -211,11 +223,11 @@ public class PrescriptionService {
                 "Patient",
                 patientId.longValue(),
                 "Viewed prescription list",
-                actor.ipAddress()
-        );
+                actor.ipAddress());
 
         return prescriptions.stream()
-                .map(p -> toResponse(p, prescriptionItemRepository.findByPrescriptionPrescriptionId(p.getPrescriptionId())))
+                .map(p -> toResponse(p,
+                        prescriptionItemRepository.findByPrescriptionPrescriptionId(p.getPrescriptionId())))
                 .toList();
     }
 
@@ -232,8 +244,7 @@ public class PrescriptionService {
                 "Prescription",
                 prescription.getPrescriptionId().longValue(),
                 "Viewed prescription details",
-                actor.ipAddress()
-        );
+                actor.ipAddress());
 
         return toResponse(prescription, items);
     }
@@ -248,7 +259,8 @@ public class PrescriptionService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Appointment does not belong to this patient");
         }
         if ("Cancelled".equalsIgnoreCase(appointment.getStatus())) {
-            throw new ApiException(ErrorCode.APPOINTMENT_CANCELLED, "Cannot create prescription for a cancelled appointment");
+            throw new ApiException(ErrorCode.APPOINTMENT_CANCELLED,
+                    "Cannot create prescription for a cancelled appointment");
         }
         boolean checkedIn = appointment.getCheckInTime() != null;
         boolean completed = "Completed".equalsIgnoreCase(appointment.getStatus());
@@ -268,13 +280,21 @@ public class PrescriptionService {
         if (items == null || items.isEmpty()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Prescription must contain at least one medicine");
         }
-        java.util.Set<String> seenNames = new java.util.HashSet<>();
+        Set<Integer> seenIds = new HashSet<>();
         List<ParsedItem> parsed = new ArrayList<>();
         for (PrescriptionItemRequest item : items) {
-            String normalizedName = item.getMedicineName().trim().toLowerCase(java.util.Locale.ROOT);
-            if (!seenNames.add(normalizedName)) {
+            if (item.getMedicineId() == null || item.getMedicineId() <= 0) {
+                throw new ApiException(ErrorCode.MEDICINE_NOT_AVAILABLE);
+            }
+            if (!seenIds.add(item.getMedicineId())) {
                 throw new ApiException(ErrorCode.DUPLICATE_MEDICINE,
-                        "Duplicate medicine in prescription: " + item.getMedicineName().trim());
+                        "Duplicate medicine ID in prescription: " + item.getMedicineId());
+            }
+            Medicine medicine = medicineRepository.findById(item.getMedicineId())
+                    .filter(m -> Boolean.TRUE.equals(m.getIsActive()))
+                    .orElseThrow(() -> new ApiException(ErrorCode.MEDICINE_NOT_AVAILABLE));
+            if (item.getDurationDays() == null || item.getDurationDays() < 1 || item.getDurationDays() > 90) {
+                throw new ApiException(ErrorCode.VALIDATION_ERROR, "durationDays must be between 1 and 90");
             }
             List<LocalTime> times = MedicationScheduleUtils.parseScheduleTimes(
                     item.getScheduleTimes(), item.getFrequencyPerDay());
@@ -282,18 +302,26 @@ public class PrescriptionService {
                     .map(t -> t.format(DateTimeFormatter.ofPattern("HH:mm")))
                     .reduce((a, b) -> a + "," + b)
                     .orElse("");
-            parsed.add(new ParsedItem(item, times, normalized));
+            parsed.add(new ParsedItem(item, medicine, times, normalized));
         }
         return parsed;
     }
 
+    private void validateItemDateRanges(LocalDate startDate, LocalDate endDate, List<ParsedItem> parsedItems) {
+        for (ParsedItem parsed : parsedItems) {
+            LocalDate finalDay = startDate.plusDays(parsed.request().getDurationDays() - 1L);
+            if (endDate != null && endDate.isBefore(finalDay)) {
+                throw new ApiException(ErrorCode.PRESCRIPTION_END_DATE_TOO_EARLY);
+            }
+        }
+    }
+
     private void validateNoDuplicateActiveMedicines(Integer patientId, Integer excludePrescriptionId,
-                                                    List<ParsedItem> parsedItems) {
+            LocalDate startDate, List<ParsedItem> parsedItems) {
         List<Prescription> existing = prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(patientId);
         if (existing == null || existing.isEmpty()) {
             return;
         }
-        java.util.Set<String> activeNames = new java.util.HashSet<>();
         for (Prescription rx : existing) {
             if (!STATUS_ACTIVE.equalsIgnoreCase(rx.getStatus())) {
                 continue;
@@ -301,32 +329,47 @@ public class PrescriptionService {
             if (excludePrescriptionId != null && excludePrescriptionId.equals(rx.getPrescriptionId())) {
                 continue;
             }
-            List<PrescriptionItem> rxItems =
-                    prescriptionItemRepository.findByPrescriptionPrescriptionId(rx.getPrescriptionId());
+            List<PrescriptionItem> rxItems = prescriptionItemRepository
+                    .findByPrescriptionPrescriptionId(rx.getPrescriptionId());
             for (PrescriptionItem item : rxItems) {
-                if (item.getMedicineName() != null) {
-                    activeNames.add(item.getMedicineName().trim().toLowerCase(java.util.Locale.ROOT));
+                if (!item.isCurrent()) {
+                    continue;
                 }
-            }
-        }
-        for (ParsedItem parsed : parsedItems) {
-            String name = parsed.request().getMedicineName().trim();
-            if (activeNames.contains(name.toLowerCase(java.util.Locale.ROOT))) {
-                throw new ApiException(ErrorCode.MEDICINE_ALREADY_PRESCRIBED,
-                        "Medicine is already in an active prescription: " + name);
+                LocalDate existingEnd = rx.getStartDate().plusDays(item.getDurationDays() - 1L);
+                for (ParsedItem parsed : parsedItems) {
+                    LocalDate requestedEnd = startDate.plusDays(parsed.request().getDurationDays() - 1L);
+                    if (startDate.isAfter(existingEnd) || rx.getStartDate().isAfter(requestedEnd)) {
+                        continue;
+                    }
+                    if (item.getMedicineId() == null) {
+                        throw new ApiException(ErrorCode.PRESCRIPTION_MEDICINE_UNRESOLVED);
+                    }
+                    if (item.getMedicineId().equals(parsed.medicine().getMedicineId())) {
+                        throw new ApiException(ErrorCode.MEDICINE_ALREADY_PRESCRIBED,
+                                "Medicine ID overlaps another active prescription: " + item.getMedicineId());
+                    }
+                }
             }
         }
     }
 
-    private PrescriptionItem toEntity(Prescription prescription, PrescriptionItemRequest req,
-                                      String normalizedScheduleTimes) {
+    private PrescriptionItem toEntity(Prescription prescription, ParsedItem parsed) {
+        PrescriptionItemRequest req = parsed.request();
+        Medicine medicine = parsed.medicine();
+        String name = medicine.getInnName()
+                + (medicine.getBrandName() == null || medicine.getBrandName().isBlank()
+                        ? ""
+                        : " (" + medicine.getBrandName() + ")")
+                + " " + medicine.getStrength();
         return PrescriptionItem.builder()
                 .prescription(prescription)
-                .medicineName(req.getMedicineName().trim())
+                .medicineId(medicine.getMedicineId())
+                .medicineName(name)
+                .current(true)
                 .dosage(req.getDosage().trim())
                 .unit(req.getUnit().trim())
                 .frequencyPerDay(req.getFrequencyPerDay())
-                .scheduleTimes(normalizedScheduleTimes)
+                .scheduleTimes(parsed.normalizedScheduleTimes())
                 .durationDays(req.getDurationDays())
                 .instructions(req.getInstructions())
                 .build();
@@ -334,12 +377,12 @@ public class PrescriptionService {
 
     /** */
     private List<MedicationDose> generateDoses(Patient patient, PrescriptionItem item,
-                                               LocalDate startDate, List<LocalTime> times,
-                                               LocalDateTime onlyAfter) {
+            LocalDate startDate, List<LocalTime> times,
+            LocalDateTime onlyAfter) {
         List<MedicationDose> doses = new ArrayList<>();
         for (int day = 0; day < item.getDurationDays(); day++) {
             LocalDate date = startDate.plusDays(day);
-            
+
             for (LocalTime time : times) {
                 LocalDateTime scheduledAt = LocalDateTime.of(date, time);
                 if (onlyAfter != null && !scheduledAt.isAfter(onlyAfter)) {
@@ -361,6 +404,8 @@ public class PrescriptionService {
         List<PrescriptionItemResponse> itemResponses = items.stream()
                 .map(i -> PrescriptionItemResponse.builder()
                         .itemId(i.getItemId())
+                        .medicineId(i.getMedicineId())
+                        .current(i.isCurrent())
                         .medicineName(i.getMedicineName())
                         .dosage(i.getDosage())
                         .unit(i.getUnit())
@@ -386,7 +431,7 @@ public class PrescriptionService {
                 .build();
     }
 
-    private record ParsedItem(PrescriptionItemRequest request, List<LocalTime> times,
-                              String normalizedScheduleTimes) {
+    private record ParsedItem(PrescriptionItemRequest request, Medicine medicine, List<LocalTime> times,
+            String normalizedScheduleTimes) {
     }
 }

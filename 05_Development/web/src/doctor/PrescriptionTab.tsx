@@ -5,6 +5,7 @@ import { fetchMedicalRecord } from '../api/doctor/medicalRecord'
 import {
   createPrescription,
   fetchMedicationAdherence,
+  fetchMedicines,
   fetchPrescriptions,
   stopPrescription,
   updatePrescription,
@@ -13,12 +14,14 @@ import { errorMessage, useI18n } from '../i18n/context'
 import type {
   AppointmentSummary,
   MedicationAdherence,
+  MedicineOption,
   Prescription,
   PrescriptionItem,
   PrescriptionItemRequest,
 } from '../types/clinical'
 import { Chip } from './DoctorUi'
 import { getPrescriptionErrorMessage } from './clinicalErrors'
+import { currentPrescriptionItems, toItemRequest } from './prescriptionItems'
 
 interface Props {
   patientId: string
@@ -30,8 +33,6 @@ const DOSE_SLOTS = [
   { key: 'afternoon', label: 'Chiều', time: '17:00' },
   { key: 'evening', label: 'Tối', time: '19:30' },
 ] as const
-
-const COMMON_UNITS = ['Viên', 'Ống', 'Gói', 'Tuýp', 'Chai', 'Lọ', 'ml', 'mg']
 
 function padQty(n: number) {
   if (!Number.isInteger(n)) return String(Number(n.toFixed(1)))
@@ -69,18 +70,6 @@ function statusChip(status: string) {
   return <Chip tone="grey">Đã dừng</Chip>
 }
 
-function toItemRequest(item: PrescriptionItem): PrescriptionItemRequest {
-  return {
-    medicineName: item.medicineName,
-    dosage: item.dosage,
-    unit: item.unit,
-    frequencyPerDay: item.frequencyPerDay,
-    scheduleTimes: item.scheduleTimes,
-    durationDays: item.durationDays,
-    instructions: item.instructions?.trim() || 'Theo chỉ định bác sĩ',
-  }
-}
-
 /** Doctor prescription & medication adherence tab (UC-18, UC-19, UC-22). */
 export default function PrescriptionTab({ patientId }: Props) {
   const { t } = useI18n()
@@ -89,6 +78,7 @@ export default function PrescriptionTab({ patientId }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [adherence, setAdherence] = useState<MedicationAdherence | null>(null)
   const [appointments, setAppointments] = useState<AppointmentSummary[]>([])
+  const [medicines, setMedicines] = useState<MedicineOption[]>([])
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -98,6 +88,7 @@ export default function PrescriptionTab({ patientId }: Props) {
   // Mode: 'append' adds/edits a medicine on the selected Active prescription; 'new' creates a new prescription
   const [mode, setMode] = useState<'append' | 'new'>('append')
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
+  const [selectedEndDate, setSelectedEndDate] = useState('')
 
   // New prescription header fields (only used when mode === 'new')
   const [appointmentId, setAppointmentId] = useState('')
@@ -107,6 +98,9 @@ export default function PrescriptionTab({ patientId }: Props) {
 
   // Medicine item fields
   const [medicineName, setMedicineName] = useState('')
+  const [selectedMedicineId, setSelectedMedicineId] = useState<number | null>(null)
+  const [showMedMenu, setShowMedMenu] = useState(false)
+  const [activeMedIdx, setActiveMedIdx] = useState(0)
   const [dosage, setDosage] = useState('1')
   const [unit, setUnit] = useState('Viên')
   const [selectedSlots, setSelectedSlots] = useState<string[]>(['morning'])
@@ -121,15 +115,18 @@ export default function PrescriptionTab({ patientId }: Props) {
         if (err instanceof ApiError && err.status === 404) return null
         throw err
       }),
+      fetchMedicines().catch(() => [] as MedicineOption[]),
     ])
-      .then(([rxList, adh, record]) => {
+      .then(([rxList, adh, record, medList]) => {
         setPrescriptions(rxList)
         setAdherence(adh)
+        setMedicines(medList)
         const eligible = (record ? record.appointments : []).filter((a) => a.status !== 'Cancelled')
         setAppointments(eligible)
 
         const activeRx = rxList.find((r) => r.status === 'Active') ?? rxList[0] ?? null
         setSelectedId(activeRx ? activeRx.prescriptionId : null)
+        setSelectedEndDate(activeRx?.endDate ?? '')
         setMode(activeRx && activeRx.status === 'Active' ? 'append' : 'new')
         setEditingItemId(null)
 
@@ -148,10 +145,13 @@ export default function PrescriptionTab({ patientId }: Props) {
   }, [patientId, t])
 
   const selectedRx = prescriptions.find((p) => p.prescriptionId === selectedId) ?? null
+  const currentItems = currentPrescriptionItems(selectedRx?.items ?? [])
+  const historicalItems = (selectedRx?.items ?? []).filter((item) => item.current === false)
 
   function clearMedicineForm() {
     setEditingItemId(null)
     setMedicineName('')
+    setSelectedMedicineId(null)
     setDosage('1')
     setUnit('Viên')
     setSelectedSlots(['morning'])
@@ -159,10 +159,14 @@ export default function PrescriptionTab({ patientId }: Props) {
     setInstructions('')
   }
 
+  // Open edit mode for an existing medicine item on the active prescription
   function startEditItem(item: PrescriptionItem) {
     setMode('append')
     setEditingItemId(item.itemId)
     setMedicineName(item.medicineName)
+    const catalogItem = medicines.find((medicine) => medicine.medicineId === item.medicineId)
+    setSelectedMedicineId(catalogItem?.medicineId ?? null)
+    if (catalogItem) setMedicineName(catalogItem.displayName)
     setDosage(item.dosage)
     setUnit(item.unit)
     setSelectedSlots(slotsFromScheduleTimes(item.scheduleTimes, item.frequencyPerDay))
@@ -172,6 +176,7 @@ export default function PrescriptionTab({ patientId }: Props) {
     setSuccess('')
   }
 
+  // Toggle morning/noon/afternoon/evening dose time slot
   function toggleSlot(key: string) {
     setSelectedSlots((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
@@ -187,6 +192,7 @@ export default function PrescriptionTab({ patientId }: Props) {
     }
   }
 
+  // Submit handler: create new prescription, append medicine, or update edited item
   async function handleAddMedicine(e: FormEvent) {
     e.preventDefault()
     setError('')
@@ -200,11 +206,11 @@ export default function PrescriptionTab({ patientId }: Props) {
     const cleanInstructions = instructions.trim()
 
     if (cleanName === '') {
-      setError('Vui lòng nhập tên thuốc.')
+      setError('Vui lòng chọn thuốc từ danh mục.')
       return
     }
-    if (!/\p{L}/u.test(cleanName)) {
-      setError('Tên thuốc phải chứa chữ cái hợp lệ.')
+    if (!matchedMedicine) {
+      setError('Vui lòng chọn thuốc hợp lệ từ danh mục.')
       return
     }
     if (cleanDosage === '') {
@@ -238,23 +244,18 @@ export default function PrescriptionTab({ patientId }: Props) {
       return
     }
 
-    // Prevent duplicate active medicine names across all Active prescriptions of this patient
-    const lowerName = cleanName.toLowerCase()
-    const duplicatedActive = prescriptions.some(
-      (rx) =>
-        rx.status === 'Active' &&
-        rx.items.some(
-          (item) =>
-            item.itemId !== editingItemId &&
-            item.medicineName.trim().toLowerCase() === lowerName,
-        ),
+    // The backend checks overlap with other prescriptions; only check the current draft here.
+    const duplicateInDraft = mode === 'append' && currentItems.some(
+      (item) => item.itemId !== editingItemId
+        && item.medicineId === matchedMedicine.medicineId,
     )
-    if (duplicatedActive) {
-      setError(`Thuốc "${cleanName}" đã có trong đơn đang dùng của bệnh nhân này.`)
+    if (duplicateInDraft) {
+      setError(`Thuốc "${cleanName}" đã có trong đơn này.`)
       return
     }
 
     const newItem: PrescriptionItemRequest = {
+      medicineId: matchedMedicine.medicineId,
       medicineName: cleanName,
       dosage: cleanDosage,
       unit: cleanUnit,
@@ -269,13 +270,13 @@ export default function PrescriptionTab({ patientId }: Props) {
     try {
       if (mode === 'append' && selectedRx && selectedRx.status === 'Active') {
         const nextItems: PrescriptionItemRequest[] = editingItemId
-          ? selectedRx.items.map((item) => (item.itemId === editingItemId ? newItem : toItemRequest(item)))
-          : [...selectedRx.items.map(toItemRequest), newItem]
+          ? currentItems.map((item) => (item.itemId === editingItemId ? newItem : toItemRequest(item)))
+          : [...currentItems.map((item) => toItemRequest(item)), newItem]
 
         const updated = await updatePrescription(selectedRx.prescriptionId, {
           diagnosis: selectedRx.diagnosis,
           startDate: selectedRx.startDate,
-          endDate: selectedRx.endDate,
+          endDate: selectedEndDate || null,
           notes: selectedRx.notes,
           items: nextItems,
         })
@@ -298,6 +299,7 @@ export default function PrescriptionTab({ patientId }: Props) {
         })
         setPrescriptions([created, ...prescriptions])
         setSelectedId(created.prescriptionId)
+        setSelectedEndDate(created.endDate ?? '')
         setMode('append')
         setSuccess('Đã tạo đơn thuốc mới và sinh lịch uống thuốc.')
       }
@@ -311,25 +313,26 @@ export default function PrescriptionTab({ patientId }: Props) {
     }
   }
 
+  // Remove a single medicine from the active prescription (UC-19)
   async function handleRemoveItem(itemToRemove: PrescriptionItem) {
     if (!selectedRx || selectedRx.status !== 'Active') return
     setError('')
     setSuccess('')
 
-    if (selectedRx.items.length <= 1) {
+    if (currentItems.length <= 1) {
       setError('Đơn thuốc phải có ít nhất 1 thuốc. Hãy bấm "Dừng đơn" nếu muốn hủy toàn bộ đơn này.')
       return
     }
 
     setSaving(true)
     try {
-      const remaining = selectedRx.items
+      const remaining = currentItems
         .filter((item) => item.itemId !== itemToRemove.itemId)
-        .map(toItemRequest)
+        .map((item) => toItemRequest(item))
       const updated = await updatePrescription(selectedRx.prescriptionId, {
         diagnosis: selectedRx.diagnosis,
         startDate: selectedRx.startDate,
-        endDate: selectedRx.endDate,
+        endDate: selectedEndDate || null,
         notes: selectedRx.notes,
         items: remaining,
       })
@@ -346,6 +349,7 @@ export default function PrescriptionTab({ patientId }: Props) {
     }
   }
 
+  // Stop the active prescription and cancel all future pending doses (UC-19)
   async function handleStopPrescription(rx: Prescription) {
     setError('')
     setSuccess('')
@@ -366,10 +370,21 @@ export default function PrescriptionTab({ patientId }: Props) {
   }
 
   const canEditSelected = Boolean(selectedRx && selectedRx.status === 'Active')
+  const matchedMedicine = medicines.find((m) => m.medicineId === selectedMedicineId) ?? null
+  const medQuery = medicineName.trim().toLowerCase()
+  const filteredMedicines = medicines
+    .filter(
+      (m) =>
+        medQuery === '' ||
+        m.displayName.toLowerCase().includes(medQuery) ||
+        m.innName.toLowerCase().includes(medQuery) ||
+        (m.brandName?.toLowerCase().includes(medQuery) ?? false),
+    )
+    .slice(0, 8)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {error && <div className="dr-card dr-section dr-msg dr-msg--err">{error}</div>}
+      {error && <div role="alert" className="dr-card dr-section dr-msg dr-msg--err">{error}</div>}
       {success && <div className="dr-card dr-section dr-msg dr-msg--ok">{success}</div>}
 
       <div className="dr-cols dr-cols--rx">
@@ -400,7 +415,7 @@ export default function PrescriptionTab({ patientId }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {selectedRx.items.map((item, idx) => (
+                    {currentItems.map((item, idx) => (
                       <tr key={item.itemId}>
                         <td>
                           <div><strong>{idx + 1}. {item.medicineName}</strong></div>
@@ -432,6 +447,17 @@ export default function PrescriptionTab({ patientId }: Props) {
                 </table>
               </div>
 
+              {historicalItems.length > 0 && (
+                <details>
+                  <summary>Thuốc đã thay thế hoặc bỏ ({historicalItems.length})</summary>
+                  <ul>
+                    {historicalItems.map((item) => (
+                      <li key={item.itemId}>{item.medicineName} — {item.dosage} {item.unit}/lần · {item.scheduleTimes} · {item.durationDays} ngày</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
               {(selectedRx.diagnosis || selectedRx.endDate) && (
                 <p className="dr-foot">
                   {selectedRx.diagnosis ? `Chẩn đoán: ${selectedRx.diagnosis}.` : ''}
@@ -455,6 +481,8 @@ export default function PrescriptionTab({ patientId }: Props) {
                     className={`dr-pill ${p.prescriptionId === selectedId ? 'dr-pill--on' : ''}`}
                     onClick={() => {
                       setSelectedId(p.prescriptionId)
+                      setSelectedEndDate(p.endDate ?? '')
+                      clearMedicineForm()
                       setEditingItemId(null)
                       setMode(p.status === 'Active' ? 'append' : 'new')
                     }}>
@@ -510,6 +538,14 @@ export default function PrescriptionTab({ patientId }: Props) {
             )}
           </div>
 
+          {mode === 'append' && selectedRx && (
+            <div className="dr-field">
+              <label className="dr-label" htmlFor="rx-existing-end">Hiệu lực đến (nếu có)</label>
+              <input id="rx-existing-end" type="date" className="dr-input" value={selectedEndDate}
+                min={selectedRx.startDate} onChange={(event) => setSelectedEndDate(event.target.value)} />
+            </div>
+          )}
+
           {mode === 'new' && !editingItemId && (
             <>
               <div className="dr-field">
@@ -551,11 +587,79 @@ export default function PrescriptionTab({ patientId }: Props) {
             </>
           )}
 
-          <div className="dr-field">
+          {/* Medicine name input with catalog autocomplete & keyboard navigation */}
+          <div className="dr-field dr-ac">
             <label className="dr-label" htmlFor="rx-med">Tên thuốc *</label>
-            <input id="rx-med" className="dr-input" value={medicineName}
-              onChange={(e) => setMedicineName(e.target.value)}
-              placeholder="VD: Paracetamol 500mg hoặc Paracetamol (Hapacol) 500mg" required />
+            <input
+              id="rx-med"
+              className="dr-input"
+              autoComplete="off"
+              value={medicineName}
+              onFocus={() => {
+                setShowMedMenu(true)
+                setActiveMedIdx(0)
+              }}
+              onBlur={() => setShowMedMenu(false)}
+              onChange={(e) => {
+                setMedicineName(e.target.value)
+                setSelectedMedicineId(null)
+                setShowMedMenu(true)
+                setActiveMedIdx(0)
+              }}
+              // Keyboard navigation: ArrowDown/ArrowUp to move highlight, Enter to pick
+              onKeyDown={(e) => {
+                if (filteredMedicines.length === 0) return
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  setShowMedMenu(true)
+                  setActiveMedIdx((i) => (i + 1) % filteredMedicines.length)
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  setShowMedMenu(true)
+                  setActiveMedIdx((i) => (i - 1 + filteredMedicines.length) % filteredMedicines.length)
+                } else if (e.key === 'Enter' && showMedMenu) {
+                  const picked = filteredMedicines[Math.min(activeMedIdx, filteredMedicines.length - 1)]
+                  if (picked) {
+                    e.preventDefault()
+                    setMedicineName(picked.displayName)
+                    setSelectedMedicineId(picked.medicineId)
+                    setUnit(picked.defaultUnit)
+                    setShowMedMenu(false)
+                  }
+                }
+              }}
+              placeholder="VD: Paracetamol 500mg hoặc Paracetamol (Hapacol) 500mg"
+              required
+            />
+            {showMedMenu && (
+              <div className="dr-ac__menu">
+                {filteredMedicines.length > 0 ? (
+                  filteredMedicines.map((m, idx) => (
+                    <button
+                      key={m.medicineId}
+                      type="button"
+                      className={`dr-ac__item${idx === activeMedIdx ? ' dr-ac__item--on' : ''}`}
+                      onMouseEnter={() => setActiveMedIdx(idx)}
+                      // Use onMouseDown + preventDefault so clicking an option fires before input onBlur closes the menu
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        setMedicineName(m.displayName)
+                        setSelectedMedicineId(m.medicineId)
+                        setUnit(m.defaultUnit)
+                        setShowMedMenu(false)
+                      }}
+                    >
+                      <strong>{m.displayName}</strong>
+                      <small>{m.route} · {m.defaultUnit}</small>
+                    </button>
+                  ))
+                ) : (
+                  <div className="dr-ac__item" style={{ cursor: 'default', color: 'var(--dr-sub)' }}>
+                    Không tìm thấy thuốc phù hợp trong danh mục.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="dr-form-grid">
@@ -566,11 +670,7 @@ export default function PrescriptionTab({ patientId }: Props) {
             </div>
             <div className="dr-field">
               <label className="dr-label" htmlFor="rx-unit">Đơn vị *</label>
-              <input id="rx-unit" list="rx-unit-list" className="dr-input" value={unit}
-                onChange={(e) => setUnit(e.target.value)} placeholder="Viên / Ống / Tuýp" required />
-              <datalist id="rx-unit-list">
-                {COMMON_UNITS.map((u) => <option key={u} value={u} />)}
-              </datalist>
+              <input id="rx-unit" className="dr-input" value={unit} disabled readOnly />
             </div>
           </div>
 

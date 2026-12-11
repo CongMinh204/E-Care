@@ -5,6 +5,7 @@ import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
 import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.Appointment;
+import com.ecare.backend.entity.Medicine;
 import com.ecare.backend.entity.MedicationDose;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.Prescription;
@@ -15,6 +16,7 @@ import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
+import com.ecare.backend.repository.MedicineRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.PrescriptionItemRepository;
 import com.ecare.backend.repository.PrescriptionRepository;
@@ -35,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,6 +55,8 @@ class PrescriptionServiceTest {
     private AppointmentRepository appointmentRepository;
     @Mock
     private DoctorRepository doctorRepository;
+    @Mock
+    private MedicineRepository medicineRepository;
     @Mock
     private PatientRepository patientRepository;
     @Mock
@@ -71,9 +76,21 @@ class PrescriptionServiceTest {
                 medicationDoseRepository,
                 appointmentRepository,
                 doctorRepository,
+                medicineRepository,
                 accessService,
                 auditLogService
         );
+        List<Medicine> catalog = List.of(
+                Medicine.builder().medicineId(1).innName("Amlodipine").brandName("Amlor")
+                        .strength("5mg").defaultUnit("Viên").route("Uống").isActive(true).build(),
+                Medicine.builder().medicineId(2).innName("Losartan").brandName("Cozaar")
+                        .strength("50mg").defaultUnit("Viên").route("Uống").isActive(true).build(),
+                Medicine.builder().medicineId(3).innName("Metformin").brandName("Glucophage")
+                        .strength("500mg").defaultUnit("Viên").route("Uống").isActive(true).build()
+        );
+        for (Medicine medicine : catalog) {
+            lenient().when(medicineRepository.findById(medicine.getMedicineId())).thenReturn(Optional.of(medicine));
+        }
     }
 
     @Test
@@ -98,6 +115,7 @@ class PrescriptionServiceTest {
         });
 
         PrescriptionItemRequest itemReq = PrescriptionItemRequest.builder()
+                .medicineId(1)
                 .medicineName("Amlodipine")
                 .dosage("5")
                 .unit("mg")
@@ -146,7 +164,7 @@ class PrescriptionServiceTest {
                 .appointmentId(100)
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .medicineId(1).medicineName("Amlodipine").dosage("5").unit("mg")
                         .frequencyPerDay(1).scheduleTimes("08:00").durationDays(3).build()))
                 .build();
 
@@ -172,7 +190,7 @@ class PrescriptionServiceTest {
                 .appointmentId(100)
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .medicineId(1).medicineName("Amlodipine").dosage("5").unit("mg")
                         .frequencyPerDay(1).scheduleTimes("08:00").durationDays(3).build()))
                 .build();
 
@@ -181,7 +199,8 @@ class PrescriptionServiceTest {
         assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.APPOINTMENT_NOT_READY_FOR_PRESCRIPTION);
+                .asString()
+                .isEqualTo("APPOINTMENT_NOT_READY_FOR_PRESCRIPTION");
     }
 
     @Test
@@ -198,7 +217,7 @@ class PrescriptionServiceTest {
                 .appointmentId(100)
                 .startDate(LocalDate.of(2026, 12, 9))
                 .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .medicineId(1).medicineName("Amlodipine").dosage("5").unit("mg")
                         .frequencyPerDay(2).scheduleTimes("08:00").durationDays(3).build()))
                 .build();
 
@@ -211,7 +230,7 @@ class PrescriptionServiceTest {
     }
 
     @Test
-    void updatePrescriptionPreservesHistoricalItemsAndDeletesUnusedItems() {
+    void updatePrescriptionPreservesAndRetiresPreviousItemVersions() {
         Patient patient = samplePatient(1, 10);
         Prescription existing = Prescription.builder()
                 .prescriptionId(55)
@@ -229,8 +248,6 @@ class PrescriptionServiceTest {
         when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
         when(prescriptionItemRepository.findByPrescriptionPrescriptionId(55))
                 .thenReturn(List.of(itemWithHistory, itemWithoutHistory));
-        when(medicationDoseRepository.existsByPrescriptionItemItemId(71)).thenReturn(true);
-        when(medicationDoseRepository.existsByPrescriptionItemItemId(72)).thenReturn(false);
         when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
         when(prescriptionItemRepository.save(any(PrescriptionItem.class))).thenAnswer(inv -> {
             PrescriptionItem item = inv.getArgument(0);
@@ -242,7 +259,7 @@ class PrescriptionServiceTest {
                 .diagnosis("Updated diagnosis")
                 .startDate(LocalDate.now().plusDays(1))
                 .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineName("Losartan").dosage("50").unit("mg")
+                        .medicineId(2).medicineName("Losartan").dosage("50").unit("mg")
                         .frequencyPerDay(1).scheduleTimes("09:00").durationDays(2).build()))
                 .build();
 
@@ -254,7 +271,9 @@ class PrescriptionServiceTest {
                 .deleteFutureDoses(
                         eq(55), eq("Pending"), any(LocalDateTime.class));
         verify(prescriptionItemRepository, never()).delete(itemWithHistory);
-        verify(prescriptionItemRepository).delete(itemWithoutHistory);
+        verify(prescriptionItemRepository, never()).delete(itemWithoutHistory);
+        assertThat(itemWithHistory.isCurrent()).isFalse();
+        assertThat(itemWithoutHistory.isCurrent()).isFalse();
         verify(auditLogService).record(
                 eq(300), eq("UPDATE_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
     }
@@ -269,10 +288,12 @@ class PrescriptionServiceTest {
         when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
 
         PrescriptionItemRequest first = PrescriptionItemRequest.builder()
+                .medicineId(1)
                 .medicineName("Amlodipine 5mg").dosage("1").unit("Viên")
                 .frequencyPerDay(1).scheduleTimes("07:30").durationDays(30)
                 .instructions("Uống sau ăn sáng").build();
         PrescriptionItemRequest second = PrescriptionItemRequest.builder()
+                .medicineId(1)
                 .medicineName("amlodipine 5mg").dosage("1").unit("Viên")
                 .frequencyPerDay(1).scheduleTimes("19:30").durationDays(30)
                 .instructions("Uống sau ăn tối").build();
@@ -285,7 +306,33 @@ class PrescriptionServiceTest {
         assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.DUPLICATE_MEDICINE);
+                .asString()
+                .isEqualTo("DUPLICATE_MEDICINE");
+    }
+
+    @Test
+    void createPrescriptionRejectsMedicineNotInCatalog() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Completed", null);
+
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+
+        CreatePrescriptionRequest req = CreatePrescriptionRequest.builder()
+                .patientId(1).appointmentId(100).startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .medicineId(999).medicineName("Thuốc tự bịa 999mg").dosage("1").unit("Viên")
+                        .frequencyPerDay(1).scheduleTimes("07:30").durationDays(5)
+                        .instructions("Uống sau ăn sáng").build()))
+                .build();
+
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .asString()
+                .isEqualTo("MEDICINE_NOT_AVAILABLE");
     }
 
     @Test
@@ -337,7 +384,8 @@ class PrescriptionServiceTest {
         assertThatThrownBy(() -> prescriptionService.stopPrescription(doctor, 55))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.PRESCRIPTION_NOT_ACTIVE);
+                .asString()
+                .isEqualTo("PRESCRIPTION_NOT_ACTIVE");
     }
 
     @Test
@@ -386,7 +434,7 @@ class PrescriptionServiceTest {
         Prescription existing = Prescription.builder()
                 .prescriptionId(55).patient(patient).status("Active").startDate(LocalDate.of(2026, 12, 9)).build();
         PrescriptionItem existingItem = PrescriptionItem.builder()
-                .itemId(77).prescription(existing).medicineName("Amlodipine").durationDays(3).build();
+                .itemId(77).prescription(existing).medicineName("Amlodipine").medicineId(1).durationDays(3).build();
         when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
         when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
         when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
@@ -431,7 +479,7 @@ class PrescriptionServiceTest {
 
     private PrescriptionItemRequest validMedicineRequest(String name) {
         return PrescriptionItemRequest.builder()
-                .medicineName(name).dosage("1").unit("Viên")
+                .medicineId(1).medicineName(name).dosage("1").unit("Viên")
                 .frequencyPerDay(1).scheduleTimes("07:30").durationDays(3)
                 .instructions("Uống theo chỉ định").build();
     }

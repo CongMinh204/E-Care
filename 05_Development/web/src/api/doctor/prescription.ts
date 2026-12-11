@@ -2,6 +2,7 @@ import { apiRequest } from '../client'
 import type {
   CreatePrescriptionRequest,
   MedicationAdherence,
+  MedicineOption,
   Prescription,
   UpdatePrescriptionRequest,
 } from '../../types/clinical'
@@ -28,4 +29,9 @@ export function stopPrescription(prescriptionId: number) {
 
 export function fetchMedicationAdherence(patientId: string, from = '', to = '') {
   return apiRequest<MedicationAdherence>(`/api/v1/patients/${patientId}/medication-adherence?from=${from}&to=${to}`)
+}
+
+export function fetchMedicines(q = '') {
+  const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
+  return apiRequest<MedicineOption[]>(`/api/v1/medicines${qs}`)
 }

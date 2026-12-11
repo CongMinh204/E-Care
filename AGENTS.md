@@ -113,3 +113,20 @@ For JSON examples and frontend handling, see
 `05_Development/web/README.md`. Add or update contract tests when changing an
 endpoint, its status, validation, or response shape. Do not alter business rules
 or database schema merely to standardize API responses.
+
+## Prescription medicine identity
+
+- New or updated prescription items require an active catalog `medicineId`;
+  the backend stores the catalog's canonical name as a historical snapshot.
+- Hard-block repeated medicine IDs within one prescription. Across prescriptions,
+  check only current items in other Active prescriptions whose inclusive item
+  date windows overlap: `startDate` through `startDate + durationDays - 1`.
+- An optional prescription `endDate` must not precede any item's final day.
+- Preserve prior item versions and past doses on update. `is_current = 0` items
+  remain readable history, not inputs to the current regimen or duplicate checks.
+- Legacy medicine IDs stay nullable until explicitly selected by the doctor.
+  Never guess identities or delete legacy data. Overlapping unresolved current
+  items require catalog reconciliation before prescribing another course.
+- Different catalog IDs/strengths remain allowed. Ingredient soft warnings,
+  interaction checking, and combination-ingredient decomposition are not part of
+  this change.
