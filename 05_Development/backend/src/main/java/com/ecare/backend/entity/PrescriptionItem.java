@@ -37,6 +37,13 @@ public class PrescriptionItem {
     @JoinColumn(name = "prescription_id", nullable = false)
     private Prescription prescription;
 
+    @Column(name = "medicine_id")
+    private Integer medicineId;
+
+    @Builder.Default
+    @Column(name = "is_current", nullable = false)
+    private boolean current = true;
+
     @NotNull
     @Size(max = 200)
     @Nationalized

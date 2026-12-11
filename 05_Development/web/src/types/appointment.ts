@@ -95,6 +95,8 @@ export interface DoctorAppointmentDetail {
 /** One medicine of a prescription (UC-18). `scheduleTimes` is "08:00,20:00". */
 export interface PrescribedMedicine {
   itemId: number | null
+  /** Catalog medicine; null for medicines prescribed before the catalog existed. */
+  medicineId: number | null
   medicineName: string
   dosage: string
   unit: string
@@ -112,13 +114,14 @@ export interface PrescribingContext {
 
 /** A medicine sent with the completed exam note. */
 export interface MedicineInput {
+  medicineId: number
   medicineName: string
   dosage: string
   unit: string
   frequencyPerDay: number
   scheduleTimes: string
   durationDays: number
-  instructions: string | null
+  instructions: string
 }
 
 /** Vital signs the doctor measures during a visit; every value is optional. */

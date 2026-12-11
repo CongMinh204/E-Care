@@ -3,6 +3,8 @@ package com.ecare.backend.controller;
 import com.ecare.backend.dto.medication.MedicationAdherenceResponse;
 import com.ecare.backend.dto.medication.MedicationDoseResponse;
 import com.ecare.backend.entity.UserRole;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.exception.GlobalExceptionHandler;
 import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.service.CurrentActor;
@@ -47,6 +49,21 @@ class MedicationDoseControllerContractTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void confirmingNonPendingDoseReturnsSpecificConflictEnvelope() throws Exception {
+        when(medicationDoseService.confirmDose(ACTOR, 1001L))
+                .thenThrow(new ApiException(ErrorCode.MEDICATION_DOSE_NOT_PENDING));
+
+        mvc.perform(post("/api/v1/medication-doses/1001/confirm"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("MEDICATION_DOSE_NOT_PENDING"))
+                .andExpect(jsonPath("$.message").value("Only pending medication doses can be confirmed"))
+                .andExpect(jsonPath("$.payload").doesNotExist())
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist())
+                .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 
     @Test

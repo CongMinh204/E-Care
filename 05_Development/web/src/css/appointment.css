@@ -357,3 +357,15 @@
 .rx-warn { margin-top: 8px; font-size: 13px; color: #b54708; }
 .rx-warn.danger { color: var(--color-danger); font-weight: 600; }
 .rx-list { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.rx-picker { position: relative; }
+.rx-picker input { width: 100%; box-sizing: border-box; }
+.rx-picker input.rx-unpicked { border-color: #f79009; }
+.rx-options {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  background: var(--color-surface, #fff); border: 1px solid var(--color-input-border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12); max-height: 260px; overflow-y: auto;
+}
+.rx-option { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+.rx-option span { font-size: 12px; color: var(--color-muted); }
+.rx-option.active { background: var(--color-primary-soft); }
+.rx-option-empty { padding: 8px 10px; font-size: 13px; font-weight: 500; color: var(--color-muted); }

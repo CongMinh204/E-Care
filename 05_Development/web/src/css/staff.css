@@ -95,3 +95,18 @@
 
 /* Banner on screens that still use sample data (no API yet) */
 .st-sample { padding: 10px 14px; border-radius: 10px; background: #fdebcf; color: #b45f06; font-size: 13px; font-weight: 600; }
+
+/* Table pagination footer */
+.st-pagination {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  padding: 11px 16px; border-top: 1px solid var(--st-line); background: #fafcff;
+  font-size: 13px; color: var(--st-sub);
+}
+.st-pagination__pages { display: flex; align-items: center; gap: 6px; }
+.st-pg {
+  border: 1px solid var(--st-line); background: #fff; color: var(--st-text);
+  border-radius: 8px; padding: 5px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.st-pg:hover:not(:disabled):not(.st-pg--on) { background: var(--st-soft); }
+.st-pg--on { background: var(--st-blue); border-color: var(--st-blue); color: #fff; }
+.st-pg:disabled { opacity: .45; cursor: not-allowed; }

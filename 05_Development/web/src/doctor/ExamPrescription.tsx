@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchPrescribingContext } from '../api/doctor/appointments'
+import { fetchMedicines } from '../api/doctor/prescription'
+import { useDebouncedValue } from '../components/useDebouncedValue'
 import { useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
 import type { PrescribingContext, PrescribedMedicine } from '../types/appointment'
+import type { MedicineOption } from '../types/clinical'
 
 /**
  * Prescription written in the exam note (UC-18 inside UC-26). The rows stay in the browser until the doctor
@@ -16,6 +19,8 @@ const NORMAL_DAYS = 30
 /** One medicine row being written. Numbers stay as text while typing. */
 export interface MedicineDraft {
   key: string
+  /** Medicine chosen from the catalog; null until the doctor picks one. */
+  medicineId: number | null
   medicineName: string
   dosage: string
   unit: string
@@ -39,9 +44,10 @@ const newKey = () => `rx-${Date.now()}-${counter++}`
 export function emptyMedicine(): MedicineDraft {
   return {
     key: newKey(),
+    medicineId: null,
     medicineName: '',
     dosage: '',
-    unit: 'viên',
+    unit: '',
     frequencyPerDay: 1,
     scheduleTimes: DEFAULT_TIMES[1],
     durationDays: String(NORMAL_DAYS),
@@ -52,6 +58,7 @@ export function emptyMedicine(): MedicineDraft {
 function fromPrescribed(m: PrescribedMedicine): MedicineDraft {
   return {
     key: newKey(),
+    medicineId: m.medicineId,
     medicineName: m.medicineName,
     dosage: m.dosage,
     unit: m.unit,
@@ -69,7 +76,8 @@ const storageKey = (appointmentId: number) => `ecare.examRx.${appointmentId}`
 export function loadDraft(appointmentId: number): MedicineDraft[] {
   try {
     const raw = localStorage.getItem(storageKey(appointmentId))
-    return raw ? (JSON.parse(raw) as MedicineDraft[]) : []
+    // Drafts written before the catalog existed have no medicineId: the doctor picks the medicine again.
+    return raw ? (JSON.parse(raw) as MedicineDraft[]).map((m) => ({ ...m, medicineId: m.medicineId ?? null })) : []
   } catch {
     return []
   }
@@ -86,8 +94,13 @@ export function clearDraft(appointmentId: number) {
 
 /** First problem of the rows, as a text key; null when they can be sent. */
 export function medicineProblem(medicines: MedicineDraft[]): MessageKey | null {
+  const seen = new Set<number>()
   for (const m of medicines) {
-    if (!m.medicineName.trim() || !m.dosage.trim() || !m.unit.trim()) return 'rx.error.required'
+    if (m.medicineId === null) return 'rx.error.pick'
+    if (seen.has(m.medicineId)) return 'error.DUPLICATE_MEDICINE'
+    seen.add(m.medicineId)
+    if (!m.dosage.trim() || !/\p{L}/u.test(m.unit)) return 'rx.error.required'
+    if (!/\p{L}/u.test(m.instructions)) return 'rx.error.instructions'
     const days = Number(m.durationDays)
     if (!Number.isInteger(days) || days < 1) return 'rx.error.days'
     if (days > MAX_DAYS) return 'error.PRESCRIPTION_TOO_LONG'
@@ -101,14 +114,128 @@ export function medicineProblem(medicines: MedicineDraft[]): MessageKey | null {
 
 export function toRequest(m: MedicineDraft) {
   return {
+    medicineId: m.medicineId as number,
     medicineName: m.medicineName.trim(),
     dosage: m.dosage.trim(),
     unit: m.unit.trim(),
     frequencyPerDay: m.frequencyPerDay,
     scheduleTimes: m.scheduleTimes,
     durationDays: Number(m.durationDays),
-    instructions: m.instructions.trim() || null,
+    instructions: m.instructions.trim(),
   }
+}
+
+/**
+ * Search box over the medicine catalog: the list is asked for 300 ms after the doctor stops typing, and a
+ * medicine is chosen from the dropdown (by mouse, or arrows and Enter).
+ */
+function MedicinePicker({
+  value,
+  disabled,
+  onPick,
+}: {
+  value: { medicineId: number | null; medicineName: string }
+  disabled: boolean
+  onPick: (option: MedicineOption | null, text: string) => void
+}) {
+  const { t } = useI18n()
+  const [text, setText] = useState(value.medicineName)
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const [result, setResult] = useState<{ q: string; items: MedicineOption[] } | null>(null)
+  const query = useDebouncedValue(text)
+  const boxRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    fetchMedicines(query)
+      .then((items) => !cancelled && setResult({ q: query, items: items.slice(0, 20) }))
+      .catch(() => !cancelled && setResult({ q: query, items: [] }))
+    return () => {
+      cancelled = true
+    }
+  }, [query, open])
+
+  // Close the list when the doctor clicks somewhere else.
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const items = result?.items ?? []
+  const loading = open && result?.q !== query
+
+  const pick = (option: MedicineOption) => {
+    setText(option.displayName)
+    setOpen(false)
+    onPick(option, option.displayName)
+  }
+
+  return (
+    <div className="rx-picker" ref={boxRef}>
+      <input
+        value={text}
+        maxLength={200}
+        disabled={disabled}
+        placeholder={t('rx.searchPlaceholder')}
+        role="combobox"
+        aria-expanded={open}
+        aria-autocomplete="list"
+        className={value.medicineId === null && text ? 'rx-unpicked' : undefined}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setOpen(true)
+          setActive(0)
+          if (value.medicineId !== null) onPick(null, e.target.value)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setOpen(true)
+            setActive((i) => Math.min(i + 1, items.length - 1))
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setActive((i) => Math.max(i - 1, 0))
+          } else if (e.key === 'Enter' && open && items[active]) {
+            e.preventDefault()
+            pick(items[active])
+          } else if (e.key === 'Escape') {
+            setOpen(false)
+          }
+        }}
+      />
+      {open && (
+        <ul className="rx-options" role="listbox">
+          {loading && items.length === 0 && <li className="rx-option-empty">{t('rx.searching')}</li>}
+          {!loading && items.length === 0 && <li className="rx-option-empty">{t('rx.noMatch')}</li>}
+          {items.map((o, i) => (
+            <li
+              key={o.medicineId}
+              role="option"
+              aria-selected={i === active}
+              className={i === active ? 'rx-option active' : 'rx-option'}
+              onMouseEnter={() => setActive(i)}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                pick(o)
+              }}
+            >
+              <strong>{o.displayName}</strong>
+              <span>
+                {[o.viName, o.route].filter(Boolean).join(' · ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }
 
 interface EditorProps {
@@ -139,7 +266,13 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
   const update = (key: string, patch: Partial<MedicineDraft>) =>
     onChange(medicines.map((m) => (m.key === key ? { ...m, ...patch } : m)))
 
-  const copyCurrent = () => onChange([...medicines, ...current.map(fromPrescribed)])
+  const copyCurrent = () => {
+    const have = new Set(medicines.map((m) => m.medicineId).filter((id) => id !== null))
+    onChange([...medicines, ...current.filter((m) => m.medicineId === null || !have.has(m.medicineId)).map(fromPrescribed)])
+  }
+  // Medicines that are already in an active prescription: that prescription is stopped on completion.
+  const currentIds = new Set(current.map((m) => m.medicineId))
+  const replaces = medicines.some((m) => m.medicineId !== null && currentIds.has(m.medicineId))
 
   return (
     <div className="rx">
@@ -169,6 +302,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
       )}
 
       {medicines.length === 0 && <div className="appt-muted">{t('rx.empty')}</div>}
+      {replaces && <div className="rx-warn">{t('rx.replaces')}</div>}
 
       {medicines.map((m, index) => {
         const days = Number(m.durationDays)
@@ -190,11 +324,17 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
             <div className="rx-grid">
               <label className="rx-wide">
                 {t('rx.name')} *
-                <input
-                  value={m.medicineName}
-                  maxLength={200}
-                  placeholder={t('rx.namePlaceholder')}
-                  onChange={(e) => update(m.key, { medicineName: e.target.value })}
+                <MedicinePicker
+                  value={m}
+                  disabled={disabled}
+                  onPick={(option, text) =>
+                    update(
+                      m.key,
+                      option
+                        ? { medicineId: option.medicineId, medicineName: option.displayName, unit: m.unit || option.defaultUnit }
+                        : { medicineId: null, medicineName: text },
+                    )
+                  }
                 />
               </label>
               <label>
@@ -250,7 +390,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 />
               </label>
               <label className="rx-wide">
-                {t('rx.instructions')}
+                {t('rx.instructions')} *
                 <input
                   value={m.instructions}
                   placeholder={t('rx.instructionsPlaceholder')}

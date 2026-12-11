@@ -34,6 +34,7 @@ export const PATIENT_TABS = [
   { key: 'record', label: 'Hồ sơ y tế' },
   { key: 'plan', label: 'Kế hoạch và ngưỡng' },
   { key: 'rx', label: 'Đơn thuốc' },
+  { key: 'history', label: 'Lịch sử khám' },
   { key: 'exam', label: 'Kết quả khám' },
   { key: 'notes', label: 'Ghi chú bác sĩ' },
   { key: 'vitals', label: 'Chỉ số sinh tồn' },

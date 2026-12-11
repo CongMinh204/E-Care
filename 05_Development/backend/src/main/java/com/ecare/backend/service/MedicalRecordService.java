@@ -119,9 +119,21 @@ public class MedicalRecordService {
                                 .build()
                 ));
 
+        String normalizedName = request.conditionName().trim();
+        if (record.getMedicalRecordId() != null) {
+            boolean duplicateActive = chronicConditionRepository
+                    .findByMedicalRecordMedicalRecordIdAndStatus(record.getMedicalRecordId(), "Active")
+                    .stream()
+                    .anyMatch(existing -> existing.getConditionName() != null
+                            && existing.getConditionName().trim().equalsIgnoreCase(normalizedName));
+            if (duplicateActive) {
+                throw new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION, "An active chronic condition with this name already exists");
+            }
+        }
+
         ChronicCondition condition = ChronicCondition.builder()
                 .medicalRecord(record)
-                .conditionName(request.conditionName().trim())
+                .conditionName(normalizedName)
                 .diagnosedDate(request.diagnosedDate())
                 .severity(request.severity())
                 .notes(request.notes())
@@ -157,7 +169,21 @@ public class MedicalRecordService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Status must be Active or Resolved");
         }
 
-        condition.setConditionName(request.conditionName().trim());
+        String normalizedName = request.conditionName().trim();
+        if ("Active".equals(request.status()) && condition.getMedicalRecord().getMedicalRecordId() != null) {
+            boolean duplicateActive = chronicConditionRepository
+                    .findByMedicalRecordMedicalRecordIdAndStatus(
+                            condition.getMedicalRecord().getMedicalRecordId(), "Active")
+                    .stream()
+                    .anyMatch(existing -> !existing.getConditionId().equals(condition.getConditionId())
+                            && existing.getConditionName() != null
+                            && existing.getConditionName().trim().equalsIgnoreCase(normalizedName));
+            if (duplicateActive) {
+                throw new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION, "An active chronic condition with this name already exists");
+            }
+        }
+
+        condition.setConditionName(normalizedName);
         condition.setDiagnosedDate(request.diagnosedDate());
         condition.setSeverity(request.severity());
         condition.setNotes(request.notes());

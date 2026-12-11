@@ -16,6 +16,8 @@ import com.ecare.backend.repository.PatientRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -124,10 +126,11 @@ class MedicationDoseServiceTest {
                 .isEqualTo(ErrorCode.FORBIDDEN);
     }
 
-    @Test
-    void confirmRejectsAlreadyTakenOrMissedDose() {
+    @ParameterizedTest
+    @ValueSource(strings = {"Taken", "Missed"})
+    void confirmRejectsAlreadyTakenOrMissedDose(String status) {
         Patient patient = samplePatient(1, 101, 10);
-        MedicationDose missed = sampleDose(1001L, patient, "Missed");
+        MedicationDose missed = sampleDose(1001L, patient, status);
 
         when(medicationDoseRepository.findById(1001L)).thenReturn(Optional.of(missed));
 
@@ -136,7 +139,10 @@ class MedicationDoseServiceTest {
         assertThatThrownBy(() -> medicationDoseService.confirmDose(elderly, 1001L))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.CONFLICT);
+                .asString()
+                .isEqualTo("MEDICATION_DOSE_NOT_PENDING");
+
+        assertThat(missed.getStatus()).isEqualTo(status);
     }
 
     @Test
