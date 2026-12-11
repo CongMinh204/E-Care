@@ -127,7 +127,7 @@ public class MedicalRecordService {
                     .anyMatch(existing -> existing.getConditionName() != null
                             && existing.getConditionName().trim().equalsIgnoreCase(normalizedName));
             if (duplicateActive) {
-                throw new ApiException(ErrorCode.CONFLICT, "An active chronic condition with this name already exists");
+                throw new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION, "An active chronic condition with this name already exists");
             }
         }
 
@@ -179,7 +179,7 @@ public class MedicalRecordService {
                             && existing.getConditionName() != null
                             && existing.getConditionName().trim().equalsIgnoreCase(normalizedName));
             if (duplicateActive) {
-                throw new ApiException(ErrorCode.CONFLICT, "An active chronic condition with this name already exists");
+                throw new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION, "An active chronic condition with this name already exists");
             }
         }
 

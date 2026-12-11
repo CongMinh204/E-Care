@@ -11,6 +11,7 @@ import { errorMessage, useI18n } from '../i18n/context'
 import type { AppointmentSummary, ChronicCondition, MedicalRecord } from '../types/clinical'
 import { Chip, IconCheck } from './DoctorUi'
 import { fmtDay } from './doctorFormat'
+import { getMedicalRecordErrorMessage } from './clinicalErrors'
 
 interface Props {
   patientId: string
@@ -119,7 +120,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
           setApptPage(1)
           setError('')
         } else {
-          setError(errorMessage(t, err))
+          setError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
         }
       })
       .finally(() => {
@@ -193,7 +194,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
       setEditingRecord(false)
       setSuccess('Đã lưu hồ sơ y tế.')
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
     } finally {
       setSavingRecord(false)
     }
@@ -307,7 +308,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
         setSuccess('Đã thêm bệnh mạn tính.')
       }
     } catch (err) {
-      setConditionError(errorMessage(t, err))
+      setConditionError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
     } finally {
       setSavingCondition(false)
     }

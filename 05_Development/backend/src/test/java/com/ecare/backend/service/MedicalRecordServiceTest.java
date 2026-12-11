@@ -227,7 +227,31 @@ class MedicalRecordServiceTest {
                 doctor, 1, new CreateChronicConditionRequest("  tăng huyết áp ", null, "Vừa", null)))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.CONFLICT);
+                .asString()
+                .isEqualTo("DUPLICATE_CHRONIC_CONDITION");
+    }
+
+    @Test
+    void updateChronicConditionRejectsAnotherActiveConditionWithSameName() {
+        Patient patient = samplePatient(1, 10);
+        MedicalRecord record = MedicalRecord.builder().medicalRecordId(50).patient(patient).build();
+        ChronicCondition edited = ChronicCondition.builder()
+                .conditionId(70).medicalRecord(record).conditionName("Diabetes").status("Resolved").build();
+        ChronicCondition other = ChronicCondition.builder()
+                .conditionId(71).medicalRecord(record).conditionName("Tăng huyết áp").status("Active").build();
+        when(chronicConditionRepository.findById(70)).thenReturn(Optional.of(edited));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(chronicConditionRepository.findByMedicalRecordMedicalRecordIdAndStatus(50, "Active"))
+                .thenReturn(List.of(other));
+        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+
+        assertThatThrownBy(() -> medicalRecordService.updateChronicCondition(
+                doctor, 70, new UpdateChronicConditionRequest(" tăng huyết áp ", null, null, null, "Active")))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").asString().isEqualTo("DUPLICATE_CHRONIC_CONDITION");
+
+        assertThat(edited.getConditionName()).isEqualTo("Diabetes");
+        assertThat(edited.getStatus()).isEqualTo("Resolved");
     }
 
     private Patient samplePatient(int id, int doctorId) {

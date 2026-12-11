@@ -72,7 +72,7 @@ public class MedicationDoseService {
         requireCanConfirmDose(actor, patient);
 
         if (!STATUS_PENDING.equalsIgnoreCase(dose.getStatus())) {
-            throw new ApiException(ErrorCode.CONFLICT, "Only pending medication doses can be confirmed");
+            throw new ApiException(ErrorCode.MEDICATION_DOSE_NOT_PENDING, "Only pending medication doses can be confirmed");
         }
 
         dose.setStatus(STATUS_TAKEN);

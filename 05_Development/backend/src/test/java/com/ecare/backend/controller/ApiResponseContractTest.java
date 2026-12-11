@@ -12,6 +12,8 @@ import com.ecare.backend.dto.patient.*;
 import com.ecare.backend.entity.Platform;
 import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.exception.GlobalExceptionHandler;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.service.*;
 import java.time.Instant;
@@ -20,6 +22,8 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -156,6 +160,32 @@ class ApiResponseContractTest {
         assertSuccess(json(put("/api/v1/chronic-conditions/3"), request),
                 200, "Updated successfully", condition);
         verify(medicalRecordService).updateChronicCondition(ACTOR, 3, request);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void duplicateChronicConditionReturnsSpecificConflictEnvelope(boolean update) throws Exception {
+        MockHttpServletRequestBuilder request;
+        if (update) {
+            var body = new UpdateChronicConditionRequest("Test condition", null, null, null, "Active");
+            when(medicalRecordService.updateChronicCondition(ACTOR, 3, body))
+                    .thenThrow(new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION));
+            request = json(put("/api/v1/chronic-conditions/3"), body);
+        } else {
+            var body = new CreateChronicConditionRequest("Test condition", LocalDate.of(2020, 1, 1), null, null);
+            when(medicalRecordService.addChronicCondition(ACTOR, 1, body))
+                    .thenThrow(new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION));
+            request = json(post("/api/v1/patients/1/chronic-conditions"), body);
+        }
+
+        mvc.perform(request)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("DUPLICATE_CHRONIC_CONDITION"))
+                .andExpect(jsonPath("$.message").value("An active chronic condition with this name already exists"))
+                .andExpect(jsonPath("$.payload").doesNotExist())
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist())
+                .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 
     @Test

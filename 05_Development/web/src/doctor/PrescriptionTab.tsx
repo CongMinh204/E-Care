@@ -18,6 +18,7 @@ import type {
   PrescriptionItemRequest,
 } from '../types/clinical'
 import { Chip } from './DoctorUi'
+import { getPrescriptionErrorMessage } from './clinicalErrors'
 
 interface Props {
   patientId: string
@@ -139,7 +140,7 @@ export default function PrescriptionTab({ patientId }: Props) {
         setError('')
       })
       .catch((err) => {
-        setError(errorMessage(t, err))
+        setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
       })
       .finally(() => {
         setLoading(false)
@@ -304,7 +305,7 @@ export default function PrescriptionTab({ patientId }: Props) {
       clearMedicineForm()
       await refreshAdherence()
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
     } finally {
       setSaving(false)
     }
@@ -339,7 +340,7 @@ export default function PrescriptionTab({ patientId }: Props) {
       setSuccess(`Đã bỏ thuốc "${itemToRemove.medicineName}" khỏi đơn.`)
       await refreshAdherence()
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
     } finally {
       setSaving(false)
     }
@@ -356,7 +357,7 @@ export default function PrescriptionTab({ patientId }: Props) {
       setSuccess('Đã dừng đơn thuốc và hủy các liều chưa uống trong tương lai.')
       await refreshAdherence()
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
     }
   }
 

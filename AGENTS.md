@@ -72,6 +72,11 @@ Omit null fields. Keep the names `code` and `fieldErrors`; do not rename them to
 `error` or `fieldsErrors`. Clients unwrap `payload` and translate error codes
 locally rather than matching message text.
 
+For the Doctor medical-record and prescription modules, keep Vietnamese business
+conflict messages in `05_Development/web/src/doctor/clinicalErrors.ts`, not the
+shared `i18n/vi.ts` or `i18n/en.ts`. Match specific error codes; keep the existing
+application fallback for unrelated authentication, network, and validation errors.
+
 ### 4. Centralized errors and request validation
 
 Use `GlobalExceptionHandler` and `ErrorCode` instead of repeating error-handling

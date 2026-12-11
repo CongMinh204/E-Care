@@ -181,7 +181,7 @@ class PrescriptionServiceTest {
         assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.CONFLICT);
+                .isEqualTo(ErrorCode.APPOINTMENT_NOT_READY_FOR_PRESCRIPTION);
     }
 
     @Test
@@ -285,7 +285,7 @@ class PrescriptionServiceTest {
         assertThatThrownBy(() -> prescriptionService.createPrescription(doctor, req))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.CONFLICT);
+                .isEqualTo(ErrorCode.DUPLICATE_MEDICINE);
     }
 
     @Test
@@ -337,7 +337,103 @@ class PrescriptionServiceTest {
         assertThatThrownBy(() -> prescriptionService.stopPrescription(doctor, 55))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.CONFLICT);
+                .isEqualTo(ErrorCode.PRESCRIPTION_NOT_ACTIVE);
+    }
+
+    @Test
+    void createPrescriptionRejectsCancelledAppointmentWithSpecificCode() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Cancelled", null);
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+        CreatePrescriptionRequest request = CreatePrescriptionRequest.builder()
+                .patientId(1).appointmentId(100).startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(validMedicineRequest("Amlodipine"))).build();
+
+        assertThatThrownBy(() -> prescriptionService.createPrescription(
+                new CurrentActor(300, "Doctor", "127.0.0.1"), request))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").asString().isEqualTo("APPOINTMENT_CANCELLED");
+
+        verify(prescriptionRepository, never()).save(any(Prescription.class));
+    }
+
+    @Test
+    void updatePrescriptionRejectsInactivePrescriptionWithoutChangingDoses() {
+        Patient patient = samplePatient(1, 10);
+        Prescription prescription = Prescription.builder()
+                .prescriptionId(55).patient(patient).status("Cancelled").build();
+        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(prescription));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        UpdatePrescriptionRequest request = UpdatePrescriptionRequest.builder()
+                .startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(validMedicineRequest("Amlodipine"))).build();
+
+        assertThatThrownBy(() -> prescriptionService.updatePrescription(
+                new CurrentActor(300, "Doctor", "127.0.0.1"), 55, request))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").asString().isEqualTo("PRESCRIPTION_NOT_ACTIVE");
+
+        verify(medicationDoseRepository, never()).deleteFutureDoses(any(), anyString(), any());
+        verify(prescriptionRepository, never()).save(any(Prescription.class));
+    }
+
+    @Test
+    void createPrescriptionRejectsMedicineInAnotherActivePrescription() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Completed", null);
+        Prescription existing = Prescription.builder()
+                .prescriptionId(55).patient(patient).status("Active").startDate(LocalDate.of(2026, 12, 9)).build();
+        PrescriptionItem existingItem = PrescriptionItem.builder()
+                .itemId(77).prescription(existing).medicineName("Amlodipine").durationDays(3).build();
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+        when(prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(1)).thenReturn(List.of(existing));
+        when(prescriptionItemRepository.findByPrescriptionPrescriptionId(55)).thenReturn(List.of(existingItem));
+        CreatePrescriptionRequest request = CreatePrescriptionRequest.builder()
+                .patientId(1).appointmentId(100).startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(validMedicineRequest("amlodipine"))).build();
+
+        assertThatThrownBy(() -> prescriptionService.createPrescription(
+                new CurrentActor(300, "Doctor", "127.0.0.1"), request))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").asString().isEqualTo("MEDICINE_ALREADY_PRESCRIBED");
+
+        verify(prescriptionRepository, never()).save(any(Prescription.class));
+    }
+
+    @Test
+    void appendingMedicineToLegacyDuplicateItemsReportsDuplicateWithoutChangingHistory() {
+        Patient patient = samplePatient(1, 10);
+        Prescription prescription = Prescription.builder()
+                .prescriptionId(55).patient(patient).status("Active").build();
+        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(prescription));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        UpdatePrescriptionRequest request = UpdatePrescriptionRequest.builder()
+                .startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(
+                        validMedicineRequest("Giảm Huyết Áp"),
+                        validMedicineRequest(" giảm huyết áp "),
+                        validMedicineRequest("Aspirin (Aspirin pH8) 81mg")))
+                .build();
+
+        assertThatThrownBy(() -> prescriptionService.updatePrescription(
+                new CurrentActor(300, "Doctor", "127.0.0.1"), 55, request))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").asString().isEqualTo("DUPLICATE_MEDICINE");
+
+        verify(medicationDoseRepository, never()).deleteFutureDoses(any(), anyString(), any());
+        verify(prescriptionItemRepository, never()).delete(any(PrescriptionItem.class));
+        verify(prescriptionRepository, never()).save(any(Prescription.class));
+    }
+
+    private PrescriptionItemRequest validMedicineRequest(String name) {
+        return PrescriptionItemRequest.builder()
+                .medicineName(name).dosage("1").unit("Viên")
+                .frequencyPerDay(1).scheduleTimes("07:30").durationDays(3)
+                .instructions("Uống theo chỉ định").build();
     }
 
     private Patient samplePatient(int id, int doctorId) {

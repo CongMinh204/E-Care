@@ -111,7 +111,7 @@ public class PrescriptionService {
         patientAccessService.requireResponsibleDoctor(actor, patient);
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
-            throw new ApiException(ErrorCode.CONFLICT, "Only active prescriptions can be updated");
+            throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE, "Only active prescriptions can be updated");
         }
         validateDateRange(request.getStartDate(), request.getEndDate());
 
@@ -177,7 +177,7 @@ public class PrescriptionService {
         patientAccessService.requireResponsibleDoctor(actor, prescription.getPatient());
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
-            throw new ApiException(ErrorCode.CONFLICT, "Only active prescriptions can be stopped");
+            throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE, "Only active prescriptions can be stopped");
         }
 
         medicationDoseRepository.deleteFutureDoses(prescriptionId, DOSE_PENDING, LocalDateTime.now());
@@ -248,12 +248,12 @@ public class PrescriptionService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Appointment does not belong to this patient");
         }
         if ("Cancelled".equalsIgnoreCase(appointment.getStatus())) {
-            throw new ApiException(ErrorCode.CONFLICT, "Cannot create prescription for a cancelled appointment");
+            throw new ApiException(ErrorCode.APPOINTMENT_CANCELLED, "Cannot create prescription for a cancelled appointment");
         }
         boolean checkedIn = appointment.getCheckInTime() != null;
         boolean completed = "Completed".equalsIgnoreCase(appointment.getStatus());
         if (!checkedIn && !completed) {
-            throw new ApiException(ErrorCode.CONFLICT,
+            throw new ApiException(ErrorCode.APPOINTMENT_NOT_READY_FOR_PRESCRIPTION,
                     "Appointment must be checked in or completed before creating a prescription");
         }
     }
@@ -273,7 +273,7 @@ public class PrescriptionService {
         for (PrescriptionItemRequest item : items) {
             String normalizedName = item.getMedicineName().trim().toLowerCase(java.util.Locale.ROOT);
             if (!seenNames.add(normalizedName)) {
-                throw new ApiException(ErrorCode.CONFLICT,
+                throw new ApiException(ErrorCode.DUPLICATE_MEDICINE,
                         "Duplicate medicine in prescription: " + item.getMedicineName().trim());
             }
             List<LocalTime> times = MedicationScheduleUtils.parseScheduleTimes(
@@ -312,7 +312,7 @@ public class PrescriptionService {
         for (ParsedItem parsed : parsedItems) {
             String name = parsed.request().getMedicineName().trim();
             if (activeNames.contains(name.toLowerCase(java.util.Locale.ROOT))) {
-                throw new ApiException(ErrorCode.CONFLICT,
+                throw new ApiException(ErrorCode.MEDICINE_ALREADY_PRESCRIBED,
                         "Medicine is already in an active prescription: " + name);
             }
         }
