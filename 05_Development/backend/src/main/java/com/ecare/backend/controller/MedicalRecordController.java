@@ -3,6 +3,7 @@ package com.ecare.backend.controller;
 import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.dto.medicalrecord.ChronicConditionResponse;
 import com.ecare.backend.dto.medicalrecord.CreateChronicConditionRequest;
+import com.ecare.backend.dto.medicalrecord.LatestVitalsResponse;
 import com.ecare.backend.dto.medicalrecord.MedicalRecordResponse;
 import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
@@ -28,6 +29,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class MedicalRecordController {
 
     private final MedicalRecordService medicalRecordService;
+
+    @GetMapping("/patients/{patientId}/vitals/latest")
+    public ResponseEntity<ApiResponse<LatestVitalsResponse>> getLatestVitals(
+            @PathVariable Integer patientId, HttpServletRequest httpRequest) {
+        var reading = medicalRecordService.getLatestVitals(CurrentActor.fromRequest(httpRequest), patientId);
+        return ResponseEntity.ok(
+                ApiResponse.<LatestVitalsResponse>builder()
+                        .success(true)
+                        .message("Request successful")
+                        .payload(reading)
+                        .build()
+        );
+    }
 
     /**
      *  Lấy bệnh án của bệnh nhân gồm bệnh mãn tính và lịch sử khám 

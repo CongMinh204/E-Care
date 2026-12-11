@@ -18,6 +18,7 @@ import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.service.*;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,6 +131,66 @@ class ApiResponseContractTest {
 
         assertSuccess(get("/api/v1/patients/1/medical-record"), 200, "Request successful", medicalRecord);
         verify(medicalRecordService).getMedicalRecord(ACTOR, 1);
+    }
+
+    @Test
+    void latestSavedVitalsReturnSuccessfulEmptyResultWhenNoMeasurementExists() throws Exception {
+        mvc.perform(get("/api/v1/patients/1/vitals/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").doesNotExist())
+                .andExpect(jsonPath("$.code").doesNotExist());
+        verify(medicalRecordService).getLatestVitals(ACTOR, 1);
+    }
+
+    @Test
+    void latestSavedVitalsReturnPatientMetricsAndTheirOriginalTime() throws Exception {
+        when(medicalRecordService.getLatestVitals(ACTOR, 1)).thenReturn(
+                new LatestVitalsResponse(1, 78, new java.math.BigDecimal("96.50"),
+                        LocalDateTime.of(2026, 12, 3, 8, 25)));
+
+        mvc.perform(get("/api/v1/patients/1/vitals/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload.patientId").value(1))
+                .andExpect(jsonPath("$.payload.heartRate").value(78))
+                .andExpect(jsonPath("$.payload.spo2").value(96.5))
+                .andExpect(jsonPath("$.payload.measuredAt").value("2026-12-03T08:25:00"))
+                .andExpect(jsonPath("$.code").doesNotExist());
+    }
+
+    @Test
+    void latestSavedVitalsOmitMissingMetricAndPreserveForbiddenEnvelope() throws Exception {
+        when(medicalRecordService.getLatestVitals(ACTOR, 1)).thenReturn(
+                new LatestVitalsResponse(1, null, new java.math.BigDecimal("95.50"),
+                        LocalDateTime.of(2026, 12, 4, 9, 0)));
+        mvc.perform(get("/api/v1/patients/1/vitals/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.heartRate").doesNotExist())
+                .andExpect(jsonPath("$.payload.spo2").value(95.5));
+
+        when(medicalRecordService.getLatestVitals(ACTOR, 2)).thenThrow(new ApiException(ErrorCode.FORBIDDEN));
+        mvc.perform(get("/api/v1/patients/2/vitals/latest"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.payload").doesNotExist());
+    }
+
+    @Test
+    void medicalRecordReturnsActualCheckInSeparateFromScheduledTime() throws Exception {
+        var appointment = new AppointmentSummaryDto(10, 9, "Test Doctor",
+                LocalDateTime.of(2026, 12, 3, 9, 0), LocalDateTime.of(2026, 12, 3, 9, 30),
+                "Completed", null, null, null, LocalDateTime.of(2026, 12, 3, 8, 25));
+        var response = new MedicalRecordResponse(2, 1, null, null, null, null, null, 4,
+                List.of(), List.of(appointment));
+        when(medicalRecordService.getMedicalRecord(ACTOR, 1)).thenReturn(response);
+
+        mvc.perform(get("/api/v1/patients/1/medical-record"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload.appointments[0].scheduledStart").value("2026-12-03T09:00:00"))
+                .andExpect(jsonPath("$.payload.appointments[0].checkInTime").value("2026-12-03T08:25:00"));
     }
 
     @Test

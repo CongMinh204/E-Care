@@ -85,6 +85,25 @@ The mobile API folder currently has no client implementation. When one is
 added, use this same contract: unwrap successful `payload`, preserve HTTP status
 and `code`, expose `fieldErrors`, and handle 204 before JSON parsing.
 
+### Latest saved vitals in the medical record
+
+`GET /api/v1/patients/{patientId}/vitals/latest` returns the latest saved
+`VitalReading` with a positive HR or SpO₂ for that patient, ordered by
+`measuredAt` descending, then reading ID descending. It uses medical-record
+view permissions and logs access. It does not require a `MedicalRecord` row
+or a currently assigned/connected watch.
+
+The payload contains `patientId`, `heartRate`, `spo2`, and `measuredAt`.
+Both metrics come from the same row; missing or non-positive metrics are omitted,
+never filled from older measurements. When no usable measurement exists, the
+response is HTTP 200 with `success: true` and no `payload`; the client normalizes
+this to `null`. Authorization, missing patients, and server/network failures
+remain errors, not empty measurements.
+
+The record labels these values as saved measurements and displays their original
+local measurement time, not the fetch time. It does not use the live-watch
+dashboard as a fallback. Deploy/restart the backend with the updated web client.
+
 ### Contract checks
 
 ```bash

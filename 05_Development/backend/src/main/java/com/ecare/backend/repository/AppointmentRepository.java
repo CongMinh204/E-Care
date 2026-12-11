@@ -16,7 +16,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     @Query("""
             select new com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto(
                 a.appointmentId, d.doctorId, u.fullName, a.scheduledStart, a.scheduledEnd,
-                a.status, a.findings, a.conclusion, a.suggestedReexamDate)
+                a.status, a.findings, a.conclusion, a.suggestedReexamDate, a.checkInTime)
             from Appointment a
             join a.doctor d
             join d.user u

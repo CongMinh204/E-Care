@@ -3,21 +3,26 @@ package com.ecare.backend.service;
 import com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto;
 import com.ecare.backend.dto.medicalrecord.ChronicConditionResponse;
 import com.ecare.backend.dto.medicalrecord.CreateChronicConditionRequest;
+import com.ecare.backend.dto.medicalrecord.LatestVitalsResponse;
 import com.ecare.backend.dto.medicalrecord.MedicalRecordResponse;
 import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
 import com.ecare.backend.entity.ChronicCondition;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
+import com.ecare.backend.entity.VitalReading;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.ChronicConditionRepository;
 import com.ecare.backend.repository.MedicalRecordRepository;
+import com.ecare.backend.repository.VitalReadingRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 
@@ -32,6 +37,33 @@ public class MedicalRecordService {
     private final PatientAccessService patientAccessService;
     private final AppointmentRepository appointmentRepository;
     private final AuditLogService auditLogService;
+    private final VitalReadingRepository vitalReadingRepository;
+
+    @Transactional(readOnly = true)
+    public LatestVitalsResponse getLatestVitals(CurrentActor actor, Integer patientId) {
+        Patient patient = patientAccessService.findPatientOrThrow(patientId);
+        patientAccessService.requireCanViewMedicalRecord(actor, patient);
+
+        List<VitalReading> readings = vitalReadingRepository.findLatestForPatient(
+                patientId, PageRequest.of(0, 1));
+        auditLogService.record(
+                actor.userId(), "VIEW_VITAL_READING", "Patient", patientId.longValue(),
+                "Viewed latest saved vital reading for patient " + patientId, actor.ipAddress());
+
+        if (readings.isEmpty()) {
+            return null;
+        }
+        VitalReading reading = readings.getFirst();
+        Integer heartRate = reading.getHeartRate();
+        if (heartRate != null && heartRate <= 0) {
+            heartRate = null;
+        }
+        BigDecimal spo2 = reading.getSpo2();
+        if (spo2 != null && spo2.signum() <= 0) {
+            spo2 = null;
+        }
+        return new LatestVitalsResponse(patientId, heartRate, spo2, reading.getMeasuredAt());
+    }
 
     @Transactional(readOnly = true)
     public MedicalRecordResponse getMedicalRecord(CurrentActor actor, Integer patientId) {

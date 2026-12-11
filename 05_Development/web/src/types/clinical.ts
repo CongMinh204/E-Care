@@ -50,6 +50,7 @@ export interface AppointmentSummary {
   findings: string | null
   conclusion: string | null
   suggestedReexamDate: string | null
+  checkInTime?: string | null
 }
 
 export interface MedicalRecord {
@@ -63,6 +64,13 @@ export interface MedicalRecord {
   updatedBy: number | null
   chronicConditions: ChronicCondition[]
   appointments: AppointmentSummary[]
+}
+
+export interface LatestVitals {
+  patientId: number
+  heartRate?: number | null
+  spo2?: number | null
+  measuredAt: string
 }
 
 export interface UpdateMedicalRecordRequest {

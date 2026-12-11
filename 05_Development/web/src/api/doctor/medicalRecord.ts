@@ -2,10 +2,18 @@ import { apiRequest } from '../client'
 import type {
   ChronicCondition,
   CreateChronicConditionRequest,
+  LatestVitals,
   MedicalRecord,
   UpdateChronicConditionRequest,
   UpdateMedicalRecordRequest,
 } from '../../types/clinical'
+
+export async function fetchLatestVitals(patientId: string): Promise<LatestVitals | null> {
+  const reading = await apiRequest<LatestVitals | null>(
+    `/api/v1/patients/${encodeURIComponent(patientId)}/vitals/latest`,
+  )
+  return reading ?? null
+}
 
 export function fetchMedicalRecord(patientId: string) {
   return apiRequest<MedicalRecord>(`/api/v1/patients/${patientId}/medical-record`)
