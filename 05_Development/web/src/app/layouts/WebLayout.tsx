@@ -104,16 +104,6 @@ export function WebLayout() {
             {subtitleKey && <div className="layout-subtitle">{t(subtitleKey)}</div>}
           </div>
           <div className="layout-header-tools">
-            <label className="layout-search">
-              <Icon name="search" size={16} />
-              <input
-                type="search"
-                value={query}
-                placeholder={t('common.searchPlaceholder')}
-                aria-label={t('common.search')}
-                onChange={(e) => searchValue.setQuery(e.target.value)}
-              />
-            </label>
             <NotificationBell />
           </div>
         </header>

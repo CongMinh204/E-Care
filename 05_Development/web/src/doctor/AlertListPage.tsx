@@ -1,8 +1,15 @@
 import { errorMessage, useI18n } from '../i18n/context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { doctorApi } from '../api/doctor/doctorApi'
+import {
+  acknowledgePatientAlert, fetchPatientAlert, fetchPatientAlerts, resolvePatientAlert,
+} from '../api/doctor/patients'
+import { fetchPatientProfile } from '../api/common/patients'
 import type { AlertStatus, DoctorAlert, DoctorPatient, Severity } from '../api/doctor/doctorApi'
+import type { PatientProfile } from '../types/clinical'
 import { fmtDay } from './doctorFormat'
+import { formatClinicDate } from './patientList'
 import { Chip, IconCheck, IconPulse, IconSliders } from './DoctorUi'
 
 type Filter = 'ALL' | AlertStatus
@@ -26,42 +33,98 @@ const POLL_MS = 2_000
 const LIST_HEIGHT_PX = 462
 
 export default function AlertListPage() {
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [databaseDrafts, setDatabaseDrafts] = useState<Record<string, string>>({})
+  const patientId = params.get('patientId')
+  const alertId = params.get('alertId')
+  if (patientId !== null || alertId !== null) {
+    if (!patientId || !alertId || !/^[1-9]\d*$/.test(patientId) || !/^[1-9]\d*$/.test(alertId)
+      || !Number.isSafeInteger(Number(patientId)) || !Number.isSafeInteger(Number(alertId))) {
+      return <div className="dr-page">
+        <div role="alert" className="dr-msg dr-msg--err">Liên kết cảnh báo không hợp lệ.</div>
+        <button type="button" className="dr-btn dr-btn--soft"
+          onClick={() => navigate('/doctor/patients')}>← Danh sách bệnh nhân</button>
+      </div>
+    }
+    return <AlertScreen key={`patient-${patientId}-alert-${alertId}`} patientId={patientId}
+      requestedAlertId={Number(alertId)} databaseDrafts={databaseDrafts}
+      onDatabaseDraftChange={(id, note) => setDatabaseDrafts(previous => {
+        const updated = { ...previous }
+        const key = `${patientId}:${id}`
+        if (note === null) delete updated[key]
+        else updated[key] = note
+        return updated
+      })} />
+  }
+  return <AlertScreen key="live-watch" />
+}
+
+interface AlertScreenProps {
+  patientId?: string
+  requestedAlertId?: number
+  databaseDrafts?: Record<string, string>
+  onDatabaseDraftChange?: (alertId: number, note: string | null) => void
+}
+
+function AlertScreen({ patientId, requestedAlertId, databaseDrafts, onDatabaseDraftChange }: AlertScreenProps) {
   const { t } = useI18n()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [list, setList] = useState<DoctorAlert[]>([])
   const [patientMap, setPatientMap] = useState<Record<string, DoctorPatient>>({})
+  const [profile, setProfile] = useState<PatientProfile | null>(null)
+  const [profileStatus, setProfileStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [profileRetry, setProfileRetry] = useState(0)
   const [filter, setFilter] = useState<Filter>('ALL')
   const [selId, setSelId] = useState<number | null>(null)
   const [drafts, setDrafts] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
 
   const aliveRef = useRef(true)
   const inFlightRef = useRef(false)
+  const requestVersion = useRef(0)
+  const mutating = useRef(false)
 
   const fetchAlerts = useCallback(
-    async (silent: boolean) => {
-      if (inFlightRef.current) return
+    async (silent: boolean, force = false) => {
+      if (!force && (inFlightRef.current || mutating.current)) return
+      const version = ++requestVersion.current
       inFlightRef.current = true
       try {
-        const d = await doctorApi.listAlerts()
-        if (!aliveRef.current) return
-        setList(d)
-        if (!silent) setError(null)
+        let data: DoctorAlert[]
+        if (patientId && requestedAlertId !== undefined) {
+          const [unresolved, selected] = await Promise.all([
+            fetchPatientAlerts(patientId), fetchPatientAlert(patientId, requestedAlertId),
+          ])
+          data = [selected, ...unresolved.filter(alert => alert.id !== selected.id)]
+        } else {
+          data = await doctorApi.listAlerts()
+        }
+        if (!aliveRef.current || version !== requestVersion.current) return
+        setList(data)
+        if (!silent || patientId) setError(null)
       } catch (e) {
-        if (!aliveRef.current) return
-        if (!silent) setError(errorMessage(t, e))
+        if (!aliveRef.current || version !== requestVersion.current) return
+        if (patientId) setList([])
+        if (!silent || patientId) setError(errorMessage(t, e))
       } finally {
-        inFlightRef.current = false
+        if (version === requestVersion.current) {
+          inFlightRef.current = false
+          if (aliveRef.current) setLoading(false)
+        }
       }
     },
-    [t],
+    [patientId, requestedAlertId, t],
   )
 
   useEffect(() => {
     aliveRef.current = true
     void fetchAlerts(false)
 
-    doctorApi
+    if (!patientId) doctorApi
       .listPatients()
       .then((ps) => {
         if (!aliveRef.current) return
@@ -90,23 +153,43 @@ export default function AlertListPage() {
 
     return () => {
       aliveRef.current = false
+      inFlightRef.current = false
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [fetchAlerts])
+  }, [fetchAlerts, patientId])
 
   const shown = useMemo(
     () => (filter === 'ALL' ? list : list.filter((a) => a.status === filter)),
     [list, filter],
   )
 
-  const sel = shown.find((a) => a.id === selId) ?? shown[0] ?? null
-  const noteValue = sel ? (drafts[sel.id] ?? sel.note) : ''
+  const sel = patientId ? shown.find(alert => alert.id === requestedAlertId) ?? null
+    : shown.find((a) => a.id === selId) ?? shown[0] ?? null
+  const noteValue = !sel ? '' : patientId
+    ? sel.status === 'RESOLVED' ? sel.note : databaseDrafts?.[`${patientId}:${sel.id}`] ?? sel.note
+    : drafts[sel.id] ?? sel.note
 
   useEffect(() => {
     const pid = sel?.patient.id
     if (!pid) return
     let active = true
+    if (patientId) {
+      fetchPatientProfile(patientId)
+        .then(data => {
+          if (active) {
+            setProfile(data)
+            setProfileStatus('ready')
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setProfile(null)
+            setProfileStatus('error')
+          }
+        })
+      return () => { active = false }
+    }
     doctorApi
       .getPatient(pid)
       .then((detail) => {
@@ -120,12 +203,12 @@ export default function AlertListPage() {
     return () => {
       active = false
     }
-  }, [sel?.patient.id])
+  }, [sel?.patient.id, patientId, profileRetry])
 
   const contacts = useMemo(() => {
     const pInfo = sel ? patientMap[sel.patient.id] : undefined
     const patientName = pInfo?.name || sel?.patient.name || 'Bệnh nhân'
-    const patientPhone = pInfo?.phone ?? null
+    const patientPhone = patientId ? profile?.phone ?? null : pInfo?.phone ?? null
     const relativeName = pInfo?.relativeName || 'Nguyễn Văn Hùng'
     const relativePhone = pInfo?.relativePhone ?? null
 
@@ -136,12 +219,12 @@ export default function AlertListPage() {
         name: patientName,
         phone: patientPhone,
       },
-      {
+      ...(!patientId ? [{
         key: 'relative',
         roleLabel: 'Người thân',
         name: relativeName,
         phone: relativePhone,
-      },
+      }] : []),
       {
         key: 'emergency',
         roleLabel: 'Cấp cứu y tế',
@@ -149,25 +232,43 @@ export default function AlertListPage() {
         phone: '115',
       },
     ]
-  }, [sel, patientMap])
+  }, [sel, patientMap, patientId, profile])
 
   const apply = (next: DoctorAlert) => setList((cur) => cur.map((a) => (a.id === next.id ? next : a)))
 
   const run = async (job: () => Promise<DoctorAlert>) => {
+    if (mutating.current) return
+    mutating.current = true
+    requestVersion.current++
+    inFlightRef.current = false
     setBusy(true)
     setError(null)
     try {
-      apply(await job())
-      await fetchAlerts(true)
+      const next = await job()
+      if (!aliveRef.current) return
+      apply(next)
+      if (patientId && next.status === 'RESOLVED') {
+        onDatabaseDraftChange?.(next.id, null)
+      }
+      await fetchAlerts(true, true)
     } catch (e) {
-      setError(errorMessage(t, e))
+      if (aliveRef.current) setError(errorMessage(t, e))
     } finally {
-      setBusy(false)
+      mutating.current = false
+      if (aliveRef.current) setBusy(false)
     }
   }
 
   return (
     <div className="dr-page">
+      {patientId && <div>
+        <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
+          const from = location.state?.from
+          navigate(typeof from === 'string' && /^\/doctor\/patients(?:\?|$)/.test(from)
+            ? from : '/doctor/patients')
+        }}>← Danh sách bệnh nhân</button>
+      </div>}
+      {patientId && error && !sel && <div className="dr-msg dr-msg--err" role="alert">{error}</div>}
       <div className="dr-filters">
         {FILTERS.map((f) => (
           <button
@@ -196,17 +297,23 @@ export default function AlertListPage() {
             <button
               key={a.id}
               type="button"
-              onClick={() => setSelId(a.id)}
+              onClick={() => {
+                if (patientId) navigate(`/doctor/alerts?patientId=${patientId}&alertId=${a.id}`,
+                  { replace: true, state: location.state })
+                else setSelId(a.id)
+              }}
               className={`dr-list__item ${sel?.id === a.id ? 'dr-list__item--on' : ''}`}
             >
               <span className="dr-list__row">
                 <strong>{a.title}</strong>
                 <Chip tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Chip>
               </span>
-              <small>{a.patient.name} · {fmtDay(a.at, true)}</small>
+              <small>{a.patient.name} · {patientId ? formatClinicDate(a.at, true) : fmtDay(a.at, true)}</small>
             </button>
           ))}
-          {shown.length === 0 && <div className="dr-empty">Không có cảnh báo nào.</div>}
+          {shown.length === 0 && <div className="dr-empty">
+            {loading ? 'Đang tải cảnh báo...' : error && patientId ? 'Không tải được cảnh báo.' : 'Không có cảnh báo nào.'}
+          </div>}
         </div>
 
         {sel ? (
@@ -216,7 +323,7 @@ export default function AlertListPage() {
               <Chip tone={SEVERITY[sel.severity].tone}>{SEVERITY[sel.severity].label}</Chip>
             </div>
             <p className="dr-detail__meta">
-              {sel.patient.name} · {fmtDay(sel.at, true)} · {STATUS[sel.status].label}
+              {sel.patient.name} · {patientId ? formatClinicDate(sel.at, true) : fmtDay(sel.at, true)} · {STATUS[sel.status].label}
             </p>
 
             <div className="dr-tiles">
@@ -238,9 +345,12 @@ export default function AlertListPage() {
               id="alert-note"
               className="dr-textarea"
               value={noteValue}
-              readOnly={sel.status === 'RESOLVED'}
+              readOnly={sel.status === 'RESOLVED' || Boolean(patientId && busy)}
               maxLength={500}
-              onChange={(e) => setDrafts((d) => ({ ...d, [sel.id]: e.target.value }))}
+              onChange={(e) => {
+                if (patientId) onDatabaseDraftChange?.(sel.id, e.target.value)
+                else setDrafts((d) => ({ ...d, [sel.id]: e.target.value }))
+              }}
               placeholder="Ghi chú sau khi liên hệ bệnh nhân..."
             />
 
@@ -249,7 +359,7 @@ export default function AlertListPage() {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gridTemplateColumns: `repeat(${patientId ? 2 : 3}, minmax(0, 1fr))`,
                 gap: 10,
                 marginTop: 12,
                 marginBottom: 12,
@@ -301,7 +411,16 @@ export default function AlertListPage() {
                     <span style={{ fontSize: 12, fontWeight: 600 }}>
                       {c.roleLabel} · {c.name}
                     </span>
-                    <strong style={{ fontSize: 14 }}>Chưa có SĐT</strong>
+                    {patientId && c.key === 'patient' && profileStatus !== 'ready' ? <>
+                      <strong style={{ fontSize: 14 }}>
+                        {profileStatus === 'loading' ? 'Đang tải số điện thoại...' : 'Không tải được số điện thoại.'}
+                      </strong>
+                      {profileStatus === 'error' && <button type="button" className="dr-link-btn"
+                        onClick={() => {
+                          setProfileStatus('loading')
+                          setProfileRetry(value => value + 1)
+                        }}>Thử lại số điện thoại</button>}
+                    </> : <strong style={{ fontSize: 14 }}>Chưa có SĐT</strong>}
                   </div>
                 ),
               )}
@@ -312,7 +431,8 @@ export default function AlertListPage() {
                 type="button"
                 className="dr-btn dr-btn--soft"
                 disabled={busy || sel.status !== 'OPEN'}
-                onClick={() => run(() => doctorApi.acknowledgeAlert(sel.id))}
+                onClick={() => run(() => patientId
+                  ? acknowledgePatientAlert(patientId, sel.id) : doctorApi.acknowledgeAlert(sel.id))}
               >
                 <IconCheck /> Xác nhận đã nhận
               </button>
@@ -320,7 +440,8 @@ export default function AlertListPage() {
                 type="button"
                 className="dr-btn"
                 disabled={busy || sel.status === 'RESOLVED'}
-                onClick={() => run(() => doctorApi.resolveAlert(sel.id, noteValue))}
+                onClick={() => run(() => patientId
+                  ? resolvePatientAlert(patientId, sel.id, noteValue) : doctorApi.resolveAlert(sel.id, noteValue))}
               >
                 <IconCheck /> Đánh dấu đã xử lý
               </button>
