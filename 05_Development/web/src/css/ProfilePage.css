@@ -1,0 +1,103 @@
+/* UC-05 Update Personal Profile */
+.profile-card {
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.profile-name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.profile-role {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.profile-note {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.field-input input[readonly] {
+  background: var(--color-bg);
+  color: var(--color-muted);
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.profile-actions .btn-primary,
+.profile-actions .btn-secondary {
+  min-width: 110px;
+  padding: 0 20px;
+}
+
+.profile-error,
+.profile-ok {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.profile-error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.profile-ok {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.profile-section {
+  font-size: 15px;
+  font-weight: 700;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+
+.profile-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--color-input-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--color-text);
+  resize: vertical;
+}
+
+.profile-textarea:focus {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(31, 95, 214, 0.15);
+}

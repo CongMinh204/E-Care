@@ -9,10 +9,11 @@ public record UserInfoResponse(
         String fullName,
         String email,
         String phone,
+        String cccd,
         UserRole role) {
 
     public static UserInfoResponse from(User user) {
         return new UserInfoResponse(user.getUserId(), user.getFullName(), user.getEmail(),
-                user.getPhone(), user.getRole());
+                user.getPhone(), user.getCccd(), user.getRole());
     }
 }

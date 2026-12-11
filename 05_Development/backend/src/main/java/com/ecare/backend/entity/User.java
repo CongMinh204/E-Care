@@ -35,6 +35,10 @@ public class User {
     @Column(name = "phone", nullable = false, length = 20)
     private String phone;
 
+    /** Citizen ID card number (CCCD): exactly 12 digits, unique, required. */
+    @Column(name = "CCCD", nullable = false, length = 12)
+    private String cccd;
+
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 

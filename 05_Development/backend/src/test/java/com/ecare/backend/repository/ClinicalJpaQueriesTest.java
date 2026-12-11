@@ -462,7 +462,8 @@ class ClinicalJpaQueriesTest {
     private User user(String name, UserRole role) {
         User user = new User();
         user.setFullName(name);
-        user.setPhone("090" + nextPhone++);
+        user.setPhone("090" + nextPhone);
+        user.setCccd("079" + nextPhone++ + "00");
         user.setPasswordHash("unused-test-hash");
         user.setRole(role);
         user.setStatus(UserStatus.Active);

@@ -35,12 +35,13 @@ class ApiResponseContractTest {
     private static final CurrentActor ACTOR = new CurrentActor(4, "Doctor", "127.0.0.1");
     private final AuthService authService = mock(AuthService.class);
     private final PasswordResetService passwordResetService = mock(PasswordResetService.class);
+    private final ProfileService profileService = mock(ProfileService.class);
     private final PatientService patientService = mock(PatientService.class);
     private final MedicalRecordService medicalRecordService = mock(MedicalRecordService.class);
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final UserInfoResponse userInfo =
-            new UserInfoResponse(4, "Test Doctor", null, "0900000000", UserRole.DOCTOR);
+            new UserInfoResponse(4, "Test Doctor", null, "0900000000", "012345678901", UserRole.DOCTOR);
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =
@@ -53,7 +54,7 @@ class ApiResponseContractTest {
     void setUp() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(USER, null, List.of()));
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService),
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService, profileService),
                         new PatientController(patientService), new MedicalRecordController(medicalRecordService),
                         new CarePlanController(carePlanService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
