@@ -2,18 +2,17 @@ package com.ecare.backend.service;
 
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.security.AuthenticatedUser;
+import com.ecare.backend.security.ClientIp;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.lang.reflect.Method;
-
 /**
- * Authenticated actor for the current request.
- * Compatible with M1's AuthenticatedUser(userId, fullName, role) record once merged.
+ * Authenticated actor for the current request: who is calling, with which role, from which IP.
  */
 public record CurrentActor(Integer userId, String role, String ipAddress) {
-    
+
     public boolean isDoctor() {
         return "Doctor".equalsIgnoreCase(role);
     }
@@ -30,60 +29,17 @@ public record CurrentActor(Integer userId, String role, String ipAddress) {
         return "Family Member".equalsIgnoreCase(role);
     }
 
+    public boolean isNurse() {
+        return "Nurse".equalsIgnoreCase(role);
+    }
+
+    /** Builds the actor from the logged-in user that the JWT filter put in the security context. */
     public static CurrentActor fromRequest(HttpServletRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null) {
+        if (auth == null || !(auth.getPrincipal() instanceof AuthenticatedUser user)) {
             throw new ApiException(ErrorCode.UNAUTHENTICATED);
         }
-
-        String ipAddress = extractClientIp(request);
-        Object principal = auth.getPrincipal();
-
-        if (principal instanceof CurrentActor actor) {
-            return new CurrentActor(actor.userId(), actor.role(), ipAddress);
-        }
-
-        try {
-            Method userIdMethod = principal.getClass().getMethod("userId");
-            Method roleMethod = principal.getClass().getMethod("role");
-            Integer userId = (Integer) userIdMethod.invoke(principal);
-            String role = resolveRoleName(roleMethod.invoke(principal));
-            if (userId != null && role != null) {
-                return new CurrentActor(userId, role, ipAddress);
-            }
-        } catch (ReflectiveOperationException ignored) {
-            // Fall through to UNAUTHENTICATED.
-        }
-
-        throw new ApiException(ErrorCode.UNAUTHENTICATED);
-    }
-
-    private static String resolveRoleName(Object rawRole) {
-        if (rawRole == null) {
-            return null;
-        }
-        if (rawRole instanceof String s) {
-            return s;
-        }
-        try {
-            Object val = rawRole.getClass().getMethod("getDbValue").invoke(rawRole);
-            if (val instanceof String s) {
-                return s;
-            }
-        } catch (ReflectiveOperationException ignored) {
-            // Fall back to toString().
-        }
-        return rawRole.toString();
-    }
-
-    private static String extractClientIp(HttpServletRequest request) {
-        if (request == null) {
-            return null;
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        // ClientIp cuts the address to 45 characters, the size of AuditLog.ip_address.
+        return new CurrentActor(user.userId(), user.role().getDbValue(), ClientIp.of(request));
     }
 }

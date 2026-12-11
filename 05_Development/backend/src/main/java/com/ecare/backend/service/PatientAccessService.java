@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * Centralized authorization checks for patient and medical data (BR-01, BR-02).
+ * Centralized whitelist authorization checks aligned with SRS 1.3.2 & 1.4.2 (BR-01, BR-02).
  */
 @Service
 @RequiredArgsConstructor
@@ -25,30 +25,48 @@ public class PatientAccessService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Patient not found"));
     }
 
+    /** Backward-compatible alias used by other modules (e.g. SymptomReportService, WatchService). */
     public void requireCanViewPatient(CurrentActor actor, Patient patient) {
+        requireCanViewPatientProfile(actor, patient);
+    }
+
+    /** UC-13 View Patient Profile: Staff, responsible Doctor (BR-01), Accepted Family Member (BR-02), or Elderly (self). */
+    public void requireCanViewPatientProfile(CurrentActor actor, Patient patient) {
         if (actor.isStaff()) {
             return;
         }
         if (actor.isElderly() && actor.userId().equals(patient.getUserId())) {
             return;
         }
-        if (actor.isDoctor()) {
-            Integer doctorId = doctorRepository.findDoctorIdByUserId(actor.userId())
-                    .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN));
-            if (doctorId.equals(patient.getResponsibleDoctorId())) {
-                return;
-            }
-            throw new ApiException(ErrorCode.FORBIDDEN, "Doctor is not assigned to this patient");
+        if (isResponsibleDoctorOrAcceptedFamily(actor, patient)) {
+            return;
         }
-        if (actor.isFamilyMember()) {
-            if (familyLinkRepository.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId())) {
-                return;
-            }
-            throw new ApiException(ErrorCode.FORBIDDEN, "No accepted family link with this patient");
-        }
-        throw new ApiException(ErrorCode.FORBIDDEN);
+        throw new ApiException(ErrorCode.FORBIDDEN,
+                "Only Staff, the patient, the responsible doctor, or an accepted family member can view patient profile");
     }
 
+    /** UC-14 View Medical Record: responsible Doctor (BR-01) or Accepted Family Member (BR-02) only. */
+    public void requireCanViewMedicalRecord(CurrentActor actor, Patient patient) {
+        if (isResponsibleDoctorOrAcceptedFamily(actor, patient)) {
+            return;
+        }
+        throw new ApiException(ErrorCode.FORBIDDEN,
+                "Only the responsible doctor or an accepted family member can view medical records");
+    }
+
+    /** Screen #13 / UC-22 Prescriptions & Adherence: responsible Doctor, Accepted Family Member, or Elderly (self). */
+    public void requireCanViewPrescriptionsAndAdherence(CurrentActor actor, Patient patient) {
+        if (actor.isElderly() && actor.userId().equals(patient.getUserId())) {
+            return;
+        }
+        if (isResponsibleDoctorOrAcceptedFamily(actor, patient)) {
+            return;
+        }
+        throw new ApiException(ErrorCode.FORBIDDEN,
+                "Only the patient, an accepted family member, or the responsible doctor can view prescriptions and adherence");
+    }
+
+    /** BR-01: responsible Doctor only (UC-15, UC-16, UC-18, UC-19). */
     public Integer requireResponsibleDoctor(CurrentActor actor, Patient patient) {
         if (!actor.isDoctor()) {
             throw new ApiException(ErrorCode.FORBIDDEN, "Only the responsible doctor can perform this action");
@@ -67,5 +85,28 @@ public class PatientAccessService {
         }
         return doctorRepository.findDoctorIdByUserId(actor.userId())
                 .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN, "Doctor profile not found"));
+    }
+
+    public boolean isAcceptedFamilyMember(CurrentActor actor, Patient patient) {
+        return actor.isFamilyMember()
+                && familyLinkRepository.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId());
+    }
+
+    private boolean isResponsibleDoctorOrAcceptedFamily(CurrentActor actor, Patient patient) {
+        if (actor.isDoctor()) {
+            Integer doctorId = doctorRepository.findDoctorIdByUserId(actor.userId())
+                    .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN));
+            if (doctorId.equals(patient.getResponsibleDoctorId())) {
+                return true;
+            }
+            throw new ApiException(ErrorCode.FORBIDDEN, "Doctor is not assigned to this patient");
+        }
+        if (actor.isFamilyMember()) {
+            if (familyLinkRepository.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId())) {
+                return true;
+            }
+            throw new ApiException(ErrorCode.FORBIDDEN, "No accepted family link with this patient");
+        }
+        return false;
     }
 }

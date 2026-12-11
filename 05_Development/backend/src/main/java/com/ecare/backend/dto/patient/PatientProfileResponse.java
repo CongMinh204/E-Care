@@ -16,6 +16,7 @@ public record PatientProfileResponse(
         String healthBackground,
         Integer responsibleDoctorId,
         String responsibleDoctorName,
-        String status
+        String status,
+        int linkedFamilyCount
 ) {
 }

@@ -35,7 +35,7 @@ public class CarePlanService {
     @Transactional(readOnly = true)
     public List<CarePlanResponse> listCarePlans(CurrentActor actor, Integer patientId) {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
-        patientAccessService.requireCanViewPatient(actor, patient);
+        patientAccessService.requireResponsibleDoctor(actor, patient);
 
         List<CarePlan> plans = carePlanRepository.findByPatientPatientIdOrderByStartDateDesc(patientId);
 
@@ -48,7 +48,7 @@ public class CarePlanService {
                 actor.ipAddress()
         );
 
-        return plans.stream().map(this::toResponse).toList();
+        return plans.stream().map(plan -> this.toResponse(plan)).toList();
     }
 
     @Transactional

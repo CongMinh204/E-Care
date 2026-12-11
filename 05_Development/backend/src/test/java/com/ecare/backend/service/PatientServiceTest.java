@@ -48,7 +48,7 @@ class PatientServiceTest {
         PatientAccessService accessService = new PatientAccessService(
                 patientRepository, doctorRepository, familyLinkRepository);
         patientService = new PatientService(
-                patientRepository, accessService, userRepository, doctorRepository, auditLogService);
+                patientRepository, accessService, userRepository, doctorRepository, familyLinkRepository, auditLogService);
     }
 
     @Test
@@ -104,12 +104,14 @@ class PatientServiceTest {
         when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
         when(userRepository.findById(101)).thenReturn(Optional.of(user));
         when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
+        when(familyLinkRepository.countAcceptedFamilyMembers(1)).thenReturn(2L);
 
         CurrentActor family = new CurrentActor(201, "Family Member", "10.0.0.5");
         PatientProfileResponse profile = patientService.getPatientProfile(family, 1);
 
         assertThat(profile.patientCode()).isEqualTo("PT-001");
         assertThat(profile.responsibleDoctorName()).isEqualTo("Dr. Minh");
+        assertThat(profile.linkedFamilyCount()).isEqualTo(2);
         verify(auditLogService).record(
                 eq(201), eq("VIEW_PATIENT_PROFILE"), eq("Patient"), eq(1L), eq("Viewed patient profile"), eq("10.0.0.5"));
     }

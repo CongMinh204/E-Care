@@ -10,6 +10,5 @@ public record UpdateChronicConditionRequest(
         LocalDate diagnosedDate,
         @Size(max = 30) String severity,
         String notes,
-        @NotBlank @Size(max = 30) String status
-) {
+        @NotBlank @Size(max = 30) String status) {
 }

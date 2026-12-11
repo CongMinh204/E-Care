@@ -33,6 +33,7 @@ public class CarePlanController {
     public ResponseEntity<ApiResponse<List<CarePlanResponse>>> listCarePlans(
             @PathVariable Integer patientId,
             HttpServletRequest httpRequest) {
+                
         var carePlans = carePlanService.listCarePlans(CurrentActor.fromRequest(httpRequest), patientId);
 
         return ResponseEntity.ok(
@@ -49,6 +50,7 @@ public class CarePlanController {
             @PathVariable Integer patientId,
             @Valid @RequestBody CreateCarePlanRequest body,
             HttpServletRequest httpRequest) {
+
         var carePlan = carePlanService.createCarePlan(CurrentActor.fromRequest(httpRequest), patientId, body);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
