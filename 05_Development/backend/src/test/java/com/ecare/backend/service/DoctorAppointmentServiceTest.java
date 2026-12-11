@@ -1,25 +1,30 @@
 package com.ecare.backend.service;
 
 import com.ecare.backend.dto.appointment.DoctorAppointmentDetailResponse;
-import com.ecare.backend.dto.appointment.RecordResultRequest;
+import com.ecare.backend.dto.appointment.ExamVitals;
 import com.ecare.backend.dto.appointment.SaveCareNoteRequest;
+import com.ecare.backend.dto.appointment.SaveExamRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.UserRole;
+import com.ecare.backend.entity.VitalReading;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.UserRepository;
+import com.ecare.backend.repository.VitalReadingRepository;
 import com.ecare.backend.security.AuthenticatedUser;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -45,6 +50,7 @@ class DoctorAppointmentServiceTest {
     @Mock private AppointmentRepository appointmentRepository;
     @Mock private DoctorRepository doctorRepository;
     @Mock private UserRepository userRepository;
+    @Mock private VitalReadingRepository vitalReadingRepository;
     @Mock private AuditLogService auditLogService;
 
     private DoctorAppointmentService service;
@@ -53,7 +59,8 @@ class DoctorAppointmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DoctorAppointmentService(appointmentRepository, doctorRepository, userRepository, auditLogService);
+        service = new DoctorAppointmentService(appointmentRepository, doctorRepository, userRepository,
+                vitalReadingRepository, auditLogService);
         User du = new User();
         du.setUserId(DOCTOR_USER_ID);
         du.setFullName("BS. Test");
@@ -80,36 +87,135 @@ class DoctorAppointmentServiceTest {
         when(userRepository.findById(6)).thenReturn(Optional.of(pu));
     }
 
+    private static SaveExamRequest exam(String diagnosis, String conclusion, ExamVitals vitals, boolean complete) {
+        return new SaveExamRequest(" Đau đầu 3 ngày ", vitals, "Tim đều", diagnosis, conclusion,
+                " Ăn nhạt ", null, complete);
+    }
+
+    private void checkInAndCallIn() {
+        appointment.setCheckInTime(LocalDateTime.of(2026, 12, 14, 9, 5));
+        appointment.setExamStartedAt(LocalDateTime.of(2026, 12, 14, 9, 35));
+    }
+
     @Test
-    void recordResultCompletesACheckedInAppointment() {
+    void callingInStartsTheExamOnce() {
         appointment.setCheckInTime(LocalDateTime.of(2026, 12, 14, 9, 5));
 
-        DoctorAppointmentDetailResponse result = service.recordResult(doctorUser, APPOINTMENT_ID,
-                new RecordResultRequest("  Huyết áp ổn định ", "Tiếp tục điều trị"), "1.1.1.1");
+        DoctorAppointmentDetailResponse result = service.startExam(doctorUser, APPOINTMENT_ID, null);
+        LocalDateTime started = result.examStartedAt();
+        service.startExam(doctorUser, APPOINTMENT_ID, null);
+
+        assertThat(started).isNotNull();
+        assertThat(appointment.getExamStartedAt()).isEqualTo(started);
+        verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("START_EXAM"), eq("Appointment"), eq(50L), any(),
+                any());
+    }
+
+    @Test
+    void patientNotPresentGoesBackToTheEndOfTheQueue() {
+        checkInAndCallIn();
+        appointment.setQueueNumber(2);
+        when(appointmentRepository.maxQueueNumber(eq(DOCTOR_ID), any(), any())).thenReturn(5);
+
+        DoctorAppointmentDetailResponse result = service.patientNotPresent(doctorUser, APPOINTMENT_ID, "1.1.1.1");
+
+        assertThat(appointment.getExamStartedAt()).isNull();
+        assertThat(appointment.getQueueNumber()).isEqualTo(6);
+        assertThat(result.examStartedAt()).isNull();
+        verify(doctorRepository).lockById(DOCTOR_ID);
+        verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("PATIENT_NOT_PRESENT"), eq("Appointment"), eq(50L),
+                any(), eq("1.1.1.1"));
+    }
+
+    @Test
+    void patientNotPresentNeedsTheCallIn() {
+        appointment.setCheckInTime(LocalDateTime.of(2026, 12, 14, 9, 5));
+
+        assertThatThrownBy(() -> service.patientNotPresent(doctorUser, APPOINTMENT_ID, null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_NOT_STARTED);
+    }
+
+    @Test
+    void callingInNeedsCheckIn() {
+        assertThatThrownBy(() -> service.startExam(doctorUser, APPOINTMENT_ID, null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_CHECKED_IN);
+    }
+
+    @Test
+    void examNeedsTheCallIn() {
+        appointment.setCheckInTime(LocalDateTime.of(2026, 12, 14, 9, 5));
+
+        assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, exam("THA", "Ổn", null, false), null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_NOT_STARTED);
+    }
+
+    @Test
+    void aDraftKeepsTheAppointmentBooked() {
+        checkInAndCallIn();
+
+        DoctorAppointmentDetailResponse result = service.saveExam(doctorUser, APPOINTMENT_ID,
+                exam("  ", null, null, false), "1.1.1.1");
+
+        assertThat(result.status()).isEqualTo("Booked");
+        assertThat(result.symptoms()).isEqualTo("Đau đầu 3 ngày");
+        assertThat(result.diagnosis()).isNull();
+        assertThat(result.advice()).isEqualTo("Ăn nhạt");
+        verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("SAVE_EXAM_DRAFT"), eq("Appointment"), eq(50L), any(),
+                eq("1.1.1.1"));
+    }
+
+    @Test
+    void completingNeedsDiagnosisAndConclusion() {
+        checkInAndCallIn();
+
+        assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, exam("THA", " ", null, true), null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INCOMPLETE);
+        assertThat(appointment.getStatus()).isEqualTo("Booked");
+    }
+
+    @Test
+    void completingSavesTheNoteAndTheVitals() {
+        checkInAndCallIn();
+        ExamVitals vitals = new ExamVitals(88, 150, 95, new BigDecimal("36.8"), null);
+
+        DoctorAppointmentDetailResponse result = service.saveExam(doctorUser, APPOINTMENT_ID,
+                exam(" Tăng huyết áp độ 1 ", "Theo dõi huyết áp", vitals, true), "1.1.1.1");
 
         assertThat(result.status()).isEqualTo("Completed");
-        assertThat(result.findings()).isEqualTo("Huyết áp ổn định");
+        assertThat(result.diagnosis()).isEqualTo("Tăng huyết áp độ 1");
         assertThat(result.patientName()).isEqualTo("Nguyễn Văn A");
+        ArgumentCaptor<VitalReading> saved = ArgumentCaptor.forClass(VitalReading.class);
+        verify(vitalReadingRepository).save(saved.capture());
+        assertThat(saved.getValue().getAppointmentId()).isEqualTo(APPOINTMENT_ID);
+        assertThat(saved.getValue().getSystolicBp()).isEqualTo(150);
+        assertThat(saved.getValue().getIsSimulated()).isFalse();
         verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("RECORD_APPOINTMENT_RESULT"), eq("Appointment"),
                 eq(50L), any(), eq("1.1.1.1"));
     }
 
     @Test
-    void recordResultNeedsCheckIn() {
-        assertThatThrownBy(() -> service.recordResult(doctorUser, APPOINTMENT_ID,
-                new RecordResultRequest("x", "y"), null))
-                .isInstanceOf(ApiException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.NOT_CHECKED_IN);
-        assertThat(appointment.getStatus()).isEqualTo("Booked");
+    void emptyVitalsRemoveTheReadingOfTheVisit() {
+        checkInAndCallIn();
+        VitalReading old = new VitalReading();
+        when(vitalReadingRepository.findFirstByAppointmentIdOrderByIdDesc(APPOINTMENT_ID)).thenReturn(Optional.of(old));
+
+        service.saveExam(doctorUser, APPOINTMENT_ID,
+                exam(null, null, new ExamVitals(null, null, null, null, null), false), null);
+
+        verify(vitalReadingRepository).delete(old);
+        verify(vitalReadingRepository, never()).save(any());
     }
 
     @Test
-    void recordResultRefusesACompletedAppointment() {
-        appointment.setCheckInTime(LocalDateTime.of(2026, 12, 14, 9, 5));
+    void examRefusesACompletedAppointment() {
+        checkInAndCallIn();
         appointment.setStatus("Completed");
 
-        assertThatThrownBy(() -> service.recordResult(doctorUser, APPOINTMENT_ID,
-                new RecordResultRequest("x", "y"), null))
+        assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, exam("x", "y", null, true), null))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.APPOINTMENT_NOT_OPEN);
     }

@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { NotificationBell } from '../../common/NotificationBell'
 import { Icon } from '../../components/Icon'
 import { useI18n } from '../../i18n/context'
 import type { MessageKey } from '../../i18n/vi'
 import { useAuth } from '../auth-context'
-import { HeaderSearchContext } from '../header-search'
 import { MENUS, isWebRole } from '../menus'
 import '../../css/WebLayout.css'
 
@@ -24,13 +22,6 @@ export function WebLayout() {
   const { t } = useI18n()
   const location = useLocation()
   const navigate = useNavigate()
-  // The search text belongs to one screen: opening another screen starts with an empty box.
-  const [search, setSearch] = useState({ path: location.pathname, query: '' })
-  const query = search.path === location.pathname ? search.query : ''
-  const searchValue = useMemo(
-    () => ({ query, setQuery: (next: string) => setSearch({ path: location.pathname, query: next }) }),
-    [query, location.pathname],
-  )
 
   if (!user || !isWebRole(user.role)) return null
   const menu = MENUS[user.role]
@@ -90,23 +81,11 @@ export function WebLayout() {
             {current?.subtitleKey && <div className="layout-subtitle">{t(current.subtitleKey)}</div>}
           </div>
           <div className="layout-header-tools">
-            <label className="layout-search">
-              <Icon name="search" size={16} />
-              <input
-                type="search"
-                value={query}
-                placeholder={t('common.searchPlaceholder')}
-                aria-label={t('common.search')}
-                onChange={(e) => searchValue.setQuery(e.target.value)}
-              />
-            </label>
             <NotificationBell />
           </div>
         </header>
         <main className="layout-content">
-          <HeaderSearchContext.Provider value={searchValue}>
-            <Outlet />
-          </HeaderSearchContext.Provider>
+          <Outlet />
         </main>
       </div>
     </div>

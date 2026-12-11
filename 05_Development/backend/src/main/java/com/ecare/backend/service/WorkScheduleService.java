@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * UC-23 Manage Doctor Working Schedule. Staff enter the doctor's shifts week by week;
  * the doctor only views them ("My Working Schedule"). Nurses and caregivers have no working schedule.
  * A shift that already has appointments (Booked or Completed) cannot be removed: cancel or move them first.
+ * Days before today are history: their shifts can no longer be added or removed (a past week is read-only).
  */
 @Service
 @RequiredArgsConstructor
@@ -101,6 +102,21 @@ public class WorkScheduleService {
                 if (previous != null) previous.setStatus(CANCELLED);
             } else {
                 schedule.setStatus(CANCELLED);
+            }
+        }
+
+        // Days before today keep their shifts as they are: nothing may be added or removed there.
+        LocalDate today = LocalDate.now(AppointmentService.CLINIC_ZONE);
+        Set<String> activeNow = new HashSet<>();
+        for (Map.Entry<String, WorkSchedule> entry : byKey.entrySet()) {
+            if (ACTIVE.equals(entry.getValue().getStatus())) activeNow.add(entry.getKey());
+        }
+        Set<String> changed = new HashSet<>(activeNow);
+        changed.addAll(wanted);
+        changed.removeIf(k -> activeNow.contains(k) && wanted.contains(k));
+        for (String k : changed) {
+            if (LocalDate.parse(k.substring(0, k.indexOf('|'))).isBefore(today)) {
+                throw new ApiException(ErrorCode.SHIFT_IN_PAST);
             }
         }
 

@@ -1,7 +1,11 @@
 package com.ecare.backend.repository;
 
 import com.ecare.backend.entity.Patient;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +13,11 @@ import java.util.Optional;
 public interface PatientRepository extends JpaRepository<Patient, Integer> {
 
     Optional<Patient> findByUserId(Integer userId);
+
+    /** Loads and locks the patient row so that two bookings for the same patient run one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Patient p where p.patientId = :patientId")
+    Optional<Patient> lockById(@Param("patientId") Integer patientId);
 
     Optional<Patient> findByPatientCode(String patientCode);
 

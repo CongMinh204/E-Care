@@ -41,12 +41,26 @@ export function initials(fullName: string): string {
     .join('')
 }
 
-export type StatusBadge = 'Booked' | 'CheckedIn' | 'Completed' | 'Cancelled'
+export type StatusBadge = 'Booked' | 'CheckedIn' | 'InExam' | 'Completed' | 'Cancelled' | 'NoShow'
 
-/** Badge shown for an appointment: a booked one that is checked in shows "Checked in". */
-export function badgeOf(status: AppointmentStatus, checkInTime: string | null): StatusBadge {
+/** Badge shown for an appointment: a booked one shows "Checked in" (waiting) or "In exam". */
+export function badgeOf(status: AppointmentStatus, checkInTime: string | null, examStartedAt?: string | null): StatusBadge {
+  if (status === 'Booked' && examStartedAt) return 'InExam'
   if (status === 'Booked' && checkInTime) return 'CheckedIn'
   return status
+}
+
+/** Local "yyyy-MM-ddTHH:mm:ss" of a Date (the back end sends clinic local times without a zone). */
+export function localIso(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(
+    date.getMinutes(),
+  )}:${pad(date.getSeconds())}`
+}
+
+/** Whole minutes from a local "yyyy-MM-ddTHH:mm:ss" time to `now` (negative when it is still ahead). */
+export function minutesSince(dateTime: string, now: Date): number {
+  return Math.floor((now.getTime() - new Date(dateTime).getTime()) / 60000)
 }
 
 export function badgeKey(badge: StatusBadge): MessageKey {

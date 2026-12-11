@@ -46,3 +46,13 @@ export function ageFrom(dateOfBirth: string, today = new Date()): number {
   if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age -= 1
   return age
 }
+
+/**
+ * Local time as "yyyy-MM-ddTHH:mm:ss", comparable as text with the back end's date-times;
+ * `plusMinutes` moves it forward (for example the 2-hour cancellation notice).
+ */
+export function nowLocal(plusMinutes = 0): string {
+  const d = new Date(Date.now() + plusMinutes * 60_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
+}

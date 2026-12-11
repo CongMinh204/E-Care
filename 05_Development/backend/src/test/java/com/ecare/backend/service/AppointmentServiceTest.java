@@ -82,6 +82,25 @@ class AppointmentServiceTest {
     }
 
     @Test
+    void bookablePatientListsEachBookedDayOnceFromTheDatabaseQuery() {
+        User elderlyUser = new User();
+        elderlyUser.setUserId(ELDERLY_USER_ID);
+        elderlyUser.setFullName("Nguyễn Thị Lan");
+        when(patientRepository.findByUserId(ELDERLY_USER_ID)).thenReturn(Optional.of(patient));
+        when(userRepository.findAllById(any())).thenReturn(List.of(elderlyUser));
+        when(appointmentRepository.countPatientUpcoming(eq(PATIENT_ID), any())).thenReturn(0L);
+        // Two appointments on the same day (one completed earlier today, one later) and one on another day.
+        LocalDate today = LocalDate.now(AppointmentService.CLINIC_ZONE);
+        when(appointmentRepository.findActiveStartsFrom(PATIENT_ID, today.atStartOfDay())).thenReturn(List.of(
+                today.atTime(7, 0), today.atTime(15, 0), day.atTime(9, 30)));
+
+        var result = service.listBookablePatients(elderly);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().bookedDates()).containsExactly(today, day);
+    }
+
+    @Test
     void morningShiftGivesNineHalfHourSlotsAndTakenSlotIsUnavailable() {
         when(doctorRepository.findById(DOCTOR_ID)).thenReturn(Optional.of(doctor));
         when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
@@ -108,9 +127,11 @@ class AppointmentServiceTest {
                 .thenReturn(List.of());
         when(appointmentRepository.patientHasOverlapping(PATIENT_ID, start, start.plusMinutes(30)))
                 .thenReturn(false);
+        stubLimitsNotReached(start);
         when(appointmentRepository.save(any(Appointment.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        AppointmentResponse result = service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start));
+        AppointmentResponse result = service.book(elderly,
+                new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start, "  Đau đầu, chóng mặt  "));
 
         ArgumentCaptor<Appointment> saved = ArgumentCaptor.forClass(Appointment.class);
         verify(appointmentRepository).save(saved.capture());
@@ -118,6 +139,129 @@ class AppointmentServiceTest {
         assertThat(saved.getValue().getScheduledBy()).isEqualTo(ELDERLY_USER_ID);
         assertThat(result.end()).isEqualTo(day.atTime(10, 0));
         assertThat(result.room()).isEqualTo("203");
+        assertThat(saved.getValue().getReason()).isEqualTo("Đau đầu, chóng mặt");
+    }
+
+    @Test
+    void slotsOfTodayOpenOnlyFromOneHourAfterNow() {
+        LocalDate today = LocalDate.now(AppointmentService.CLINIC_ZONE);
+        WorkSchedule shift = wholeDayShift(today);
+        when(doctorRepository.findById(DOCTOR_ID)).thenReturn(Optional.of(doctor));
+        when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
+                DOCTOR_USER_ID, "Active", today, today)).thenReturn(List.of(shift));
+        when(appointmentRepository.findDoctorAppointmentsOverlapping(eq(DOCTOR_ID), any(), any())).thenReturn(List.of());
+        LocalDateTime now = LocalDateTime.now(AppointmentService.CLINIC_ZONE);
+
+        List<SlotResponse> slots = service.listSlots(DOCTOR_ID, today, 1).getFirst().slots();
+
+        // A minute of margin on each side, so the test does not depend on the exact moment it runs.
+        assertThat(slots).filteredOn(s -> s.start().isBefore(now.plusMinutes(59))).noneMatch(SlotResponse::available);
+        assertThat(slots).filteredOn(s -> s.start().isAfter(now.plusMinutes(61))).allMatch(SlotResponse::available);
+    }
+
+    @Test
+    void bookingASlotLessThanOneHourAwayIsRefused() {
+        day = LocalDate.now(AppointmentService.CLINIC_ZONE);
+        LocalDateTime start = day.atStartOfDay(); // always earlier than now + 1 hour
+        stubBookingUpToSlotCheck();
+        when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
+                DOCTOR_USER_ID, "Active", day, day)).thenReturn(List.of(wholeDayShift(day)));
+
+        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start, null)))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SLOT_NOT_AVAILABLE);
+    }
+
+    /** A shift from 00:00 to 23:30, so that some slots of today are always before and after now + 1 hour. */
+    private WorkSchedule wholeDayShift(LocalDate date) {
+        WorkSchedule shift = new WorkSchedule();
+        shift.setWorkDate(date);
+        shift.setStartTime(LocalTime.MIDNIGHT);
+        shift.setEndTime(LocalTime.of(23, 30));
+        shift.setStatus("Active");
+        return shift;
+    }
+
+    @Test
+    void secondAppointmentOnTheSameDayIsRefused() {
+        LocalDateTime start = day.atTime(9, 0);
+        stubBookingUpToSlotCheck();
+        when(appointmentRepository.findDoctorAppointmentsOverlapping(DOCTOR_ID, start, start.plusMinutes(30)))
+                .thenReturn(List.of());
+        when(appointmentRepository.patientHasOverlapping(PATIENT_ID, start, start.plusMinutes(30))).thenReturn(false);
+        when(appointmentRepository.countPatientActiveBetween(PATIENT_ID, day.atStartOfDay(), day.plusDays(1).atStartOfDay()))
+                .thenReturn(1L);
+
+        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start, null)))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PATIENT_DAY_LIMIT);
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void thirdUpcomingAppointmentIsRefused() {
+        LocalDateTime start = day.atTime(9, 0);
+        stubBookingUpToSlotCheck();
+        when(appointmentRepository.findDoctorAppointmentsOverlapping(DOCTOR_ID, start, start.plusMinutes(30)))
+                .thenReturn(List.of());
+        when(appointmentRepository.patientHasOverlapping(PATIENT_ID, start, start.plusMinutes(30))).thenReturn(false);
+        when(appointmentRepository.countPatientActiveBetween(PATIENT_ID, day.atStartOfDay(), day.plusDays(1).atStartOfDay()))
+                .thenReturn(0L);
+        when(appointmentRepository.countPatientUpcoming(eq(PATIENT_ID), any())).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start, null)))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PATIENT_UPCOMING_LIMIT);
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void doctorsOfASpecialtyComeEarliestFreeFirst() {
+        Doctor later = otherDoctor(2, 4, "Tim mạch");
+        Doctor sooner = otherDoctor(3, 5, "Tim mạch");
+        Doctor otherSpecialty = otherDoctor(4, 8, "Nội tiết");
+        when(doctorRepository.findAllByUser_StatusOrderByUser_FullNameAsc(UserStatus.Active))
+                .thenReturn(List.of(later, sooner, otherSpecialty));
+        LocalDate first = AppointmentService.firstBookableDay();
+        LocalDate last = AppointmentService.lastBookableDay();
+        WorkSchedule laterShift = morningShift();
+        laterShift.setWorkDate(first.plusDays(2));
+        WorkSchedule soonerShift = morningShift();
+        soonerShift.setWorkDate(first.plusDays(1)); // tomorrow: today's morning may already be past
+        when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
+                4, "Active", first, last)).thenReturn(List.of(laterShift));
+        when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
+                5, "Active", first, last)).thenReturn(List.of(soonerShift));
+        when(appointmentRepository.findDoctorAppointmentsOverlapping(any(), any(), any())).thenReturn(List.of());
+
+        var result = service.listDoctors(elderly, "tim mạch", null);
+
+        assertThat(result).extracting("doctorId").containsExactly(3, 2);
+        assertThat(result.getFirst().nextFreeSlot()).isEqualTo(first.plusDays(1).atTime(7, 0));
+    }
+
+    @Test
+    void earliestFreeSlotSkipsDaysThePatientAlreadyHasAnAppointment() {
+        Doctor doctor = otherDoctor(3, 5, "Nội tiết");
+        when(doctorRepository.findAllByUser_StatusOrderByUser_FullNameAsc(UserStatus.Active)).thenReturn(List.of(doctor));
+        LocalDate first = AppointmentService.firstBookableDay();
+        LocalDate last = AppointmentService.lastBookableDay();
+        WorkSchedule busyDay = morningShift();
+        busyDay.setWorkDate(first.plusDays(1));
+        WorkSchedule freeDay = morningShift();
+        freeDay.setWorkDate(first.plusDays(3));
+        when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
+                5, "Active", first, last)).thenReturn(List.of(busyDay, freeDay));
+        when(appointmentRepository.findDoctorAppointmentsOverlapping(any(), any(), any())).thenReturn(List.of());
+        when(patientRepository.findById(PATIENT_ID)).thenReturn(Optional.of(patient));
+        when(appointmentRepository.findActiveStartsFrom(PATIENT_ID, first.atStartOfDay()))
+                .thenReturn(List.of(first.plusDays(1).atTime(9, 0)));
+
+        var withPatient = service.listDoctors(elderly, null, PATIENT_ID);
+        var withoutPatient = service.listDoctors(elderly, null, null);
+
+        assertThat(withPatient.getFirst().nextFreeSlot()).isEqualTo(first.plusDays(3).atTime(7, 0));
+        assertThat(withoutPatient.getFirst().nextFreeSlot()).isEqualTo(first.plusDays(1).atTime(7, 0));
     }
 
     @Test
@@ -127,7 +271,7 @@ class AppointmentServiceTest {
         when(appointmentRepository.findDoctorAppointmentsOverlapping(DOCTOR_ID, start, start.plusMinutes(30)))
                 .thenReturn(List.of(appointmentAt(start)));
 
-        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start)))
+        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start, null)))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SLOT_NOT_AVAILABLE);
         verify(appointmentRepository, never()).save(any());
@@ -138,7 +282,7 @@ class AppointmentServiceTest {
         stubBookingUpToSlotCheck();
 
         assertThatThrownBy(() -> service.book(elderly,
-                new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, day.atTime(7, 15))))
+                new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, day.atTime(7, 15), null)))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SLOT_NOT_AVAILABLE);
     }
@@ -152,7 +296,7 @@ class AppointmentServiceTest {
         when(appointmentRepository.patientHasOverlapping(PATIENT_ID, start, start.plusMinutes(30)))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start)))
+        assertThatThrownBy(() -> service.book(elderly, new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, start, null)))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.PATIENT_TIME_CONFLICT);
     }
@@ -164,7 +308,7 @@ class AppointmentServiceTest {
         when(familyLinkRepository.hasAcceptedFamilyLink(9, PATIENT_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> service.book(family,
-                new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, day.atTime(9, 0))))
+                new CreateAppointmentRequest(PATIENT_ID, DOCTOR_ID, day.atTime(9, 0), null)))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         verify(doctorRepository, never()).lockById(any());
@@ -172,9 +316,30 @@ class AppointmentServiceTest {
 
     private void stubBookingUpToSlotCheck() {
         when(patientRepository.findById(PATIENT_ID)).thenReturn(Optional.of(patient));
+        when(patientRepository.lockById(PATIENT_ID)).thenReturn(Optional.of(patient));
         when(doctorRepository.lockById(DOCTOR_ID)).thenReturn(Optional.of(doctor));
         when(workScheduleRepository.findAllByUser_UserIdAndStatusAndWorkDateBetweenOrderByWorkDateAscStartTimeAsc(
                 DOCTOR_USER_ID, "Active", day, day)).thenReturn(List.of(morningShift()));
+    }
+
+    private void stubLimitsNotReached(LocalDateTime start) {
+        LocalDate d = start.toLocalDate();
+        when(appointmentRepository.countPatientActiveBetween(PATIENT_ID, d.atStartOfDay(), d.plusDays(1).atStartOfDay()))
+                .thenReturn(0L);
+        when(appointmentRepository.countPatientUpcoming(eq(PATIENT_ID), any())).thenReturn(0L);
+    }
+
+    private static Doctor otherDoctor(int doctorId, int userId, String specialty) {
+        User user = new User();
+        user.setUserId(userId);
+        user.setFullName("BS. " + doctorId);
+        user.setStatus(UserStatus.Active);
+        Doctor d = new Doctor();
+        d.setDoctorId(doctorId);
+        d.setUser(user);
+        d.setSpecialty(specialty);
+        d.setRoom("P." + doctorId);
+        return d;
     }
 
     private WorkSchedule morningShift() {

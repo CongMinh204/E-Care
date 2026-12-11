@@ -4,7 +4,8 @@ import java.time.LocalDateTime;
 
 /**
  * One appointment in the doctor's appointment list (DR_LichKham) and the Staff check-in list (ST_CheckIn).
- * "Checked in" is not a status: it is shown when {@code checkInTime} is set (UC-65).
+ * "Checked in" and "in exam" are not statuses: they come from {@code checkInTime} (UC-65) and
+ * {@code examStartedAt}. {@code queueNumber} is the number in the doctor's queue of the day, given at check-in.
  */
 public record AppointmentRow(
         Integer appointmentId,
@@ -17,5 +18,8 @@ public record AppointmentRow(
         String patientName,
         String patientPhone,
         Integer doctorId,
-        String doctorName) {
+        String doctorName,
+        String reason,
+        Integer queueNumber,
+        LocalDateTime examStartedAt) {
 }

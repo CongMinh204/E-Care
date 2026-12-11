@@ -186,33 +186,3 @@
   gap: 10px;
 }
 
-.layout-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  width: 240px;
-  max-width: 100%;
-  padding: 0 12px;
-  box-sizing: border-box;
-  border: 1px solid var(--color-input-border);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--color-muted);
-}
-
-.layout-search:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(31, 95, 214, 0.15);
-}
-
-.layout-search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--color-text);
-}

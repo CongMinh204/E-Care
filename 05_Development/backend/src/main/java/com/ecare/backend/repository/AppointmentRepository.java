@@ -6,6 +6,8 @@ import com.ecare.backend.entity.Appointment;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -16,7 +18,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     @Query("""
             select new com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto(
                 a.appointmentId, d.doctorId, u.fullName, a.scheduledStart, a.scheduledEnd,
-                a.status, a.findings, a.conclusion, a.suggestedReexamDate)
+                a.status,
+                case when a.status = 'Completed' then a.findings else null end,
+                case when a.status = 'Completed' then a.conclusion else null end,
+                a.suggestedReexamDate)
             from Appointment a
             join a.doctor d
             join d.user u
@@ -46,6 +51,24 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
                                   @Param("from") LocalDateTime from,
                                   @Param("to") LocalDateTime to);
 
+    /** Appointments of the patient that are not cancelled and start in [from, to) (the one-per-day rule). */
+    @Query("select count(a) from Appointment a where a.patient.patientId = :patientId "
+            + "and a.status <> 'Cancelled' and a.scheduledStart >= :from and a.scheduledStart < :to")
+    long countPatientActiveBetween(@Param("patientId") Integer patientId,
+                                   @Param("from") LocalDateTime from,
+                                   @Param("to") LocalDateTime to);
+
+    /** Number of Booked appointments of the patient that start after {@code now} (the upcoming limit). */
+    @Query("select count(a) from Appointment a where a.patient.patientId = :patientId "
+            + "and a.status = 'Booked' and a.scheduledStart > :now")
+    long countPatientUpcoming(@Param("patientId") Integer patientId, @Param("now") LocalDateTime now);
+
+    /** Start times of the patient's appointments that are not cancelled and start at or after {@code from}. */
+    @Query("select a.scheduledStart from Appointment a where a.patient.patientId = :patientId "
+            + "and a.status <> 'Cancelled' and a.scheduledStart >= :from order by a.scheduledStart")
+    List<LocalDateTime> findActiveStartsFrom(@Param("patientId") Integer patientId,
+                                             @Param("from") LocalDateTime from);
+
     /** Every appointment of a patient, newest first, with the doctor and the doctor's account loaded. */
     @Query("select a from Appointment a join fetch a.doctor d join fetch d.user "
             + "where a.patient.patientId = :patientId order by a.scheduledStart desc")
@@ -58,7 +81,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     @Query("""
             select new com.ecare.backend.dto.appointment.AppointmentRow(
                 a.appointmentId, a.scheduledStart, a.scheduledEnd, a.status, a.checkInTime,
-                p.patientId, p.patientCode, pu.fullName, pu.phone, d.doctorId, du.fullName)
+                p.patientId, p.patientCode, pu.fullName, pu.phone, d.doctorId, du.fullName, a.reason,
+                a.queueNumber, a.examStartedAt)
             from Appointment a
             join a.patient p
             join User pu on pu.userId = p.userId
@@ -73,6 +97,70 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
                                   @Param("to") LocalDateTime to,
                                   @Param("doctorId") Integer doctorId);
 
+    /**
+     * One page of the appointments of findRows, searched by patient name (accents and case ignored),
+     * patient code or phone number. {@code pattern} is a LIKE pattern from ListSearch, null for no search.
+     * {@code stage} keeps one step of the visit (see {@link VisitStage}), null for every step.
+     * The order comes from the Pageable.
+     */
+    @Query(value = """
+            select new com.ecare.backend.dto.appointment.AppointmentRow(
+                a.appointmentId, a.scheduledStart, a.scheduledEnd, a.status, a.checkInTime,
+                p.patientId, p.patientCode, pu.fullName, pu.phone, d.doctorId, du.fullName, a.reason,
+                a.queueNumber, a.examStartedAt)
+            from Appointment a
+            join a.patient p
+            join User pu on pu.userId = p.userId
+            join a.doctor d
+            join d.user du
+            where a.status <> 'Cancelled'
+              and a.scheduledStart >= :from and a.scheduledStart < :to
+              and (:doctorId is null or d.doctorId = :doctorId)
+              and (:pattern is null
+                   or replace(collate(pu.fullName as Latin1_General_CI_AI), 'đ', 'd') like :pattern escape '\\'
+                   or p.patientCode like :pattern escape '\\'
+                   or pu.phone like :pattern escape '\\')
+            """ + STAGE_FILTER, countQuery = """
+            select count(a)
+            from Appointment a
+            join a.patient p
+            join User pu on pu.userId = p.userId
+            join a.doctor d
+            where a.status <> 'Cancelled'
+              and a.scheduledStart >= :from and a.scheduledStart < :to
+              and (:doctorId is null or d.doctorId = :doctorId)
+              and (:pattern is null
+                   or replace(collate(pu.fullName as Latin1_General_CI_AI), 'đ', 'd') like :pattern escape '\\'
+                   or p.patientCode like :pattern escape '\\'
+                   or pu.phone like :pattern escape '\\')
+            """ + STAGE_FILTER)
+    Page<AppointmentRow> searchRows(@Param("from") LocalDateTime from,
+                                    @Param("to") LocalDateTime to,
+                                    @Param("doctorId") Integer doctorId,
+                                    @Param("pattern") String pattern,
+                                    @Param("stage") String stage,
+                                    Pageable pageable);
+
+    /** Steps of a visit used by the check-in tabs; the names are sent as {@code stage}. */
+    enum VisitStage { NOT_ARRIVED, WAITING, IN_EXAM, COMPLETED, NO_SHOW }
+
+    String STAGE_FILTER = """
+            and (:stage is null
+                 or (:stage = 'NOT_ARRIVED' and a.status = 'Booked' and a.checkInTime is null)
+                 or (:stage = 'WAITING' and a.status = 'Booked' and a.checkInTime is not null
+                     and a.examStartedAt is null)
+                 or (:stage = 'IN_EXAM' and a.status = 'Booked' and a.examStartedAt is not null)
+                 or (:stage = 'COMPLETED' and a.status = 'Completed')
+                 or (:stage = 'NO_SHOW' and a.status = 'NoShow'))
+            """;
+
+    /** Highest queue number given to the doctor's appointments that start in [from, to); 0 when none. */
+    @Query("select coalesce(max(a.queueNumber), 0) from Appointment a where a.doctor.doctorId = :doctorId "
+            + "and a.scheduledStart >= :from and a.scheduledStart < :to")
+    int maxQueueNumber(@Param("doctorId") Integer doctorId,
+                       @Param("from") LocalDateTime from,
+                       @Param("to") LocalDateTime to);
+
     /** One appointment with its patient, doctor and the doctor's account loaded. */
     @Query("select a from Appointment a join fetch a.patient join fetch a.doctor d join fetch d.user "
             + "where a.appointmentId = :id")
@@ -83,7 +171,26 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
      * Returns 0 when another request was first or the appointment is not open, so a check-in happens once.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Appointment a set a.checkInTime = :time "
+    @Query("update Appointment a set a.checkInTime = :time, a.queueNumber = :queue "
             + "where a.appointmentId = :id and a.status = 'Booked' and a.checkInTime is null")
-    int markCheckedIn(@Param("id") Integer appointmentId, @Param("time") LocalDateTime time);
+    int markCheckedIn(@Param("id") Integer appointmentId, @Param("time") LocalDateTime time,
+                      @Param("queue") Integer queueNumber);
+
+    /**
+     * Marks a booked appointment as NoShow, only if it is not in exam (not checked in, or checked in and left).
+     * Returns 0 when a call-in, cancel or another mark was first.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Appointment a set a.status = 'NoShow' "
+            + "where a.appointmentId = :id and a.status = 'Booked' and a.examStartedAt is null")
+    int markNoShow(@Param("id") Integer appointmentId);
+
+    /**
+     * Cancels the appointment only if it is still Booked and not checked in.
+     * Returns 0 when a check-in or another cancel was first.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Appointment a set a.status = 'Cancelled' "
+            + "where a.appointmentId = :id and a.status = 'Booked' and a.checkInTime is null")
+    int markCancelled(@Param("id") Integer appointmentId);
 }

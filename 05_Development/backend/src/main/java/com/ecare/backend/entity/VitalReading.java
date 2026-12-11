@@ -50,6 +50,10 @@ public class VitalReading {
     @Column(name = "temperature", precision = 4, scale = 2)
     private BigDecimal temperature;
 
+    // The visit the reading was measured at by the doctor (V8); null for watch readings.
+    @Column(name = "appointment_id")
+    private Integer appointmentId;
+
     @NotNull
     @Column(name = "is_simulated", nullable = false)
     private Boolean isSimulated = false;

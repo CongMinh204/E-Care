@@ -187,3 +187,18 @@
   font-size: 14px;
   padding: 12px 0;
 }
+
+/* Date under the weekday in the header: "Thứ 2" then "15/12". */
+.week-grid-date {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-muted, #6b7a90);
+}
+
+/* Days before today: history, cannot be changed. */
+.week-grid-cell.past {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

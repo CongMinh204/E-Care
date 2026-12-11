@@ -1,38 +1,117 @@
-import { useEffect, useMemo, useState } from 'react'
-import { checkInAppointment, fetchTodayCheckIns } from '../api/staff/checkIns'
+import { useEffect, useState } from 'react'
+import {
+  cancelAppointmentByStaff,
+  checkInAppointment,
+  fetchCheckInDoctors,
+  fetchTodayCheckIns,
+  markNoShow,
+  type CheckInDoctor,
+} from '../api/staff/checkIns'
 import { ApiError } from '../api/client'
-import { normalizeSearch } from '../app/header-search'
-import { Icon, type IconName } from '../components/Icon'
-import { badgeKey, dateOf, initials, timeOf } from '../components/appointment'
+import { Icon } from '../components/Icon'
+import { PAGE_SIZE, Pagination } from '../components/Pagination'
+import { dateOf, initials, minutesSince, timeOf } from '../components/appointment'
+import { useDebouncedValue } from '../components/useDebouncedValue'
 import '../css/appointment.css'
 import { errorKey, useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/vi'
-import type { AppointmentRow, CheckInList } from '../types/appointment'
+import type { AppointmentRow, CheckInList, VisitStage } from '../types/appointment'
 
 function codeOf(err: unknown): string {
   return err instanceof ApiError ? err.code : 'UNKNOWN'
 }
 
+/** Check-in opens this many minutes before the start (the back end checks it too). */
+const CHECK_IN_OPENS_MIN = 60
+/** A patient not arrived this many minutes after the start can be marked as not coming. */
+const NO_SHOW_AFTER_MIN = 30
+
+const STAGES: { stage: VisitStage; label: MessageKey; count: (list: CheckInList) => number }[] = [
+  { stage: 'NOT_ARRIVED', label: 'checkIn.tab.NOT_ARRIVED', count: (l) => l.notArrived },
+  { stage: 'WAITING', label: 'checkIn.tab.WAITING', count: (l) => l.waiting },
+  { stage: 'IN_EXAM', label: 'checkIn.tab.IN_EXAM', count: (l) => l.inExam },
+  { stage: 'COMPLETED', label: 'checkIn.tab.COMPLETED', count: (l) => l.completed },
+  { stage: 'NO_SHOW', label: 'checkIn.tab.NO_SHOW', count: (l) => l.noShow },
+]
+
+/** What the open dialog does with the selected appointment. */
+type DialogMode = 'checkIn' | 'cancel' | 'noShow'
+
+interface Loaded {
+  /** stage|doctor|search|page|reload the list belongs to. */
+  key: string
+  list: CheckInList
+}
+
+/** The current time, refreshed every 30 seconds (waiting times, late arrivals, when check-in opens). */
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return now
+}
+
+/** "HH:mm" when check-in opens for the appointment. */
+function opensAt(row: AppointmentRow): string {
+  const open = new Date(new Date(row.start).getTime() - CHECK_IN_OPENS_MIN * 60000)
+  return `${String(open.getHours()).padStart(2, '0')}:${String(open.getMinutes()).padStart(2, '0')}`
+}
+
 /**
- * UC-65 Check In Patient (mock-up ST_CheckIn). The staff member verifies the patient's identity at the desk,
- * then checks in today's booked appointment; the back end saves check_in_time and notifies the doctor.
+ * UC-65 Check In Patient (mock-up ST_CheckIn), one tab per step of the visit: not arrived, waiting, in exam,
+ * done, no-show. The staff member verifies the patient's identity at the desk, then checks in today's booked
+ * appointment; the back end saves check_in_time, gives the next number in the doctor's queue and notifies the
+ * doctor. Search and paging are done by the back end; the search is sent once the user stops typing.
  */
 export function CheckInPage() {
   const { t } = useI18n()
-  const [list, setList] = useState<CheckInList | null>(null)
+  const now = useNow()
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [stage, setStage] = useState<VisitStage>('NOT_ARRIVED')
   const [search, setSearch] = useState('')
   const [doctorId, setDoctorId] = useState<number | 'all'>('all')
+  const [reload, setReload] = useState(0)
+  const [doctors, setDoctors] = useState<CheckInDoctor[]>([])
   const [selected, setSelected] = useState<AppointmentRow | null>(null)
+  const [verified, setVerified] = useState(false)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
+  const [mode, setMode] = useState<DialogMode>('checkIn')
+  // Success message of the last action (with the queue number after a check-in).
+  const [done, setDone] = useState<string | null>(null)
+  const q = useDebouncedValue(search.trim())
+  // The page belongs to one tab, doctor filter and search: a new one starts at page 0.
+  const filter = `${stage}|${doctorId}|${q}`
+  const [pageOf, setPageOf] = useState({ filter, page: 0 })
+  const page = pageOf.filter === filter ? pageOf.page : 0
+  const setPage = (next: number) => setPageOf({ filter, page: next })
+  const key = `${filter}|${page}|${reload}`
+  // While the next page or tab loads, the previous rows stay on screen (dimmed).
+  const pending = loaded?.key !== key
+  const list = loaded?.list ?? null
+
+  // Doctor filter, once. A failure only leaves the filter with "All doctors".
+  useEffect(() => {
+    fetchCheckInDoctors()
+      .then((items) => setDoctors([...items].sort((a, b) => a.fullName.localeCompare(b.fullName))))
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
-    fetchTodayCheckIns()
+    fetchTodayCheckIns(doctorId === 'all' ? null : doctorId, stage, { q, page, size: PAGE_SIZE })
       .then((data) => {
-        if (!cancelled) setList(data)
+        if (cancelled) return
+        // The list got shorter than the page: go to its last page.
+        if (data.totalPages > 0 && page >= data.totalPages) {
+          setPageOf({ filter, page: data.totalPages - 1 })
+        } else {
+          setLoadError(null)
+          setLoaded({ key, list: data })
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(codeOf(err))
@@ -40,96 +119,151 @@ export function CheckInPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [key, filter, stage, doctorId, q, page])
 
-  const doctors = useMemo(() => {
-    const byId = new Map<number, string>()
-    for (const row of list?.items ?? []) byId.set(row.doctorId, row.doctorName)
-    return [...byId].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [list])
+  const rows = list?.items ?? []
 
-  const rows = useMemo(() => {
-    const q = normalizeSearch(search)
-    return (list?.items ?? []).filter(
-      (r) =>
-        (doctorId === 'all' || r.doctorId === doctorId) &&
-        (!q || normalizeSearch(`${r.patientName} ${r.patientCode} ${r.patientPhone}`).includes(q)),
-    )
-  }, [list, search, doctorId])
-
-  const openDialog = (row: AppointmentRow) => {
+  const openDialog = (row: AppointmentRow, next: DialogMode) => {
     setActionError(null)
-    setDone(false)
+    setDone(null)
+    setVerified(false)
+    setMode(next)
     setSelected(row)
   }
 
-  const confirmCheckIn = async () => {
+  /** Runs the dialog's action; the list is reloaded so the row moves to its new tab. */
+  const confirm = async () => {
     if (!selected) return
     setSaving(true)
     setActionError(null)
     try {
-      const updated = await checkInAppointment(selected.appointmentId)
-      setList((prev) =>
-        prev
-          ? {
-              ...prev,
-              checkedIn: prev.checkedIn + 1,
-              waiting: Math.max(0, prev.waiting - 1),
-              items: prev.items.map((r) => (r.appointmentId === updated.appointmentId ? updated : r)),
-            }
-          : prev,
-      )
+      if (mode === 'checkIn') {
+        const updated = await checkInAppointment(selected.appointmentId)
+        setDone(t('checkIn.done').replace('{n}', String(updated.queueNumber ?? '–')))
+      } else if (mode === 'noShow') {
+        await markNoShow(selected.appointmentId)
+        setDone(t('checkIn.noShowDone'))
+      } else {
+        await cancelAppointmentByStaff(selected.appointmentId)
+        setDone(t('checkIn.cancelDone'))
+      }
       setSelected(null)
-      setDone(true)
+      setReload((n) => n + 1)
     } catch (err) {
       const code = codeOf(err)
       setActionError(code)
-      // Someone else checked the patient in: reload so the row shows the real state.
-      if (code === 'ALREADY_CHECKED_IN') {
-        fetchTodayCheckIns().then(setList).catch(() => undefined)
-      }
+      // Changed by someone else meanwhile: reload so the row shows the real state.
+      if (code === 'ALREADY_CHECKED_IN' || code === 'APPOINTMENT_NOT_OPEN') setReload((n) => n + 1)
     } finally {
       setSaving(false)
     }
   }
 
-  const cards: { icon: IconName; color: string; label: MessageKey; value: number | undefined; sub?: string }[] = [
-    {
-      icon: 'calendar',
-      color: 'blue',
-      label: 'checkIn.stat.today',
-      value: list?.total,
-      sub: list ? dateOf(list.date) : undefined,
-    },
-    { icon: 'check', color: 'green', label: 'checkIn.stat.checkedIn', value: list?.checkedIn },
-    { icon: 'clipboard', color: 'amber', label: 'checkIn.stat.waiting', value: list?.waiting },
-  ]
+  /** Arrival and waiting time, or how late the patient is. */
+  const timing = (row: AppointmentRow) => {
+    if (row.checkInTime) {
+      const waited = minutesSince(row.checkInTime, now)
+      const late = minutesSince(row.start, new Date(row.checkInTime))
+      return (
+        <div className="appt-timing">
+          <span>
+            {t('checkIn.arrivedAt')} {timeOf(row.checkInTime)}
+          </span>
+          {late > NO_SHOW_AFTER_MIN && (
+            <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
+          )}
+          {stage === 'WAITING' && (
+            <span className="appt-muted">{t('checkIn.waitingFor').replace('{n}', String(Math.max(0, waited)))}</span>
+          )}
+          {row.examStartedAt && stage === 'IN_EXAM' && (
+            <span className="appt-muted">
+              {t('checkIn.inExamSince')} {timeOf(row.examStartedAt)}
+            </span>
+          )}
+        </div>
+      )
+    }
+    if (row.status !== 'Booked') return <span className="appt-muted">–</span>
+    const late = minutesSince(row.start, now)
+    if (late > 0) return <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
+    if (-late > CHECK_IN_OPENS_MIN) {
+      return <span className="appt-muted">{t('checkIn.opensAt').replace('{t}', opensAt(row))}</span>
+    }
+    return <span className="appt-muted">{t('checkIn.dueIn').replace('{n}', String(-late))}</span>
+  }
+
+  const actions = (row: AppointmentRow) => {
+    if (row.status !== 'Booked') return <span className="appt-muted">–</span>
+    const sinceStart = minutesSince(row.start, now)
+    if (row.checkInTime) {
+      // Checked in but not in exam (e.g. called in and not present): may have left; Staff can close the visit.
+      if (row.examStartedAt || sinceStart < NO_SHOW_AFTER_MIN) return <span className="appt-muted">–</span>
+      return (
+        <div className="appt-row-actions">
+          <button type="button" className="appt-action" onClick={() => openDialog(row, 'noShow')}>
+            {t('checkIn.leftButton')}
+          </button>
+        </div>
+      )
+    }
+    const tooEarly = -sinceStart > CHECK_IN_OPENS_MIN
+    return (
+      <div className="appt-row-actions">
+        <button
+          type="button"
+          className="appt-action primary"
+          disabled={tooEarly}
+          title={tooEarly ? t('checkIn.opensAt').replace('{t}', opensAt(row)) : undefined}
+          onClick={() => openDialog(row, 'checkIn')}
+        >
+          <Icon name="check" size={14} /> {t('checkIn.button')}
+        </button>
+        {sinceStart >= NO_SHOW_AFTER_MIN && (
+          <button type="button" className="appt-action" onClick={() => openDialog(row, 'noShow')}>
+            {t('checkIn.noShowButton')}
+          </button>
+        )}
+        <button type="button" className="appt-action danger" onClick={() => openDialog(row, 'cancel')}>
+          {t('checkIn.cancelButton')}
+        </button>
+      </div>
+    )
+  }
+
+  const showQueue = stage === 'WAITING' || stage === 'IN_EXAM' || stage === 'COMPLETED'
+  // Not arrived: check in, no-show, cancel. Waiting: "left" for a patient who did not come in when called.
+  const showActions = stage === 'NOT_ARRIVED' || stage === 'WAITING'
 
   let body
   if (loadError) {
     body = <div className="appt-message error">{t(errorKey(loadError))}</div>
   } else if (list === null) {
     body = <div className="appt-message">{t('common.loading')}</div>
-  } else if (list.items.length === 0) {
-    body = <div className="appt-message">{t('checkIn.empty')}</div>
   } else if (rows.length === 0) {
-    body = <div className="appt-message">{t('appt.noMatch')}</div>
+    const empty: MessageKey = pending ? 'common.loading' : q ? 'appt.noMatch' : 'checkIn.emptyTab'
+    body = <div className="appt-message">{t(empty)}</div>
   } else {
     body = (
-      <div className="appt-table-wrap">
+      <div className={pending ? 'appt-table-wrap pending' : 'appt-table-wrap'} aria-busy={pending}>
         <table className="appt-table">
           <thead>
             <tr>
+              {showQueue && <th>{t('checkIn.col.queue')}</th>}
               <th>{t('appt.col.time')}</th>
               <th>{t('appt.col.patient')}</th>
               <th>{t('appt.col.doctor')}</th>
-              <th>{t('appt.col.status')}</th>
-              <th>{t('appt.col.checkIn')}</th>
+              <th>{t('checkIn.col.timing')}</th>
+              {showActions && <th>{t('checkIn.col.actions')}</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.appointmentId}>
+                {showQueue && (
+                  <td>
+                    <span className="appt-queue">{row.queueNumber ?? '–'}</span>
+                  </td>
+                )}
                 <td className="appt-time">{timeOf(row.start)}</td>
                 <td>
                   <div className="appt-person">
@@ -139,55 +273,79 @@ export function CheckInPage() {
                       <div className="appt-person-sub">
                         {row.patientCode} · {row.patientPhone}
                       </div>
+                      {row.reason && (
+                        <div className="appt-reason" title={row.reason}>
+                          {row.reason}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </td>
                 <td>
                   {t('role.doctorPrefix')} {row.doctorName}
                 </td>
-                <td>
-                  <span className={`appt-badge ${row.status}`}>{t(badgeKey(row.status))}</span>
-                </td>
-                <td>
-                  {row.checkInTime ? (
-                    <span className="appt-badge Completed">
-                      {t('checkIn.checkedInAt')} {timeOf(row.checkInTime)}
-                    </span>
-                  ) : row.status === 'Booked' ? (
-                    <button type="button" className="appt-action primary" onClick={() => openDialog(row)}>
-                      <Icon name="check" size={14} /> {t('checkIn.button')}
-                    </button>
-                  ) : (
-                    <span className="appt-muted">–</span>
-                  )}
-                </td>
+                <td>{timing(row)}</td>
+                {showActions && <td>{actions(row)}</td>}
               </tr>
             ))}
           </tbody>
         </table>
+        <Pagination
+          page={list.page}
+          pageCount={list.totalPages}
+          total={list.totalItems}
+          pageSize={list.size}
+          onChange={setPage}
+        />
       </div>
     )
   }
 
+  // A checked-in patient marked as NoShow has left before the exam.
+  const left = mode === 'noShow' && selected?.checkInTime != null
+  const dialogTitle: MessageKey =
+    mode === 'cancel'
+      ? 'checkIn.cancelTitle'
+      : mode === 'noShow'
+        ? left
+          ? 'checkIn.leftTitle'
+          : 'checkIn.noShowTitle'
+        : 'checkIn.dialogTitle'
+  const dialogText: MessageKey =
+    mode === 'cancel'
+      ? 'checkIn.cancelText'
+      : mode === 'noShow'
+        ? left
+          ? 'checkIn.leftText'
+          : 'checkIn.noShowText'
+        : 'checkIn.dialogText'
+  const confirmLabel: MessageKey =
+    mode === 'cancel' ? 'checkIn.cancelConfirm' : mode === 'noShow' ? 'checkIn.noShowConfirm' : 'checkIn.confirm'
+
   return (
     <>
-      <div className="appt-stats">
-        {cards.map((card) => (
-          <div key={card.label} className="card appt-stat">
-            <span className={`appt-stat-icon ${card.color}`}>
-              <Icon name={card.icon} size={22} />
-            </span>
-            <div>
-              <div className="appt-stat-label">{t(card.label)}</div>
-              <div className="appt-stat-value">{card.value ?? '–'}</div>
-              {card.sub && <div className="appt-stat-sub">{card.sub}</div>}
-            </div>
-          </div>
-        ))}
-      </div>
-
       <div className="card">
-        {done && <div className="appt-success">{t('checkIn.done')}</div>}
+        <div className="appt-day-head">
+          <div className="appt-stat-label">{t('checkIn.stat.today')}</div>
+          <div className="appt-day-total">
+            {list?.total ?? '–'} <span className="appt-muted">{list ? `· ${dateOf(list.date)}` : ''}</span>
+          </div>
+        </div>
+        <div className="appt-tabs" role="tablist">
+          {STAGES.map((s) => (
+            <button
+              key={s.stage}
+              type="button"
+              role="tab"
+              aria-selected={stage === s.stage}
+              className={stage === s.stage ? 'appt-tab active' : 'appt-tab'}
+              onClick={() => setStage(s.stage)}
+            >
+              {t(s.label)} <span className="appt-tab-count">{list ? s.count(list) : '–'}</span>
+            </button>
+          ))}
+        </div>
+        {done && <div className="appt-success">{done}</div>}
         {actionError && !selected && <div className="appt-error">{t(errorKey(actionError))}</div>}
         <div className="appt-toolbar">
           <label className="appt-search">
@@ -207,9 +365,9 @@ export function CheckInPage() {
               onChange={(e) => setDoctorId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
             >
               <option value="all">{t('checkIn.allDoctors')}</option>
-              {doctors.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {t('role.doctorPrefix')} {name}
+              {doctors.map((doctor) => (
+                <option key={doctor.doctorId} value={doctor.doctorId}>
+                  {t('role.doctorPrefix')} {doctor.fullName}
                 </option>
               ))}
             </select>
@@ -228,10 +386,10 @@ export function CheckInPage() {
             aria-labelledby="checkin-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="checkin-title">{t('checkIn.dialogTitle')}</h2>
-            <div className="appt-info">
-              <Icon name="shield" size={18} />
-              {t('checkIn.dialogText')}
+            <h2 id="checkin-title">{t(dialogTitle)}</h2>
+            <div className={mode === 'checkIn' ? 'appt-info' : 'appt-info danger'}>
+              <Icon name={mode === 'checkIn' ? 'shield' : 'alert'} size={18} />
+              {t(dialogText)}
             </div>
             <dl>
               <dt>{t('appt.col.patient')}</dt>
@@ -249,13 +407,24 @@ export function CheckInPage() {
                 {t('role.doctorPrefix')} {selected.doctorName}
               </dd>
             </dl>
+            {mode === 'checkIn' && (
+              <label className="appt-verify">
+                <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+                {t('checkIn.verified')}
+              </label>
+            )}
             {actionError && <div className="appt-error">{t(errorKey(actionError))}</div>}
             <div className="appt-buttons">
               <button type="button" className="btn-secondary" disabled={saving} onClick={() => setSelected(null)}>
                 {t('checkIn.cancel')}
               </button>
-              <button type="button" className="btn-primary" disabled={saving} onClick={confirmCheckIn}>
-                {t('checkIn.confirm')}
+              <button
+                type="button"
+                className={mode === 'checkIn' ? 'btn-primary' : 'btn-primary btn-danger'}
+                disabled={saving || (mode === 'checkIn' && !verified)}
+                onClick={confirm}
+              >
+                {t(confirmLabel)}
               </button>
             </div>
           </div>

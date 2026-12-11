@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { StyleSheet, Text, View } from 'react-native'
-import { datePart, dayOfMonth, isoWeekday, monthOf, timePart } from './dates'
+import { datePart, dayOfMonth, isoWeekday, monthOf, nowLocal, timePart } from './dates'
 import { colors, radius } from './theme'
 import { useI18n } from '../i18n/context'
 import type { Appointment } from '../types/appointment'
@@ -10,7 +10,13 @@ export function AppointmentCard({ appointment }: { appointment: Appointment }) {
   const { t } = useI18n()
   const date = datePart(appointment.start)
   const completed = appointment.status === 'Completed'
-  const cancelled = appointment.status === 'Cancelled'
+  // A visit the patient did not come to is shown like a cancelled one.
+  const cancelled = appointment.status === 'Cancelled' || appointment.status === 'NoShow'
+  // Booked but already over: the doctor has not completed the visit yet.
+  const pending = appointment.status === 'Booked' && appointment.end < nowLocal()
+  // Checked in and waiting (or being examined): show the queue number instead of "Booked".
+  const queued =
+    appointment.status === 'Booked' && appointment.queueNumber !== null && date === nowLocal().slice(0, 10)
 
   return (
     <View style={styles.row}>
@@ -33,10 +39,20 @@ export function AppointmentCard({ appointment }: { appointment: Appointment }) {
           </Text>
           <View style={[styles.badge, completed && styles.badgeDone, cancelled && styles.badgeCancelled]}>
             <Text style={[styles.badgeText, completed && styles.badgeTextDone, cancelled && styles.badgeTextCancelled]}>
-              ● {t(`appointment.status.${appointment.status}`)}
+              ●{' '}
+              {queued
+                ? t('appointment.queueShort').replace('{n}', String(appointment.queueNumber))
+                : pending
+                  ? t('appointment.status.Pending')
+                  : t(`appointment.status.${appointment.status}`)}
             </Text>
           </View>
         </View>
+        {appointment.reason && (
+          <Text style={styles.reason} numberOfLines={2}>
+            {t('booking.reasonLabel')}: {appointment.reason}
+          </Text>
+        )}
       </View>
     </View>
   )
@@ -57,6 +73,7 @@ const styles = StyleSheet.create({
   info: { flex: 1, gap: 2 },
   doctor: { fontSize: 15, fontWeight: '700', color: colors.text },
   meta: { fontSize: 13, color: colors.textMuted },
+  reason: { fontSize: 13, color: colors.textMuted, marginTop: 4, fontStyle: 'italic' },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' },
   time: { fontSize: 15, fontWeight: '700', color: colors.text },
   badge: { backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },

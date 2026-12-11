@@ -7,7 +7,10 @@ import com.ecare.backend.dto.appointment.BookingDoctorResponse;
 import com.ecare.backend.dto.appointment.CreateAppointmentRequest;
 import com.ecare.backend.dto.appointment.DaySlotsResponse;
 import com.ecare.backend.security.AuthenticatedUser;
+import com.ecare.backend.security.ClientIp;
+import com.ecare.backend.service.AppointmentCancelService;
 import com.ecare.backend.service.AppointmentService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final AppointmentCancelService appointmentCancelService;
 
     /** GET /api/v1/appointments/bookable-patients: who the logged-in user may book for. */
     @GetMapping("/bookable-patients")
@@ -47,10 +51,29 @@ public class AppointmentController {
         );
     }
 
-    /** GET /api/v1/appointments/doctors: doctors that can be booked. */
+    /** GET /api/v1/appointments/specialties: specialties that can be booked. */
+    @GetMapping("/specialties")
+    public ResponseEntity<ApiResponse<List<String>>> specialties() {
+        return ResponseEntity.ok(
+                ApiResponse.<List<String>>builder()
+                        .success(true)
+                        .message("Request successful")
+                        .payload(appointmentService.listSpecialties())
+                        .build()
+        );
+    }
+
+    /**
+     * GET /api/v1/appointments/doctors?specialty=Tim%20m%E1%BA%A1ch: doctors that can be booked, with their
+     * earliest free slot; with a specialty only its doctors, earliest free first. With patientId the earliest
+     * slot skips the days that patient already has an appointment.
+     */
     @GetMapping("/doctors")
-    public ResponseEntity<ApiResponse<List<BookingDoctorResponse>>> doctors() {
-        var doctors = appointmentService.listDoctors();
+    public ResponseEntity<ApiResponse<List<BookingDoctorResponse>>> doctors(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) String specialty,
+            @RequestParam(required = false) Integer patientId) {
+        var doctors = appointmentService.listDoctors(user, specialty, patientId);
 
         return ResponseEntity.ok(
                 ApiResponse.<List<BookingDoctorResponse>>builder()
@@ -89,6 +112,23 @@ public class AppointmentController {
                 ApiResponse.<AppointmentResponse>builder()
                         .success(true)
                         .message("Appointment booked")
+                        .payload(appointment)
+                        .build()
+        );
+    }
+
+    /** POST /api/v1/appointments/{appointmentId}/cancel: the elderly user or a linked family member cancels. */
+    @PostMapping("/{appointmentId}/cancel")
+    public ResponseEntity<ApiResponse<AppointmentResponse>> cancel(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Integer appointmentId,
+            HttpServletRequest http) {
+        var appointment = appointmentCancelService.cancelByPatient(user, appointmentId, ClientIp.of(http));
+
+        return ResponseEntity.ok(
+                ApiResponse.<AppointmentResponse>builder()
+                        .success(true)
+                        .message("Appointment cancelled")
                         .payload(appointment)
                         .build()
         );
