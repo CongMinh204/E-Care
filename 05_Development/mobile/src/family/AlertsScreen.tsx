@@ -8,6 +8,7 @@ import { usePolling } from '../components/usePolling';
 import { C, statusStyle } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
 
+const EMERGENCY_115_PHONE = '115';
 
 const fmt = (iso: string) => {
   const d = new Date(iso);
@@ -31,7 +32,16 @@ export default function AlertsScreen() {
   const { t } = useI18n();
   const { data, error, reload } = usePolling(fetchAlerts, 3000);
   const { data: watch } = usePolling(fetchDashboard, 10000);
+
   const phone = watch?.patient.phone ?? null;
+  const doctorPhone = watch?.doctorPhone ?? null;
+  const doctorName = watch?.doctorName ?? 'Bác sĩ';
+
+  const callNumber = (rawPhone: string) => {
+    const cleaned = rawPhone.replace(/\s+/g, '');
+    void Linking.openURL(`tel:${cleaned}`);
+  };
+
   const ack = async (id: number) => {
     try {
       await acknowledgeAlert(id);
@@ -51,18 +61,44 @@ export default function AlertsScreen() {
         </View>
         <Text style={{ color: C.sub, marginVertical: 8 }}>Hôm nay, {fmt(a.createdAt).split('· ')[1]} · Trạng thái: Đang mở</Text>
         <Text style={{ color: C.text, fontSize: 16, marginBottom: 14 }}>{a.message}</Text>
+
         <TouchableOpacity onPress={() => void ack(a.id)}
           style={{ backgroundColor: C.blue, borderRadius: 14, padding: 16, flexDirection: 'row',
             justifyContent: 'center', gap: 8 }}>
           <Ionicons name="checkmark" size={20} color="#fff" />
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Xác nhận đã nhận cảnh báo</Text>
         </TouchableOpacity>
-        {phone && <TouchableOpacity onPress={() => Linking.openURL(`tel:${phone}`)}
-          style={{ backgroundColor: C.blueSoft, borderRadius: 14, padding: 16, marginTop: 10,
+
+        {phone && (
+          <TouchableOpacity onPress={() => callNumber(phone)}
+            style={{ backgroundColor: C.blueSoft, borderRadius: 14, padding: 16, marginTop: 10,
+              flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+            <Ionicons name="call-outline" size={20} color={C.blue} />
+            <Text style={{ color: C.blue, fontWeight: '800', fontSize: 16 }}>
+              Gọi cho {watch?.patient.name}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {doctorPhone && (
+          <TouchableOpacity onPress={() => callNumber(doctorPhone)}
+            style={{ backgroundColor: C.greenSoft, borderRadius: 14, padding: 16, marginTop: 10,
+              flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+            <Ionicons name="medkit-outline" size={20} color={C.green} />
+            <Text style={{ color: C.green, fontWeight: '800', fontSize: 16 }}>
+              Gọi cho BS.{doctorName}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity onPress={() => callNumber(EMERGENCY_115_PHONE)}
+          style={{ backgroundColor: C.redSoft, borderRadius: 14, padding: 16, marginTop: 10,
             flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-          <Ionicons name="call-outline" size={20} color={C.blue} />
-          <Text style={{ color: C.blue, fontWeight: '800', fontSize: 16 }}>Gọi cho {watch?.patient.name}</Text>
-        </TouchableOpacity>}
+          <Ionicons name="call" size={20} color={C.red} />
+          <Text style={{ color: C.red, fontWeight: '800', fontSize: 16 }}>
+            Gọi cấp cứu 115
+          </Text>
+        </TouchableOpacity>
       </Card>
     </View>
   );

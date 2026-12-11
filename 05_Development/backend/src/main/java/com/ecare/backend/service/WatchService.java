@@ -5,12 +5,15 @@ import com.ecare.backend.dto.live.LiveVitals;
 import com.ecare.backend.dto.live.VitalHistoryResponse;
 import com.ecare.backend.dto.live.WatchDashboardResponse;
 import com.ecare.backend.dto.live.WatchDashboardResponse.Accel;
+import com.ecare.backend.dto.live.WatchDashboardResponse.LastMinuteHeartRate;
 import com.ecare.backend.dto.live.WatchDashboardResponse.Metric;
+import com.ecare.backend.dto.live.WatchDashboardResponse.MinuteSample;
 import com.ecare.backend.dto.live.WatchDashboardResponse.WatchPatient;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.DeviceRepository;
+import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -23,7 +26,8 @@ import java.util.List;
 
 /**
  * Live data of the watch board read from the serial port (LiveStore).
- * The board is one device: its Device.device_uid comes from ECARE_SERIAL_DEVICE_UID,
+ * The board is one device: its Device.device_uid comes from
+ * ECARE_SERIAL_DEVICE_UID,
  * and its patient is the one Staff assigned to that device (BR-20).
  */
 @Service
@@ -34,15 +38,20 @@ public class WatchService {
 
     private final LiveStore store;
     private final DeviceRepository deviceRepository;
+    private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
     private final PatientAccessService patientAccess;
     private final String deviceUid;
 
-    public WatchService(LiveStore store, DeviceRepository deviceRepository, UserRepository userRepository,
-                        PatientAccessService patientAccess,
-                        @Value("${ecare.serial.device-uid:${ECARE_SERIAL_DEVICE_UID:}}") String deviceUid) {
+    public WatchService(LiveStore store,
+            DeviceRepository deviceRepository,
+            DoctorRepository doctorRepository,
+            UserRepository userRepository,
+            PatientAccessService patientAccess,
+            @Value("${ecare.serial.device-uid:${ECARE_SERIAL_DEVICE_UID:}}") String deviceUid) {
         this.store = store;
         this.deviceRepository = deviceRepository;
+        this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
         this.patientAccess = patientAccess;
         this.deviceUid = deviceUid;
@@ -51,6 +60,8 @@ public class WatchService {
     @Transactional(readOnly = true)
     public WatchDashboardResponse dashboard(CurrentActor actor) {
         Patient patient = watchPatient(actor);
+        DoctorInfo doctorInfo = resolveDoctorInfo(patient);
+
         LiveVitals v = store.latest();
         boolean online = v != null && System.currentTimeMillis() - v.receivedAt() < ONLINE_MS;
         boolean finger = online && v.finger();
@@ -61,8 +72,19 @@ public class WatchService {
         List<LiveStore.Sample> last = history.subList(Math.max(0, history.size() - SPARK_SIZE), history.size());
         List<LiveAlert> open = store.alerts().stream().filter(a -> "OPEN".equals(a.status)).toList();
 
+        List<LiveStore.Sample> minuteList = store.lastMinuteHistory();
+        Integer minHr = minuteList.isEmpty() ? null
+                : minuteList.stream().mapToInt(LiveStore.Sample::bpm).min().orElseThrow();
+        Integer maxHr = minuteList.isEmpty() ? null
+                : minuteList.stream().mapToInt(LiveStore.Sample::bpm).max().orElseThrow();
+        List<MinuteSample> minuteSamples = minuteList.stream()
+                .map(s -> new MinuteSample(s.t(), s.bpm(), s.spo2()))
+                .toList();
+
         return new WatchDashboardResponse(
                 toWatchPatient(patient),
+                doctorInfo.name(),
+                doctorInfo.phone(),
                 online,
                 finger,
                 v == null ? null : v.receivedAt(),
@@ -73,7 +95,8 @@ public class WatchService {
                 online && v.fall(),
                 online && v.sos(),
                 open.isEmpty() ? null : open.get(0),
-                open.size());
+                open.size(),
+                new LastMinuteHeartRate(maxHr, minHr, minuteSamples));
     }
 
     @Transactional(readOnly = true)
@@ -116,7 +139,10 @@ public class WatchService {
         }
     }
 
-    /** The patient of the watch, after checking the caller may see this patient (BR-21). */
+    /**
+     * The patient of the watch, after checking the caller may see this patient
+     * (BR-21).
+     */
     private Patient watchPatient(CurrentActor actor) {
         if (deviceUid == null || deviceUid.isBlank()) {
             throw new ApiException(ErrorCode.DEVICE_NOT_ASSIGNED);
@@ -131,6 +157,26 @@ public class WatchService {
         return patient;
     }
 
+    private record DoctorInfo(String name, String phone) {
+    }
+
+    private DoctorInfo resolveDoctorInfo(Patient patient) {
+        var doctorOpt = patient.getResponsibleDoctorId() != null
+                ? doctorRepository.findById(patient.getResponsibleDoctorId())
+                : doctorRepository.findAll().stream().findFirst();
+
+        if (doctorOpt.isEmpty()) {
+            return new DoctorInfo(null, null);
+        }
+
+        var doctor = doctorOpt.get();
+        if (doctor.getUser() != null) {
+            return new DoctorInfo(doctor.getUser().getFullName(), doctor.getUser().getPhone());
+        }
+
+        return new DoctorInfo(null, null);
+    }
+
     private WatchPatient toWatchPatient(Patient patient) {
         var user = userRepository.findById(patient.getUserId());
         String name = user.map(u -> u.getFullName()).orElse("");
@@ -143,14 +189,18 @@ public class WatchService {
     /** "Nguyễn Thị Lan" -> "NL": first letter of the first and last word. */
     static String initials(String name) {
         String[] words = Arrays.stream(name.trim().split("\\s+")).filter(w -> !w.isEmpty()).toArray(String[]::new);
-        if (words.length == 0) return "";
+        if (words.length == 0)
+            return "";
         String first = words[0].substring(0, 1);
-        return words.length == 1 ? first.toUpperCase() : (first + words[words.length - 1].substring(0, 1)).toUpperCase();
+        return words.length == 1 ? first.toUpperCase()
+                : (first + words[words.length - 1].substring(0, 1)).toUpperCase();
     }
 
     private static String status(String metric, int v) {
-        if (v <= 0) return "NONE";
-        if ("hr".equals(metric)) return (v > 120 || v < 50) ? "CRITICAL" : (v > 100 || v < 60) ? "WARNING" : "NORMAL";
+        if (v <= 0)
+            return "NONE";
+        if ("hr".equals(metric))
+            return (v > 120 || v < 50) ? "CRITICAL" : (v > 100 || v < 60) ? "WARNING" : "NORMAL";
         return v < 90 ? "CRITICAL" : v < 94 ? "WARNING" : "NORMAL";
     }
 }
