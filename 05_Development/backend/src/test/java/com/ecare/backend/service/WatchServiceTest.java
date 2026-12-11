@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.repository.DeviceRepository;
+import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 
@@ -20,8 +21,13 @@ class WatchServiceTest {
 
     @Test
     void dashboardFailsWhenNoDeviceIsConfigured() {
-        WatchService service = new WatchService(new LiveStore(), mock(DeviceRepository.class),
-                mock(UserRepository.class), mock(PatientAccessService.class), "");
+        WatchService service = new WatchService(
+                new LiveStore(),
+                mock(DeviceRepository.class),
+                mock(DoctorRepository.class),
+                mock(UserRepository.class),
+                mock(PatientAccessService.class),
+                "");
         CurrentActor doctor = new CurrentActor(1, "Doctor", "127.0.0.1");
 
         assertThatThrownBy(() -> service.dashboard(doctor))
