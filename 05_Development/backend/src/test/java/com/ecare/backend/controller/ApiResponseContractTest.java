@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ecare.backend.dto.auth.*;
 import com.ecare.backend.dto.careplan.*;
+import com.ecare.backend.dto.live.ResolveAlertRequest;
 import com.ecare.backend.dto.medicalrecord.*;
 import com.ecare.backend.dto.patient.*;
 import com.ecare.backend.entity.Platform;
@@ -41,6 +42,8 @@ class ApiResponseContractTest {
     private final AuthService authService = mock(AuthService.class);
     private final PasswordResetService passwordResetService = mock(PasswordResetService.class);
     private final PatientService patientService = mock(PatientService.class);
+    private final DoctorPatientService doctorPatientService = mock(DoctorPatientService.class);
+    private final DoctorPatientAlertService doctorPatientAlertService = mock(DoctorPatientAlertService.class);
     private final MedicalRecordService medicalRecordService = mock(MedicalRecordService.class);
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -60,7 +63,8 @@ class ApiResponseContractTest {
                 new UsernamePasswordAuthenticationToken(USER, null, List.of()));
         mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService),
                         new PatientController(patientService), new MedicalRecordController(medicalRecordService),
-                        new CarePlanController(carePlanService))
+                        new CarePlanController(carePlanService),
+                        new DoctorPatientController(doctorPatientService, doctorPatientAlertService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -113,6 +117,87 @@ class ApiResponseContractTest {
         when(patientService.listPatients(ACTOR, null, null)).thenReturn(List.of());
 
         assertSuccess(get("/api/v1/patients"), 200, "Request successful", List.of());
+    }
+
+    @Test
+    void doctorPatientListHasItsOwnSuccessfulEmptyRoute() throws Exception {
+        mvc.perform(get("/api/v1/doctor/patients"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").isArray())
+                .andExpect(jsonPath("$.payload").isEmpty());
+        verify(doctorPatientService).list(ACTOR);
+    }
+
+    @Test
+    void doctorPatientSummaryReturnsDtoAndOmitsMissingVisitDates() throws Exception {
+        when(doctorPatientService.list(ACTOR)).thenReturn(List.of(
+                new DoctorPatientSummaryResponse(1, "TEST001", "Test Patient", "0900000001", "Other", 76,
+                        List.of("Condition"), null, null, false, true, false)));
+
+        mvc.perform(get("/api/v1/doctor/patients"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload[0].patientId").value(1))
+                .andExpect(jsonPath("$.payload[0].activeConditions[0]").value("Condition"))
+                .andExpect(jsonPath("$.payload[0].hasCriticalAlert").value(true))
+                .andExpect(jsonPath("$.payload[0].hasWarningAlert").value(false))
+                .andExpect(jsonPath("$.payload[0].lastCompletedAt").doesNotExist())
+                .andExpect(jsonPath("$.payload[0].nextBookedAt").doesNotExist())
+                .andExpect(jsonPath("$.payload[0].user").doesNotExist())
+                .andExpect(jsonPath("$.code").doesNotExist());
+    }
+
+    @Test
+    void doctorPatientAlertsHaveTheirOwnSuccessfulEmptyRoute() throws Exception {
+        mvc.perform(get("/api/v1/doctor/patients/1/alerts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").isEmpty());
+        verify(doctorPatientAlertService).list(ACTOR, 1);
+    }
+
+    @Test
+    void doctorPatientAlertDetailAndActionsUseDatabaseIdsAndDtoEnvelope() throws Exception {
+        var alert = new PatientAlertResponse(101L, 1, "TEST001", "Test Patient", "Test alert", "Details",
+                "Critical", "Open", LocalDateTime.of(2026, 12, 12, 8, 0), null);
+        when(doctorPatientAlertService.get(ACTOR, 1, 101L)).thenReturn(alert);
+        when(doctorPatientAlertService.acknowledge(ACTOR, 1, 101L)).thenReturn(alert);
+        when(doctorPatientAlertService.resolve(ACTOR, 1, 101L, "Follow up")).thenReturn(alert);
+
+        for (MockHttpServletRequestBuilder request : List.of(
+                get("/api/v1/doctor/patients/1/alerts/101"),
+                post("/api/v1/doctor/patients/1/alerts/101/acknowledge"),
+                json(post("/api/v1/doctor/patients/1/alerts/101/resolve"), new ResolveAlertRequest("Follow up")))) {
+            mvc.perform(request).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.payload.alertId").value(101))
+                    .andExpect(jsonPath("$.payload.patientId").value(1))
+                    .andExpect(jsonPath("$.payload.state").value("Open"))
+                    .andExpect(jsonPath("$.payload.triggeredAt").value("2026-12-12T08:00:00"))
+                    .andExpect(jsonPath("$.payload.patient").doesNotExist())
+                    .andExpect(jsonPath("$.payload.resolutionNote").doesNotExist());
+        }
+        verify(doctorPatientAlertService).resolve(ACTOR, 1, 101L, "Follow up");
+    }
+
+    @Test
+    void doctorAlertValidationAndBusinessErrorsKeepTheirHttpStatus() throws Exception {
+        mvc.perform(json(post("/api/v1/doctor/patients/1/alerts/101/resolve"),
+                        new ResolveAlertRequest("x".repeat(501))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors.note").exists());
+        verify(doctorPatientAlertService, never()).resolve(any(), any(), any(), any());
+
+        when(doctorPatientAlertService.get(ACTOR, 1, 101L)).thenThrow(new ApiException(ErrorCode.ALERT_NOT_FOUND));
+        mvc.perform(get("/api/v1/doctor/patients/1/alerts/101"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("ALERT_NOT_FOUND"));
+        when(doctorPatientAlertService.acknowledge(ACTOR, 1, 101L)).thenThrow(new ApiException(ErrorCode.CONFLICT));
+        mvc.perform(post("/api/v1/doctor/patients/1/alerts/101/acknowledge"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
+        when(doctorPatientAlertService.list(ACTOR, 2)).thenThrow(new ApiException(ErrorCode.FORBIDDEN));
+        mvc.perform(get("/api/v1/doctor/patients/2/alerts"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.ecare.backend.integration;
 
-import com.ecare.backend.service.LiveStore;
+import com.ecare.backend.service.WatchIngestionService;
 import com.fazecast.jSerialComm.SerialPort;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 import com.ecare.backend.dto.live.LiveVitals;
 
-/** Reads the watch board (Arduino) on a serial port and feeds LiveStore. Off unless ECARE_SERIAL_ENABLED=true. */
+/** Reads serial input; ingestion binds it to the assigned patient and persists alerts. */
 @Component
 public class SerialReaderService {
     private static final Logger log = LoggerFactory.getLogger(SerialReaderService.class);
@@ -27,16 +27,16 @@ public class SerialReaderService {
     @Value("${ecare.serial.port:${ECARE_SERIAL_PORT:COM6}}") private String portName;
     @Value("${ecare.serial.baud:115200}") private int baud;
 
-    private final LiveStore store;
+    private final WatchIngestionService ingestion;
     private volatile boolean running = true;
     private volatile SerialPort port;
 
-    public SerialReaderService(LiveStore store) { this.store = store; }
+    public SerialReaderService(WatchIngestionService ingestion) { this.ingestion = ingestion; }
 
     @PostConstruct
     void start() {
         if (!enabled) return;
-        Thread t = new Thread(this::loop, "serial-reader");
+        Thread t = new Thread(() -> loop(), "serial-reader");
         t.setDaemon(true);
         t.start();
     }
@@ -87,7 +87,7 @@ public class SerialReaderService {
         try {
             String type = str(line, "type");
             if ("data".equals(type)) {
-                store.onData(new LiveVitals(
+                ingestion.onData(new LiveVitals(
                         num(line, "g"), num(line, "max"),
                         (int) num(line, "bpm"), (int) num(line, "spo2"),
                         num(line, "finger") != 0, num(line, "help") != 0,
@@ -95,10 +95,12 @@ public class SerialReaderService {
                         num(line, "vitalsAbnormal") != 0, (long) num(line, "abnormalSec"),
                         System.currentTimeMillis()));
             } else if ("event".equals(type)) {
-                store.onEvent(str(line, "event"));
+                ingestion.onEvent(str(line, "event"));
             }
-        } catch (Exception e) {
-            log.debug("Invalid JSON line: {}", line);
+        } catch (NumberFormatException e) {
+            log.debug("Invalid numeric value in serial input");
+        } catch (RuntimeException e) {
+            log.warn("Watch input could not be saved ({}); no RAM alert fallback is used", e.getClass().getSimpleName());
         }
     }
 

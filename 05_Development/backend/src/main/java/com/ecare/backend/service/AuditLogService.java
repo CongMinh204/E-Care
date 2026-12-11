@@ -29,7 +29,14 @@ public class AuditLogService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Integer actorUserId, String actionType, String targetEntity, Long targetId,
-            String details, String ipAddress) {
+             String details, String ipAddress) {
+        recordInTransaction(actorUserId, actionType, targetEntity, targetId, details, ipAddress);
+    }
+
+    /** Successful mutations must roll back their audit entry together with their data change. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordInTransaction(Integer actorUserId, String actionType, String targetEntity, Long targetId,
+                                    String details, String ipAddress) {
         AuditLog entry = new AuditLog();
         entry.setActorUserId(actorUserId);
         entry.setActionType(actionType);

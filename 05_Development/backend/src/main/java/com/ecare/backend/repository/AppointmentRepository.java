@@ -25,6 +25,16 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
             """)
     List<AppointmentSummaryDto> findRecentAppointments(@Param("patientId") Integer patientId);
 
+    @Query("""
+            select a from Appointment a join fetch a.patient p
+            where p.responsibleDoctorId = :doctorId
+              and (a.status = 'Completed'
+                or (a.status = 'Booked' and a.doctor.doctorId = :doctorId and a.scheduledStart >= :todayStart))
+            order by a.scheduledStart, a.appointmentId
+            """)
+    List<Appointment> findForDoctorPatientList(@Param("doctorId") Integer doctorId,
+                                              @Param("todayStart") LocalDateTime todayStart);
+
     /** Appointments of a doctor (by the doctor's user id) that are not cancelled and overlap [from, to). */
     @Query("select a from Appointment a where a.doctor.user.userId = :doctorUserId and a.status <> 'Cancelled' "
             + "and a.scheduledStart < :to and a.scheduledEnd > :from")

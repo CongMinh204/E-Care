@@ -12,6 +12,26 @@ responses.
 User-facing notification titles and content must use plain Vietnamese for elderly
 users. Keep technical notification type codes and medicine names unchanged.
 
+## Watch alert storage
+
+- Clinical alerts use the SQL `Alert` table for both watch APIs and the Doctor
+  patient list. `LiveStore` holds only patient-scoped realtime measurements/history,
+  not a second alert list or independent alert IDs.
+- Serial ingestion resolves the configured Active device's assigned patient at
+  receipt time. Do not guess an owner for old RAM data or relabel cached readings
+  after reassignment.
+- Reassignment/reactivation must give `Device.assignedAt` a new, distinct stored
+  value, even for the same patient; cache/detection identity is
+  `(deviceId, patientId, assignedAt)`. Do not reuse an assignment timestamp.
+  There is no device-assignment write endpoint in this checkout yet.
+- Preserve unresolved-row deduplication and transaction/row-lock protection.
+  Repeated signals must not reset Acknowledged state, handlers or saved notes.
+- Normal readings, `SOS_OFF` and `FALL_CLEARED` must not resolve a clinical alert.
+  Resolution is the responsible doctor's action; success audits share the update
+  transaction. Do not silently fall back to RAM when database writes fail.
+- Persistence integration retains the existing serial detection thresholds; it
+  does not implement the full configured clinical threshold engine.
+
 ## API conventions
 
 These are the current owner-approved API conventions. They supersede the older
