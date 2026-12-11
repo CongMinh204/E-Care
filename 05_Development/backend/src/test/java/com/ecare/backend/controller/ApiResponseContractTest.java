@@ -41,7 +41,7 @@ class ApiResponseContractTest {
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final UserInfoResponse userInfo =
-            new UserInfoResponse(4, "Test Doctor", null, "0900000000", UserRole.DOCTOR);
+            new UserInfoResponse(4, "Test Doctor", null, "0900000000", "012345678901", UserRole.DOCTOR);
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =

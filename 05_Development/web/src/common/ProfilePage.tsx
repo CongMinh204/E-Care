@@ -146,6 +146,17 @@ export function ProfilePage() {
         <span className="profile-note">{t('profile.contactStaff')}</span>
       </div>
 
+      <div className="field">
+        <label htmlFor="profile-cccd">{t('profile.cccd')}</label>
+        <div className="field-input">
+          <span className="field-icon">
+            <Icon name="lock" />
+          </span>
+          <input id="profile-cccd" type="text" value={user.cccd} readOnly disabled />
+        </div>
+        <span className="profile-note">{t('profile.contactStaff')}</span>
+      </div>
+
       {doctor && (
         <>
           <div className="profile-section">{t('profile.roleInfo')}</div>

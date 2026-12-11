@@ -251,6 +251,7 @@ export const vi = {
   'profile.phone': 'Số điện thoại',
   'profile.email': 'Email',
   'profile.noEmail': 'Chưa có',
+  'profile.cccd': 'CCCD',
   'profile.contactStaff': 'Liên hệ Staff để đổi',
   'profile.save': 'Lưu',
   'profile.saving': 'Đang lưu…',
@@ -313,6 +314,7 @@ export const vi = {
   'account.close': 'Xong',
   'account.loadFailed': 'Không tải được danh sách tài khoản.',
   'error.PHONE_ALREADY_USED': 'Số điện thoại này đã được dùng bởi tài khoản khác.',
+  'error.CCCD_ALREADY_USED': 'CCCD này đã được dùng bởi tài khoản khác.',
   'error.EMAIL_ALREADY_USED': 'Email này đã được dùng bởi tài khoản khác.',
   'error.LICENSE_ALREADY_USED': 'Số giấy phép này đã được dùng.',
 } as const

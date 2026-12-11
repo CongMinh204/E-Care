@@ -91,6 +91,8 @@ public class AccountService {
         String email = request.email().trim();
         checkPhone(phone, null);
         checkEmail(email, null);
+        String cccd = request.cccd().trim();
+        checkCccd(cccd, null);
         checkRoleDetails(role, request);
         checkLicense(role, request.licenseNumber(), null);
 
@@ -99,6 +101,7 @@ public class AccountService {
         user.setFullName(cleanName(request.fullName()));
         user.setPhone(phone);
         user.setEmail(email);
+        user.setCccd(cccd);
         user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
         user.setRole(role);
         user.setStatus(UserStatus.Active);
@@ -119,12 +122,15 @@ public class AccountService {
         String email = request.email().trim();
         checkPhone(phone, user.getUserId());
         checkEmail(email, user.getUserId());
+        String cccd = request.cccd().trim();
+        checkCccd(cccd, user.getUserId());
         checkRoleDetails(user.getRole(), request);
         checkLicense(user.getRole(), request.licenseNumber(), user.getUserId());
 
         user.setFullName(cleanName(request.fullName()));
         user.setPhone(phone);
         user.setEmail(email);
+        user.setCccd(cccd);
         userRepository.save(user);
         updateRoleRow(user, request);
 
@@ -184,6 +190,12 @@ public class AccountService {
     private void checkEmail(String email, Integer ownUserId) {
         userRepository.findByEmailIgnoreCase(email).filter(u -> !u.getUserId().equals(ownUserId)).ifPresent(u -> {
             throw new ApiException(ErrorCode.EMAIL_ALREADY_USED);
+        });
+    }
+
+    private void checkCccd(String cccd, Integer ownUserId) {
+        userRepository.findByCccd(cccd).filter(u -> !u.getUserId().equals(ownUserId)).ifPresent(u -> {
+            throw new ApiException(ErrorCode.CCCD_ALREADY_USED);
         });
     }
 
@@ -332,7 +344,7 @@ public class AccountService {
                     .map(AccountDetail.CaregiverDetails::from).orElse(null);
             default -> { }
         }
-        return new AccountDetail(AccountSummary.from(user), doctor, staff, nurse, caregiver);
+        return new AccountDetail(AccountSummary.fromFull(user), doctor, staff, nurse, caregiver);
     }
 
     /** 12 characters with an uppercase letter, a lowercase letter, a number and a special character (BR-22). */

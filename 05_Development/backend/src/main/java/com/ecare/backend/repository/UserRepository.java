@@ -14,6 +14,9 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     Optional<User> findByPhone(String phone);
 
+    /** CCCD is unique in the database (UQ_User_CCCD). */
+    Optional<User> findByCccd(String cccd);
+
     /** Email is unique in the database (UQ_User_email, ignoring upper/lower case). */
     Optional<User> findByEmailIgnoreCase(String email);
 }

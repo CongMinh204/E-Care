@@ -3,6 +3,7 @@ package com.ecare.backend.dto.account;
 import com.ecare.backend.entity.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -17,6 +18,7 @@ public record AccountRequest(
         @NotBlank @Size(max = 150) String fullName,
         @NotBlank @Size(max = 20) String phone,
         @NotBlank @Email @Size(max = 255) String email,
+        @NotBlank @Pattern(regexp = "\\d{12}", message = "CCCD must have exactly 12 digits") String cccd,
         @Size(max = 100) String specialty,
         @Size(max = 50) String licenseNumber,
         @Size(max = 200) String qualification,

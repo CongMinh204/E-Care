@@ -8,6 +8,7 @@ export interface AccountSummary {
   fullName: string
   phone: string
   email: string | null
+  cccd: string // masked in the list, in full in the detail of one account
   role: Role
   status: AccountStatus
 }
@@ -46,6 +47,7 @@ export interface AccountInput {
   fullName: string
   phone: string
   email: string
+  cccd: string
   specialty?: string
   licenseNumber?: string
   qualification?: string

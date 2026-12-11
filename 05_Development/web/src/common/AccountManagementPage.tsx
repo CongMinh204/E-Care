@@ -140,6 +140,7 @@ export function AccountManagementPage() {
                 <th>{t('account.col.name')}</th>
                 <th>{t('account.col.phone')}</th>
                 <th>{t('account.col.email')}</th>
+                <th>{t('profile.cccd')}</th>
                 <th>{t('account.col.role')}</th>
                 <th>{t('account.col.status')}</th>
                 <th>{t('account.col.actions')}</th>
@@ -147,13 +148,14 @@ export function AccountManagementPage() {
             </thead>
             <tbody>
               {shown.length === 0 && (
-                <tr><td colSpan={6} className="st-empty">{t('account.empty')}</td></tr>
+                <tr><td colSpan={7} className="st-empty">{t('account.empty')}</td></tr>
               )}
               {shown.map((a) => (
                 <tr key={a.userId}>
                   <td><span className="st-patient"><Avatar name={a.fullName} /><strong>{a.fullName}</strong></span></td>
                   <td>{a.phone}</td>
                   <td>{a.email ?? '—'}</td>
+                  <td>{a.cccd}</td>
                   <td>{t(`role.${a.role as 'DOCTOR'}`)}</td>
                   <td>
                     <Chip tone={a.status === 'Active' ? 'green' : 'grey'}>{t(`account.status.${a.status}`)}</Chip>

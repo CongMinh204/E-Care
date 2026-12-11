@@ -66,6 +66,7 @@ export function AccountForm({ roles, editingRole, initial, onSubmit, onCancel }:
       <TextField id="acc-name" label={t('profile.fullName')} value={form.fullName} onChange={(v) => set('fullName', v)} />
       <TextField id="acc-phone" label={t('profile.phone')} value={form.phone} onChange={(v) => set('phone', v)} />
       <TextField id="acc-email" label={t('profile.email')} value={form.email} onChange={(v) => set('email', v)} />
+      <TextField id="acc-cccd" label={t('profile.cccd')} value={form.cccd} onChange={(v) => set('cccd', v.replace(/\D/g, '').slice(0, 12))} />
 
       {(ROLE_FIELDS[role] ?? []).map((field) => {
         const label = field.required ? t(field.labelKey) : `${t(field.labelKey)} ${t('account.optional')}`

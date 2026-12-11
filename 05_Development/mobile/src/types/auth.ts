@@ -22,6 +22,7 @@ export interface UserInfo {
   userId: number
   fullName: string
   email: string | null
+  cccd: string
   phone: string
   role: Role
 }

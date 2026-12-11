@@ -72,18 +72,19 @@ class AccountServiceTest {
         u.setFullName("Name " + id);
         u.setPhone(phone);
         u.setEmail(email);
+        u.setCccd("0123456789" + (10 + id));
         u.setRole(role);
         u.setStatus(UserStatus.Active);
         return u;
     }
 
     private AccountRequest doctorRequest(String phone, String email, String license) {
-        return new AccountRequest(UserRole.DOCTOR, "  Trần   An ", phone, email, "Cardiology", license, "MD", 5,
+        return new AccountRequest(UserRole.DOCTOR, "  Trần   An ", phone, email, "079123456789", "Cardiology", license, "MD", 5,
                 "P101", null, null, null, null, null);
     }
 
     private AccountRequest staffRequest(String phone, String email) {
-        return new AccountRequest(UserRole.STAFF, "Staff A", phone, email, null, null, null, null, null, null,
+        return new AccountRequest(UserRole.STAFF, "Staff A", phone, email, "079123456788", null, null, null, null, null, null,
                 "Reception", "Coordinator", null, null);
     }
 
@@ -148,8 +149,27 @@ class AccountServiceTest {
     }
 
     @Test
+    void refusesUsedCccd() {
+        when(userRepository.findByCccd("079123456789"))
+                .thenReturn(Optional.of(user(9, UserRole.DOCTOR, "0900000009", "x@x.x")));
+        assertThat(errorOf(() -> service.create(staff, doctorRequest("0912345678", "a@ecare.test", "L-1"), IP)))
+                .isEqualTo(ErrorCode.CCCD_ALREADY_USED);
+    }
+
+    @Test
+    void listMasksCccdButDetailShowsIt() {
+        User doctorUser = user(3, UserRole.DOCTOR, "0900000003", "doctor@ecare.test");
+        when(userRepository.findByRoleInOrderByFullNameAsc(any())).thenReturn(List.of(doctorUser));
+        when(userRepository.findById(3)).thenReturn(Optional.of(doctorUser));
+        when(doctorRepository.findByUser_UserId(3)).thenReturn(Optional.empty());
+
+        assertThat(service.list(UserRole.STAFF, null, null, null).get(0).cccd()).isEqualTo("********8913");
+        assertThat(service.get(UserRole.STAFF, 3).account().cccd()).isEqualTo("012345678913");
+    }
+
+    @Test
     void refusesMissingRoleDetails() {
-        AccountRequest noRoom = new AccountRequest(UserRole.DOCTOR, "Dr A", "0955555555", "e@ecare.test", "Cardiology",
+        AccountRequest noRoom = new AccountRequest(UserRole.DOCTOR, "Dr A", "0955555555", "e@ecare.test", "079123456787", "Cardiology",
                 "L-2", "MD", 5, " ", null, null, null, null, null);
         assertThat(errorOf(() -> service.create(staff, noRoom, IP))).isEqualTo(ErrorCode.VALIDATION_ERROR);
     }
@@ -204,7 +224,7 @@ class AccountServiceTest {
         when(doctorRepository.existsByLicenseNumberIgnoreCase("L-1")).thenReturn(true);
 
         AccountRequest request = new AccountRequest(UserRole.ADMINISTRATOR, "New Name", "0900000003",
-                "doctor@ecare.test", "Neurology", "l-1", "PhD", 8, "P202", "bio", null, null, null, null);
+                "doctor@ecare.test", "012345678913", "Neurology", "l-1", "PhD", 8, "P202", "bio", null, null, null, null);
         AccountDetail result = service.update(staff, 3, request, IP);
 
         assertThat(result.account().role()).isEqualTo(UserRole.DOCTOR);

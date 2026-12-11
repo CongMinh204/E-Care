@@ -253,6 +253,7 @@ export const en: Record<MessageKey, string> = {
   'profile.phone': 'Phone number',
   'profile.email': 'Email',
   'profile.noEmail': 'None',
+  'profile.cccd': 'Citizen ID (CCCD)',
   'profile.contactStaff': 'Contact Staff to change',
   'profile.save': 'Save',
   'profile.saving': 'Saving…',
@@ -315,6 +316,7 @@ export const en: Record<MessageKey, string> = {
   'account.close': 'Done',
   'account.loadFailed': 'Could not load the accounts.',
   'error.PHONE_ALREADY_USED': 'This phone number is already used by another account.',
+  'error.CCCD_ALREADY_USED': 'This CCCD is already used by another account.',
   'error.EMAIL_ALREADY_USED': 'This email is already used by another account.',
   'error.LICENSE_ALREADY_USED': 'This license number is already used.',
 }

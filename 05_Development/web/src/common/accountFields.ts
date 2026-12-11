@@ -46,11 +46,14 @@ export const ROLE_FIELDS: Partial<Record<Role, FieldSpec[]>> = {
   ],
 }
 
+/** CCCD: exactly 12 digits (same rule as the back end). */
+export const CCCD_RULE = /^\d{12}$/
+
 /** Everything typed in the form, as text. */
-export type FormState = { fullName: string; phone: string; email: string } & Record<FieldKey, string>
+export type FormState = { fullName: string; phone: string; email: string; cccd: string } & Record<FieldKey, string>
 
 export const EMPTY_FORM: FormState = {
-  fullName: '', phone: '', email: '',
+  fullName: '', phone: '', email: '', cccd: '',
   specialty: '', licenseNumber: '', qualification: '', yearsOfExperience: '', room: '', bio: '',
   department: '', position: '', skills: '', certifications: '',
 }
@@ -61,7 +64,7 @@ export function formFromDetail(detail: AccountDetail): FormState {
   const source: Record<string, string | number | null | undefined> = {
     ...(detail.doctor ?? {}), ...(detail.staff ?? {}), ...(detail.nurse ?? {}), ...(detail.caregiver ?? {}),
   }
-  const form: FormState = { ...EMPTY_FORM, fullName: account.fullName, phone: account.phone, email: account.email ?? '' }
+  const form: FormState = { ...EMPTY_FORM, fullName: account.fullName, phone: account.phone, email: account.email ?? '', cccd: account.cccd }
   for (const field of ROLE_FIELDS[account.role] ?? []) {
     form[field.key] = String(source[field.key] ?? '')
   }
@@ -71,12 +74,13 @@ export function formFromDetail(detail: AccountDetail): FormState {
 /** True when every required field of the role is filled. */
 export function isFormComplete(role: Role, form: FormState): boolean {
   if (!form.fullName.trim() || !form.phone.trim() || !form.email.trim()) return false
+  if (!CCCD_RULE.test(form.cccd.trim())) return false
   return (ROLE_FIELDS[role] ?? []).every((f) => !f.required || form[f.key].trim() !== '')
 }
 
 /** Request body: only the fields of the role are sent. */
 export function inputFromForm(role: Role, form: FormState): AccountInput {
-  const input: AccountInput = { role, fullName: form.fullName, phone: form.phone, email: form.email }
+  const input: AccountInput = { role, fullName: form.fullName, phone: form.phone, email: form.email, cccd: form.cccd.trim() }
   for (const field of ROLE_FIELDS[role] ?? []) {
     if (field.kind === 'number') {
       input[field.key as 'yearsOfExperience'] = form[field.key].trim() === '' ? null : Number(form[field.key])
