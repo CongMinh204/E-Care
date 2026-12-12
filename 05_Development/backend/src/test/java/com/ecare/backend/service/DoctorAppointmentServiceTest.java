@@ -265,6 +265,44 @@ class DoctorAppointmentServiceTest {
     }
 
     @Test
+    void aDoctorWhoTreatsThePatientSeesAnotherDoctorsResultReadOnly() {
+        when(doctorRepository.findDoctorIdByUserId(DOCTOR_USER_ID)).thenReturn(Optional.of(99));
+        when(appointmentRepository.doctorHasVisitWith(99, 7)).thenReturn(true);
+        appointment.setStatus("Completed");
+        appointment.setDiagnosis("Tăng huyết áp");
+
+        DoctorAppointmentDetailResponse result = service.detail(doctorUser, APPOINTMENT_ID, "1.1.1.1");
+
+        assertThat(result.ownVisit()).isFalse();
+        assertThat(result.diagnosis()).isEqualTo("Tăng huyết áp");
+        assertThat(result.doctorName()).isEqualTo("BS. Test");
+        verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("VIEW_APPOINTMENT"), eq("Appointment"), eq(50L), any(),
+                eq("1.1.1.1"));
+    }
+
+    @Test
+    void anotherDoctorsDraftIsNotShown() {
+        when(doctorRepository.findDoctorIdByUserId(DOCTOR_USER_ID)).thenReturn(Optional.of(99));
+        when(appointmentRepository.doctorHasVisitWith(99, 7)).thenReturn(true);
+        appointment.setDiagnosis("Nháp");
+
+        DoctorAppointmentDetailResponse result = service.detail(doctorUser, APPOINTMENT_ID, null);
+
+        assertThat(result.ownVisit()).isFalse();
+        assertThat(result.diagnosis()).isNull();
+    }
+
+    @Test
+    void anotherDoctorsVisitCannotBeChanged() {
+        when(doctorRepository.findDoctorIdByUserId(DOCTOR_USER_ID)).thenReturn(Optional.of(99));
+        when(appointmentRepository.doctorHasVisitWith(99, 7)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, exam("x", "y", null, false), null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.APPOINTMENT_NOT_FOUND);
+    }
+
+    @Test
     void careNoteOnlyAfterTheResult() {
         assertThatThrownBy(() -> service.saveCareNote(doctorUser, APPOINTMENT_ID,
                 new SaveCareNoteRequest("3 tháng một lần", null), null))

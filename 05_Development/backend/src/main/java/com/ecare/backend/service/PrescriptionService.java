@@ -83,8 +83,10 @@ public class PrescriptionService {
     /**
      * The prescription written during the exam (UC-26 + UC-18), created when the doctor completes the visit, in
      * the same transaction: the patient gets the medicines and their schedule together with the result.
-     * An active prescription that has one of these medicines is stopped first: the new prescription replaces it
-     * ("prescribe the current medicines again"). The caller has checked that the user is the doctor of this
+     * When the doctor of the visit is the responsible doctor, an active prescription that has one of these
+     * medicines is stopped first: the new prescription replaces it ("prescribe the current medicines again").
+     * Another doctor cannot stop the responsible doctor's prescription, so a medicine already prescribed is
+     * refused (MEDICINE_ALREADY_PRESCRIBED). The caller has checked that the user is the doctor of this
      * checked-in appointment.
      */
     @Transactional
@@ -95,9 +97,12 @@ public class PrescriptionService {
         LocalDate start = appointment.getScheduledStart().toLocalDate();
         List<ParsedItem> parsedItems = parseAndValidateItems(items);
         int longest = parsedItems.stream().mapToInt(i -> i.request().getDurationDays()).max().orElse(1);
-        stopReplacedPrescriptions(userId, ip, patient.getPatientId(), parsedItems);
+        Integer doctorId = appointment.getDoctor().getDoctorId();
+        if (doctorId.equals(patient.getResponsibleDoctorId())) {
+            stopReplacedPrescriptions(userId, ip, patient.getPatientId(), parsedItems);
+        }
         validateNoDuplicateActiveMedicines(patient.getPatientId(), null, start, parsedItems);
-        return create(userId, ip, patient, appointment.getDoctor().getDoctorId(), appointment, diagnosis, start,
+        return create(userId, ip, patient, doctorId, appointment, diagnosis, start,
                 start.plusDays(longest - 1L), null, parsedItems);
     }
 
@@ -218,7 +223,8 @@ public class PrescriptionService {
             UpdatePrescriptionRequest request) {
         Prescription prescription = findPrescriptionOrThrow(prescriptionId);
         Patient patient = prescription.getPatient();
-        patientAccessService.requirePrescriber(actor, patient, prescription.getDoctorId());
+        // Following the treatment (update, stop) is the responsible doctor's job (BR-01); other doctors only prescribe.
+        patientAccessService.requireResponsibleDoctor(actor, patient);
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
             throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE, "Only active prescriptions can be updated");
@@ -290,7 +296,7 @@ public class PrescriptionService {
     @Transactional
     public PrescriptionResponse stopPrescription(CurrentActor actor, Integer prescriptionId) {
         Prescription prescription = findPrescriptionOrThrow(prescriptionId);
-        patientAccessService.requirePrescriber(actor, prescription.getPatient(), prescription.getDoctorId());
+        patientAccessService.requireResponsibleDoctor(actor, prescription.getPatient());
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
             throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE, "Only active prescriptions can be stopped");

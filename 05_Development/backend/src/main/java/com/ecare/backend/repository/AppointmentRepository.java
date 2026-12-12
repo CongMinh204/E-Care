@@ -30,6 +30,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
             """)
     List<AppointmentSummaryDto> findRecentAppointments(@Param("patientId") Integer patientId);
 
+    /** The doctor has seen the patient: a visit with this doctor that was checked in (waiting, in exam or done). */
+    @Query("select count(a) > 0 from Appointment a where a.doctor.doctorId = :doctorId "
+            + "and a.patient.patientId = :patientId and a.checkInTime is not null "
+            + "and a.status in ('Booked', 'Completed')")
+    boolean doctorHasVisitWith(@Param("doctorId") Integer doctorId, @Param("patientId") Integer patientId);
+
     /** Appointments of a doctor (by the doctor's user id) that are not cancelled and overlap [from, to). */
     @Query("select a from Appointment a where a.doctor.user.userId = :doctorUserId and a.status <> 'Cancelled' "
             + "and a.scheduledStart < :to and a.scheduledEnd > :from")

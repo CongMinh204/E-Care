@@ -3,6 +3,7 @@ package com.ecare.backend.service;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.PatientRepository;
@@ -19,6 +20,7 @@ public class PatientAccessService {
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
     private final FamilyLinkRepository familyLinkRepository;
+    private final AppointmentRepository appointmentRepository;
 
     public Patient findPatientOrThrow(Integer patientId) {
         return patientRepository.findById(patientId)
@@ -47,11 +49,20 @@ public class PatientAccessService {
 
     /** UC-14 View Medical Record: responsible Doctor (BR-01) or Accepted Family Member (BR-02) only. */
     public void requireCanViewMedicalRecord(CurrentActor actor, Patient patient) {
+        // The doctor examining the patient (a checked-in visit with this doctor) reads the record too: a patient
+        // may book a doctor who is not the responsible one. Only the responsible doctor changes it (UC-15).
+        if (actor.isDoctor()) {
+            Integer doctorId = requireDoctorId(actor);
+            if (doctorId.equals(patient.getResponsibleDoctorId())
+                    || appointmentRepository.doctorHasVisitWith(doctorId, patient.getPatientId())) {
+                return;
+            }
+        }
         if (isResponsibleDoctorOrAcceptedFamily(actor, patient)) {
             return;
         }
         throw new ApiException(ErrorCode.FORBIDDEN,
-                "Only the responsible doctor or an accepted family member can view medical records");
+                "Only the responsible doctor, the examining doctor or an accepted family member can view medical records");
     }
 
     /** Screen #13 / UC-22 Prescriptions & Adherence: responsible Doctor, Accepted Family Member, or Elderly (self). */

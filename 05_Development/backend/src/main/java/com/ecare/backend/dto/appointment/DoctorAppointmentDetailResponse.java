@@ -33,5 +33,7 @@ public record DoctorAppointmentDetailResponse(
         LocalDate dateOfBirth,
         String patientPhone,
         String doctorName,
-        List<PrescriptionItemResponse> medicines) {
+        List<PrescriptionItemResponse> medicines,
+        /** False when the visit belongs to another doctor: shown read-only. */
+        boolean ownVisit) {
 }

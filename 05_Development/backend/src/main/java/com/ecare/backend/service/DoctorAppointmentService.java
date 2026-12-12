@@ -109,9 +109,24 @@ public class DoctorAppointmentService {
     /** One appointment of the doctor. Opening it is an access to medical data and is logged (BR-21). */
     @Transactional(readOnly = true)
     public DoctorAppointmentDetailResponse detail(AuthenticatedUser user, Integer appointmentId, String ip) {
-        Appointment appointment = requireOwnAppointment(user, appointmentId);
+        Integer doctorId = requireDoctorId(user);
+        Appointment appointment = appointmentRepository.findWithPeople(appointmentId)
+                .orElseThrow(() -> new ApiException(ErrorCode.APPOINTMENT_NOT_FOUND));
+        boolean own = doctorId.equals(appointment.getDoctor().getDoctorId());
+        if (!own && !treatsPatient(doctorId, appointment.getPatient())) {
+            throw new ApiException(ErrorCode.APPOINTMENT_NOT_FOUND);
+        }
         auditLogService.record(user.userId(), VIEW_APPOINTMENT, TARGET, appointmentId.longValue(), null, ip);
-        return toDetail(appointment);
+        return toDetail(appointment, own);
+    }
+
+    /**
+     * Another doctor's visit is shown read-only to a doctor who treats the patient: the responsible doctor or a
+     * doctor who has examined the patient (Luật Khám bệnh, chữa bệnh 2023, Article 69.3a).
+     */
+    private boolean treatsPatient(Integer doctorId, Patient patient) {
+        return doctorId.equals(patient.getResponsibleDoctorId())
+                || appointmentRepository.doctorHasVisitWith(doctorId, patient.getPatientId());
     }
 
     /** "Call in": the checked-in patient enters the exam room. Calling an appointment already in exam is a no-op. */
@@ -137,7 +152,8 @@ public class DoctorAppointmentService {
                 .map(r -> blankToNull(r.getAllergies()))
                 .orElse(null);
         auditLogService.record(user.userId(), VIEW_PRESCRIBING_CONTEXT, TARGET, appointmentId.longValue(), null, ip);
-        return new PrescribingContextResponse(allergies, prescriptionService.activeItemsOfPatient(patientId));
+        return new PrescribingContextResponse(allergies, prescriptionService.activeItemsOfPatient(patientId),
+                appointment.getDoctor().getDoctorId().equals(appointment.getPatient().getResponsibleDoctorId()));
     }
 
     /**
@@ -287,9 +303,25 @@ public class DoctorAppointmentService {
     }
 
     private DoctorAppointmentDetailResponse toDetail(Appointment a) {
+        return toDetail(a, true);
+    }
+
+    /**
+     * {@code own} false: another doctor's visit, read-only. Its note is shown only once the visit is completed;
+     * a draft stays with the doctor who writes it.
+     */
+    private DoctorAppointmentDetailResponse toDetail(Appointment a, boolean own) {
         Patient patient = a.getPatient();
         User patientUser = userRepository.findById(patient.getUserId())
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Patient account not found"));
+        if (!own && !COMPLETED.equals(a.getStatus())) {
+            return new DoctorAppointmentDetailResponse(a.getAppointmentId(), a.getScheduledStart(),
+                    a.getScheduledEnd(), a.getStatus(), a.getCheckInTime(), a.getQueueNumber(), a.getExamStartedAt(),
+                    a.getReason(), null, null, null, null, null, null, null, null, patient.getPatientId(),
+                    patient.getPatientCode(), patientUser.getFullName(), patient.getGender(),
+                    patient.getDateOfBirth(), patientUser.getPhone(), a.getDoctor().getUser().getFullName(),
+                    List.of(), false);
+        }
         ExamVitals vitals = vitalReadingRepository.findFirstByAppointmentIdOrderByIdDesc(a.getAppointmentId())
                 .map(v -> new ExamVitals(v.getHeartRate(), v.getSystolicBp(), v.getDiastolicBp(), v.getTemperature(),
                         v.getSpo2()))
@@ -302,6 +334,8 @@ public class DoctorAppointmentService {
                 patient.getGender(), patient.getDateOfBirth(), patientUser.getPhone(),
                 a.getDoctor().getUser().getFullName(),
                 prescriptionService.itemsOfAppointments(List.of(a.getAppointmentId()))
-                        .getOrDefault(a.getAppointmentId(), List.of()));
+                        .getOrDefault(a.getAppointmentId(), List.of()),
+                own);
     }
+
 }

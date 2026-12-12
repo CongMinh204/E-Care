@@ -90,6 +90,8 @@ export interface DoctorAppointmentDetail {
   doctorName: string
   /** Medicines prescribed in this visit (created when it was completed). */
   medicines: PrescribedMedicine[]
+  /** False for another doctor's visit: shown read-only, its note only once completed. */
+  ownVisit: boolean
 }
 
 /** One medicine of a prescription (UC-18). `scheduleTimes` is "08:00,20:00". */
@@ -110,6 +112,8 @@ export interface PrescribedMedicine {
 export interface PrescribingContext {
   allergies: string | null
   currentMedicines: PrescribedMedicine[]
+  /** Only the responsible doctor's prescription replaces the current one; others cannot change it. */
+  responsibleDoctor: boolean
 }
 
 /** A medicine sent with the completed exam note. */

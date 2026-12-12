@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchPatientProfile } from '../api/common/patients'
 import { ComingSoon } from '../components/ComingSoon'
 import type { PatientProfile } from '../types/clinical'
 import CarePlanTab from './CarePlanTab'
 import { Avatar, PatientTabs } from './DoctorUi'
-import type { PatientTabKey } from './doctorFormat'
+import { PATIENT_TABS, type PatientTabKey } from './doctorFormat'
 import ExamResultsTab from './ExamResultsTab'
 import AppointmentHistoryTab from './AppointmentHistoryTab'
 import MedicalRecordTab from './MedicalRecordTab'
@@ -17,7 +17,12 @@ import '../css/doctor.css'
 export default function PatientDetailPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<PatientTabKey>('overview')
+  // The open tab is kept in the address (?tab=exam), so "back" from a visit returns to the same tab.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const asked = searchParams.get('tab')
+  const tab: PatientTabKey = PATIENT_TABS.some((x) => x.key === asked) ? (asked as PatientTabKey) : 'overview'
+  const setTab = (next: PatientTabKey) =>
+    setSearchParams(next === 'overview' ? {} : { tab: next }, { replace: true })
   const [profile, setProfile] = useState<PatientProfile | null>(null)
 
   useEffect(() => {

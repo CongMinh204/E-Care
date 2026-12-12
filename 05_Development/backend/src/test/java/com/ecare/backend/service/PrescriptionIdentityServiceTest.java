@@ -47,7 +47,7 @@ class PrescriptionIdentityServiceTest {
     @BeforeEach
     void setUp() {
         service = new PrescriptionService(prescriptions, items, doses, appointments, doctors, medicines,
-                new PatientAccessService(patients, doctors, families), audit);
+                new PatientAccessService(patients, doctors, families, appointments), audit);
         patient = Patient.builder().patientId(1).userId(101).responsibleDoctorId(10).build();
         Appointment appointment = new Appointment();
         appointment.setAppointmentId(100);

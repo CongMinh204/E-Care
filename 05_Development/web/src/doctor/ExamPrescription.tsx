@@ -270,16 +270,18 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
     const have = new Set(medicines.map((m) => m.medicineId).filter((id) => id !== null))
     onChange([...medicines, ...current.filter((m) => m.medicineId === null || !have.has(m.medicineId)).map(fromPrescribed)])
   }
-  // Medicines that are already in an active prescription: that prescription is stopped on completion.
+  // Medicines that are already in an active prescription. The responsible doctor's new prescription replaces
+  // it on completion; another doctor cannot change it, so the medicine is refused.
+  const responsible = ctx?.responsibleDoctor ?? false
   const currentIds = new Set(current.map((m) => m.medicineId))
-  const replaces = medicines.some((m) => m.medicineId !== null && currentIds.has(m.medicineId))
+  const overlaps = medicines.some((m) => m.medicineId !== null && currentIds.has(m.medicineId))
 
   return (
     <div className="rx">
       <div className="rx-head">
         <span className="rx-title">{t('rx.title')}</span>
         <div className="rx-head-actions">
-          {current.length > 0 && (
+          {responsible && current.length > 0 && (
             <button type="button" className="appt-action" disabled={disabled} onClick={copyCurrent}>
               {t('rx.copyCurrent').replace('{n}', String(current.length))}
             </button>
@@ -302,7 +304,11 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
       )}
 
       {medicines.length === 0 && <div className="appt-muted">{t('rx.empty')}</div>}
-      {replaces && <div className="rx-warn">{t('rx.replaces')}</div>}
+      {overlaps && (
+        <div className={responsible ? 'rx-warn' : 'rx-warn danger'}>
+          {t(responsible ? 'rx.replaces' : 'rx.alreadyActive')}
+        </div>
+      )}
 
       {medicines.map((m, index) => {
         const days = Number(m.durationDays)

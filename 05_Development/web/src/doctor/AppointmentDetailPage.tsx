@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchCaregiverTaskTypes } from '../api/common/catalogs'
 import { ApiError } from '../api/client'
@@ -94,7 +95,20 @@ export function AppointmentDetailPage() {
 
   const update = (detail: DoctorAppointmentDetail) => setLoaded({ id, detail, error: null })
 
-  const back = (
+  // Opened from a patient's "Exam results" tab: go back there instead of to the appointment list.
+  const fromPatient = searchParams.get('from') === 'patient'
+  const patientOfPage = loaded?.id === id ? loaded.detail?.patientId : undefined
+  const back = fromPatient ? (
+    <button
+      type="button"
+      className="appt-back"
+      onClick={() =>
+        patientOfPage ? navigate(`/doctor/patients/${patientOfPage}?tab=exam`) : navigate(-1)
+      }
+    >
+      ← {t('appt.backToResults')}
+    </button>
+  ) : (
     <button type="button" className="appt-back" onClick={() => navigate('/doctor/appointments')}>
       ← {t('appt.back')}
     </button>
@@ -126,23 +140,129 @@ export function AppointmentDetailPage() {
         </div>
       </div>
 
+      {!a.ownVisit && (
+        <div className="appt-info appt-readonly">
+          <Icon name="shield" size={18} />
+          {t('exam.readOnly').replace('{doctor}', a.doctorName)}
+        </div>
+      )}
+
       <div className="appt-tabs" role="tablist">
-        {(['result', 'note'] as Tab[]).map((name) => (
+        {(a.ownVisit ? (['result', 'note'] as Tab[]) : (['result'] as Tab[])).map((name) => (
           <button
             key={name}
             type="button"
             role="tab"
             aria-selected={tab === name}
             className={tab === name ? 'appt-tab active' : 'appt-tab'}
-            onClick={() => setSearchParams(name === 'note' ? { tab: 'note' } : {}, { replace: true })}
+            onClick={() =>
+              setSearchParams(
+                { ...(name === 'note' ? { tab: 'note' } : {}), ...(fromPatient ? { from: 'patient' } : {}) },
+                { replace: true },
+              )
+            }
           >
             {t(name === 'note' ? 'appt.tab.note' : 'appt.tab.result')}
           </button>
         ))}
       </div>
 
-      {tab === 'result' ? <ResultTab appointment={a} onSaved={update} /> : <NoteTab appointment={a} onSaved={update} />}
+      {tab === 'result' || !a.ownVisit ? <ResultTab appointment={a} onSaved={update} /> : <NoteTab appointment={a} onSaved={update} />}
     </>
+  )
+}
+
+/** The completed exam note of a visit: what the patient said, measurements, diagnosis, plan and medicines. */
+function ResultFacts({ appointment: a }: { appointment: DoctorAppointmentDetail }) {
+  const { t } = useI18n()
+  const sections: { label: MessageKey; value: string | null }[] = [
+    { label: 'exam.symptoms', value: a.symptoms },
+    { label: 'exam.vitals', value: vitalsText(t, a.vitals) },
+    { label: 'exam.findings', value: a.findings },
+    { label: 'exam.diagnosis', value: a.diagnosis },
+    { label: 'exam.conclusion', value: a.conclusion },
+    { label: 'exam.advice', value: a.advice },
+    { label: 'exam.reexam', value: a.suggestedReexamDate ? dateOf(a.suggestedReexamDate) : null },
+  ]
+  return (
+    <div className="appt-facts">
+      {sections
+        .filter((s) => s.value)
+        .map((s) => (
+          <div key={s.label}>
+            <div className="appt-fact-label">{t(s.label)}</div>
+            <p className="appt-text">{s.value}</p>
+          </div>
+        ))}
+      <div>
+        <div className="appt-fact-label">{t('rx.title')}</div>
+        {a.medicines.length ? (
+          <MedicineList medicines={a.medicines} />
+        ) : (
+          <p className="appt-text appt-muted">{t('rx.none')}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A previous visit's result in a dialog in the middle of the screen (from the patient summary). */
+function VisitResultDialog({ appointmentId, onClose }: { appointmentId: number; onClose: () => void }) {
+  const { t } = useI18n()
+  const [loaded, setLoaded] = useState<{ detail: DoctorAppointmentDetail | null; error: unknown } | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchMyAppointment(appointmentId)
+      .then((detail) => !cancelled && setLoaded({ detail, error: null }))
+      .catch((error: unknown) => !cancelled && setLoaded({ detail: null, error }))
+    return () => {
+      cancelled = true
+    }
+  }, [appointmentId])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const d = loaded?.detail
+  // Rendered on <body>, so a card around it cannot clip or move the fixed overlay.
+  return createPortal(
+    <div className="appt-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="appt-modal" role="dialog" aria-modal="true" aria-labelledby="visit-dialog-title">
+        <div className="appt-modal-head">
+          <div>
+            <h3 id="visit-dialog-title">{t('result.viewTitle')}</h3>
+            {d && (
+              <div className="appt-muted">
+                {dateOf(d.start)} · {timeOf(d.start)} - {timeOf(d.end)} · {t('role.doctorPrefix')} {d.doctorName}
+              </div>
+            )}
+          </div>
+          <button type="button" className="appt-modal-close" aria-label={t('common.close')} onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div className="appt-modal-body">
+          {loaded === null && <div className="appt-muted">{t('common.loading')}</div>}
+          {loaded && !d && <div className="appt-error">{errorText(t, loaded.error)}</div>}
+          {d && (
+            <>
+              {d.reason && (
+                <div className="appt-modal-reason">
+                  <div className="appt-fact-label">{t('appt.reason')}</div>
+                  {d.reason}
+                </div>
+              )}
+              <ResultFacts appointment={d} />
+            </>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -304,42 +424,18 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
 
   let right
   if (a.status === 'Completed') {
-    const vt = vitalsText(t, a.vitals)
-    const sections: { label: MessageKey; value: string | null }[] = [
-      { label: 'exam.symptoms', value: a.symptoms },
-      { label: 'exam.vitals', value: vt },
-      { label: 'exam.findings', value: a.findings },
-      { label: 'exam.diagnosis', value: a.diagnosis },
-      { label: 'exam.conclusion', value: a.conclusion },
-      { label: 'exam.advice', value: a.advice },
-      { label: 'exam.reexam', value: a.suggestedReexamDate ? dateOf(a.suggestedReexamDate) : null },
-    ]
     right = (
       <div className="card">
         {justCompleted && <div className="appt-success">{t('exam.completed')}</div>}
         <h2 className="appt-card-title">{t('result.viewTitle')}</h2>
-        <div className="appt-facts">
-          {sections
-            .filter((s) => s.value)
-            .map((s) => (
-              <div key={s.label}>
-                <div className="appt-fact-label">{t(s.label)}</div>
-                <p className="appt-text">{s.value}</p>
-              </div>
-            ))}
-          <div>
-            <div className="appt-fact-label">{t('rx.title')}</div>
-            {a.medicines.length ? (
-              <MedicineList medicines={a.medicines} />
-            ) : (
-              <p className="appt-text appt-muted">{t('rx.none')}</p>
-            )}
-          </div>
-        </div>
+        <ResultFacts appointment={a} />
       </div>
     )
   } else if (a.status === 'Cancelled' || a.status === 'NoShow') {
     right = <div className="card appt-message">{t(a.status === 'NoShow' ? 'exam.noShow' : 'result.cancelled')}</div>
+  } else if (!a.ownVisit) {
+    // Another doctor's visit that is not completed: its draft is not shown.
+    right = <div className="card appt-message">{t('exam.otherPending').replace('{doctor}', a.doctorName)}</div>
   } else if (!a.checkInTime) {
     right = (
       <div className="card">
@@ -489,6 +585,12 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
             <span className={`appt-badge ${badge}`}>{t(badgeKey(badge))}</span>
           </h2>
           <div className="appt-facts">
+            {!a.ownVisit && (
+              <div>
+                <div className="appt-fact-label">{t('appt.visit.doctor')}</div>
+                {a.doctorName}
+              </div>
+            )}
             <div>
               <div className="appt-fact-label">{t('appt.visit.time')}</div>
               {dateOf(a.start)} · {timeOf(a.start)} - {timeOf(a.end)}
@@ -520,6 +622,8 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
 /** Short read-only summary of the medical record (UC-14) to look at while examining. */
 function PatientSummary({ patientId, appointmentId }: { patientId: number; appointmentId: number }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
+  const [openVisit, setOpenVisit] = useState<number | null>(null)
   const [loaded, setLoaded] = useState<{ id: number; record: MedicalRecordSummary | null; error: unknown } | null>(null)
   const current = loaded?.id === patientId ? loaded : null
 
@@ -586,16 +690,30 @@ function PatientSummary({ patientId, appointmentId }: { patientId: number; appoi
           <div className="appt-fact-label">{t('exam.summary.visits')}</div>
           {visits.length ? (
             visits.map((v) => (
-              <div key={v.appointmentId} className="appt-prev-visit">
+              <button
+                key={v.appointmentId}
+                type="button"
+                className="appt-prev-visit"
+                title={t('exam.summary.openVisit')}
+                onClick={() => setOpenVisit(v.appointmentId)}
+              >
                 <div className="appt-muted">
                   {dateOf(v.scheduledStart)} · {t('role.doctorPrefix')} {v.doctorName}
                 </div>
                 <div>{v.conclusion}</div>
-              </div>
+                <span className="appt-prev-more">{t('exam.summary.openVisit')} ›</span>
+              </button>
             ))
           ) : (
             <span className="appt-muted">{t('exam.summary.none')}</span>
           )}
+          <button
+            type="button"
+            className="appt-link"
+            onClick={() => navigate(`/doctor/patients/${patientId}?tab=exam`)}
+          >
+            {t('exam.summary.allResults')} ›
+          </button>
         </div>
       </div>
     )
@@ -605,6 +723,7 @@ function PatientSummary({ patientId, appointmentId }: { patientId: number; appoi
     <div className="card">
       <h2 className="appt-card-title">{t('exam.summary.title')}</h2>
       {body}
+      {openVisit !== null && <VisitResultDialog appointmentId={openVisit} onClose={() => setOpenVisit(null)} />}
     </div>
   )
 }

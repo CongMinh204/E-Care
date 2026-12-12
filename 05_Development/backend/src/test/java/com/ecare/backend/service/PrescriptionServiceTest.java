@@ -70,7 +70,7 @@ class PrescriptionServiceTest {
     @BeforeEach
     void setUp() {
         PatientAccessService accessService = new PatientAccessService(
-                patientRepository, doctorRepository, familyLinkRepository);
+                patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         prescriptionService = new PrescriptionService(
                 prescriptionRepository,
                 prescriptionItemRepository,
@@ -189,12 +189,12 @@ class PrescriptionServiceTest {
     }
 
     @Test
-    void theVisitPrescriptionReplacesAnActivePrescriptionWithTheSameMedicine() {
+    void theResponsibleDoctorsVisitPrescriptionReplacesAnActivePrescriptionWithTheSameMedicine() {
         Patient patient = samplePatient(1, 10);
         Appointment appointment = sampleAppointment(100, patient, "Booked", LocalDateTime.of(2026, 12, 8, 9, 0));
         appointment.setScheduledStart(LocalDateTime.of(2026, 12, 8, 9, 0));
         Doctor examining = new Doctor();
-        examining.setDoctorId(99);
+        examining.setDoctorId(10);
         appointment.setDoctor(examining);
         Prescription old = Prescription.builder().prescriptionId(7).patient(patient).doctorId(10)
                 .startDate(LocalDate.of(2026, 12, 1)).status("Active").build();
@@ -210,6 +210,43 @@ class PrescriptionServiceTest {
 
         assertThat(old.getStatus()).isEqualTo("Cancelled");
         verify(medicationDoseRepository).deleteFutureDoses(eq(7), eq("Pending"), any(LocalDateTime.class));
+    }
+
+    @Test
+    void anotherDoctorCannotReplaceTheResponsibleDoctorsPrescription() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Booked", LocalDateTime.of(2026, 12, 8, 9, 0));
+        appointment.setScheduledStart(LocalDateTime.of(2026, 12, 8, 9, 0));
+        Doctor examining = new Doctor();
+        examining.setDoctorId(99);
+        appointment.setDoctor(examining);
+        Prescription old = Prescription.builder().prescriptionId(7).patient(patient).doctorId(10)
+                .startDate(LocalDate.of(2026, 12, 1)).status("Active").build();
+        PrescriptionItem oldItem = PrescriptionItem.builder().prescription(old).medicineId(1).current(true)
+                .durationDays(30).build();
+        when(prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(1)).thenReturn(List.of(old));
+        when(prescriptionItemRepository.findByPrescriptionPrescriptionId(7)).thenReturn(List.of(oldItem));
+
+        assertThatThrownBy(() -> prescriptionService.createForVisit(301, "127.0.0.1", appointment, "THA",
+                oneMedicine(30).getItems()))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEDICINE_ALREADY_PRESCRIBED);
+        assertThat(old.getStatus()).isEqualTo("Active");
+    }
+
+    @Test
+    void onlyTheResponsibleDoctorStopsAPrescription() {
+        Patient patient = samplePatient(1, 10);
+        Prescription rx = Prescription.builder().prescriptionId(7).patient(patient).doctorId(99)
+                .startDate(LocalDate.of(2026, 12, 1)).status("Active").build();
+        when(prescriptionRepository.findById(7)).thenReturn(Optional.of(rx));
+        when(doctorRepository.findDoctorIdByUserId(301)).thenReturn(Optional.of(99));
+
+        assertThatThrownBy(() -> prescriptionService.stopPrescription(new CurrentActor(301, "Doctor", "127.0.0.1"), 7))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
     }
 
     private static CreatePrescriptionRequest oneMedicine(int days) {

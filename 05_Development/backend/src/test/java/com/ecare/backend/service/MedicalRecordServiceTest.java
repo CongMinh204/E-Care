@@ -58,7 +58,7 @@ class MedicalRecordServiceTest {
     @BeforeEach
     void setUp() {
         PatientAccessService accessService = new PatientAccessService(
-                patientRepository, doctorRepository, familyLinkRepository);
+                patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicalRecordService = new MedicalRecordService(
                 medicalRecordRepository, chronicConditionRepository, accessService,
                 appointmentRepository, auditLogService);
@@ -184,6 +184,35 @@ class MedicalRecordServiceTest {
                 eq(300), eq("VIEW_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("127.0.0.1"));
         verify(auditLogService).record(
                 eq(201), eq("VIEW_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("10.0.0.2"));
+    }
+
+    @Test
+    void theDoctorWhoExaminesThePatientCanViewTheRecord() {
+        Patient patient = samplePatient(1, 10);
+        MedicalRecord record = MedicalRecord.builder().medicalRecordId(50).patient(patient).allergies("Penicillin").build();
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(301)).thenReturn(Optional.of(99));
+        when(appointmentRepository.doctorHasVisitWith(99, 1)).thenReturn(true);
+        when(medicalRecordRepository.findByPatientPatientId(1)).thenReturn(Optional.of(record));
+        when(chronicConditionRepository.findByMedicalRecordMedicalRecordId(50)).thenReturn(List.of());
+        when(appointmentRepository.findRecentAppointments(1)).thenReturn(List.of());
+
+        CurrentActor examining = new CurrentActor(301, "Doctor", "127.0.0.1");
+
+        assertThat(medicalRecordService.getMedicalRecord(examining, 1).allergies()).isEqualTo("Penicillin");
+    }
+
+    @Test
+    void aDoctorWithoutAVisitCannotViewTheRecord() {
+        Patient patient = samplePatient(1, 10);
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(301)).thenReturn(Optional.of(99));
+        when(appointmentRepository.doctorHasVisitWith(99, 1)).thenReturn(false);
+
+        assertThatThrownBy(() -> medicalRecordService.getMedicalRecord(new CurrentActor(301, "Doctor", "127.0.0.1"), 1))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
     }
 
     @Test
