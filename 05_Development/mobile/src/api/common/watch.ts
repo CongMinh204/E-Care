@@ -15,8 +15,29 @@ export type LiveAlert = {
   note: string | null
 }
 
+export type MinuteSample = {
+  t: number
+  bpm: number
+  spo2: number
+}
+
+export type LastMinuteHeartRate = {
+  max: number | null
+  min: number | null
+  samples: MinuteSample[]
+}
+
 export type Dashboard = {
-  patient: { patientId: number; patientCode: string; name: string; initials: string; age: number | null; phone: string | null }
+  patient: {
+    patientId: number
+    patientCode: string
+    name: string
+    initials: string
+    age: number | null
+    phone: string | null
+  }
+  doctorName?: string | null
+  doctorPhone?: string | null
   online: boolean
   fingerOn: boolean
   updatedAt: number | null
@@ -28,6 +49,7 @@ export type Dashboard = {
   help: boolean
   openAlert: LiveAlert | null
   openAlertCount: number
+  lastMinuteHr?: LastMinuteHeartRate
 }
 
 export type Point = { t: number; v: number }

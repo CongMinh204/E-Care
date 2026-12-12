@@ -2,7 +2,7 @@
 // The address comes from EXPO_PUBLIC_API_URL (see .env.example). On a real phone use the
 // computer's LAN address (for example http://192.168.1.10:8080), not localhost.
 
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://172.20.10.4:8080').replace(/\/$/, '')
 
 /** Shared response envelope of the back end. */
 interface ApiResponse<T> {

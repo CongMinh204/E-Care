@@ -1,5 +1,3 @@
-// Temporary in-memory store of the watch board readings and its alerts (lost on restart).
-
 package com.ecare.backend.service;
 
 import org.springframework.stereotype.Component;
@@ -16,14 +14,18 @@ import java.util.concurrent.atomic.AtomicLong;
 public class LiveStore {
     public record Sample(long t, int bpm, int spo2) {}
 
-    private static final long SAMPLE_EVERY_MS = 30_000;       // one point every 30 s
-    private static final int MAX_SAMPLES = 2880;              // = 24 hours
+    private static final long SAMPLE_EVERY_MS = 30_000;          // one point every 30 s (24h chart)
+    private static final int MAX_SAMPLES = 2880;                 // = 24 hours
+    private static final int MAX_RECENT_SAMPLES = 30;            // 30 latest readings, kept even when finger is off
+    private static final long RECENT_SAMPLE_EVERY_MS = 2_000;    // up to 1 sample / 2 sec while measuring
 
     private volatile LiveVitals latest;
     private final Deque<Sample> history = new ArrayDeque<>();
+    private final Deque<Sample> recentHistory = new ArrayDeque<>();
     private final List<LiveAlert> alerts = new CopyOnWriteArrayList<>();
     private final AtomicLong seq = new AtomicLong(1);
     private long lastSampleAt = 0;
+    private long lastRecentSampleAt = 0;
     private int hrHighCount = 0, spo2LowCount = 0;
 
     public LiveVitals latest() { return latest; }
@@ -34,12 +36,30 @@ public class LiveStore {
     }
     public synchronized List<Sample> history() { return new ArrayList<>(history); }
 
+    /** Returns up to the 30 most recent readings; never prunes by elapsed time when finger is removed. */
+    public synchronized List<Sample> lastMinuteHistory() {
+        return new ArrayList<>(recentHistory);
+    }
+
     public synchronized void onData(LiveVitals v) {
         latest = v;
-        boolean valid = v.finger() && v.bpm() > 0 && v.spo2() > 0;
-        if (!valid) { hrHighCount = 0; spo2LowCount = 0; return; }
-
         long now = v.receivedAt();
+
+        boolean valid = v.finger() && v.bpm() > 0 && v.spo2() > 0;
+        if (!valid) {
+            hrHighCount = 0;
+            spo2LowCount = 0;
+            return;
+        }
+
+        if (now - lastRecentSampleAt >= RECENT_SAMPLE_EVERY_MS) {
+            lastRecentSampleAt = now;
+            recentHistory.addLast(new Sample(now, v.bpm(), v.spo2()));
+            while (recentHistory.size() > MAX_RECENT_SAMPLES) {
+                recentHistory.removeFirst();
+            }
+        }
+
         if (now - lastSampleAt >= SAMPLE_EVERY_MS) {
             lastSampleAt = now;
             history.addLast(new Sample(now, v.bpm(), v.spo2()));

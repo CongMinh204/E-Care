@@ -8,6 +8,9 @@ export type DoctorPatient = PatientRef & {
   gender: 'Nữ' | 'Nam'
   age: number | null
   doctor: string
+  phone: string | null
+  relativeName: string | null
+  relativePhone: string | null
   /** Open alerts of the watch; 0 when the patient has no watch. */
   openAlerts: number
 }
@@ -48,6 +51,27 @@ interface PatientSummaryDto {
   fullName: string
   dateOfBirth: string | null
   gender: string | null
+  phone?: string | null
+  phoneNumber?: string | null
+  patientPhone?: string | null
+  contactPhone?: string | null
+  emergencyContact?: string | null
+  emergency_contact?: string | null
+  relativeName?: string | null
+  relativeFullName?: string | null
+  familyMemberName?: string | null
+  family_member_name?: string | null
+  emergencyContactName?: string | null
+  guardianName?: string | null
+  relativePhone?: string | null
+  relative_phone?: string | null
+  familyPhone?: string | null
+  family_phone?: string | null
+  familyMemberPhone?: string | null
+  family_member_phone?: string | null
+  emergencyPhone?: string | null
+  emergencyContactPhone?: string | null
+  guardianPhone?: string | null
 }
 interface PatientProfileDto extends PatientSummaryDto {
   responsibleDoctorName: string | null
@@ -96,6 +120,18 @@ function genderOf(gender: string | null): 'Nữ' | 'Nam' {
   return g.startsWith('f') || g === 'nữ' || g === 'nu' ? 'Nữ' : 'Nam'
 }
 
+function cleanText(value?: string | null): string | null {
+  const trimmed = (value ?? '').trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+function extractPhone(value?: string | null): string | null {
+  const trimmed = (value ?? '').trim()
+  if (!trimmed) return null
+  const match = trimmed.match(/(\+?\d[\d\s.-]{6,15}\d|\d{3,15})/)
+  return match ? match[1].replace(/[\s.-]/g, '') : trimmed
+}
+
 /** The watch dashboard, or null when the watch is not assigned or belongs to a patient the caller cannot see. */
 async function watchDashboard(): Promise<WatchDashboardDto | null> {
   try {
@@ -113,6 +149,28 @@ const toDoctorPatient = (p: PatientSummaryDto, doctor: string, openAlerts: numbe
   gender: genderOf(p.gender),
   age: ageOf(p.dateOfBirth),
   doctor,
+  phone: cleanText(p.phone ?? p.phoneNumber ?? p.patientPhone ?? p.contactPhone),
+  relativeName: cleanText(
+    p.relativeName ??
+      p.relativeFullName ??
+      p.familyMemberName ??
+      p.family_member_name ??
+      p.emergencyContactName ??
+      p.guardianName,
+  ),
+  relativePhone: extractPhone(
+    p.relativePhone ??
+      p.relative_phone ??
+      p.familyPhone ??
+      p.family_phone ??
+      p.familyMemberPhone ??
+      p.family_member_phone ??
+      p.emergencyPhone ??
+      p.emergencyContactPhone ??
+      p.guardianPhone ??
+      p.emergencyContact ??
+      p.emergency_contact,
+  ),
   openAlerts,
 })
 

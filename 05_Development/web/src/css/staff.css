@@ -110,3 +110,5 @@
 .st-pg:hover:not(:disabled):not(.st-pg--on) { background: var(--st-soft); }
 .st-pg--on { background: var(--st-blue); border-color: var(--st-blue); color: #fff; }
 .st-pg:disabled { opacity: .45; cursor: not-allowed; }
+/* Multi-line input in the account form */
+.st-textarea { height: auto; padding: 10px 12px; font-family: inherit; resize: vertical; }

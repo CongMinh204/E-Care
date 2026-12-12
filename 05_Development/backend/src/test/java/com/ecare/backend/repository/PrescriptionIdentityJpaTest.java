@@ -100,6 +100,7 @@ class PrescriptionIdentityJpaTest {
         User user = new User();
         user.setFullName(name);
         user.setPhone(phone);
+        user.setCccd("00" + phone); // required since V7; unique like the phone
         user.setPasswordHash("unused-test-hash");
         user.setRole(role);
         user.setStatus(UserStatus.Active);

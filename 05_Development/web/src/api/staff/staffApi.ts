@@ -1,10 +1,13 @@
-// Data for the staff alert, symptom catalog and device screens.
+// Data for the staff patient, alert, symptom catalog and device screens.
 // Alerts and patients come from the back end (/api/v1/watch/alerts, /api/v1/patients).
 // The symptom catalog (UC-53) and devices (UC-35) have no API yet: they use SAMPLE DATA kept in memory
 // (lost on reload). Replace the bodies of those functions when the API exists, keeping the return types.
 import { ApiError, apiRequest } from '../client'
+import { doctorApi, type DoctorPatient, type VitalReading } from '../doctor/doctorApi'
 
 export type PatientRef = { id: string; name: string; code: string };
+export type StaffPatient = DoctorPatient;
+export type { VitalReading };
 
 // ---------- Alerts ----------
 export type Severity = 'CRITICAL' | 'WARNING';
@@ -50,6 +53,18 @@ interface LiveAlertDto {
   status: AlertStatus
   createdAt: string
 }
+interface StaffPatientProfileDto {
+  patientId: number
+  patientCode: string
+  fullName: string
+  dateOfBirth: string | null
+  gender: string | null
+  responsibleDoctorName?: string | null
+  phone?: string | null
+  relativeName?: string | null
+  relativePhone?: string | null
+  emergencyContact?: string | null
+}
 
 // ---------- SAMPLE DATA (no API yet) ----------
 const at = (daysAgo: number, h: number, m: number): string => {
@@ -81,6 +96,43 @@ let devices: Device[] = [
 
 const wait = <T,>(v: T): Promise<T> => new Promise(res => setTimeout(() => res(v), 150));
 
+function ageOf(dateOfBirth: string | null): number | null {
+  if (!dateOfBirth) return null
+  const dob = new Date(dateOfBirth)
+  if (Number.isNaN(dob.getTime())) return null
+  const now = new Date()
+  let age = now.getFullYear() - dob.getFullYear()
+  if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) {
+    age--
+  }
+  return age
+}
+
+function genderOf(gender: string | null): 'Nữ' | 'Nam' {
+  const g = (gender ?? '').trim().toLowerCase()
+  return g.startsWith('f') || g === 'nữ' || g === 'nu' ? 'Nữ' : 'Nam'
+}
+
+function cleanText(v?: string | null): string | null {
+  const s = (v ?? '').trim()
+  return s.length > 0 ? s : null
+}
+
+function toStaffPatient(p: StaffPatientProfileDto): StaffPatient {
+  return {
+    id: String(p.patientId),
+    name: p.fullName,
+    code: p.patientCode,
+    gender: genderOf(p.gender),
+    age: ageOf(p.dateOfBirth),
+    doctor: p.responsibleDoctorName ?? '',
+    phone: cleanText(p.phone),
+    relativeName: cleanText(p.relativeName),
+    relativePhone: cleanText(p.relativePhone ?? p.emergencyContact),
+    openAlerts: 0,
+  }
+}
+
 export const staffApi = {
   /** UC-39: alerts of the watch with the patient and the responsible doctor. */
   async listAlerts(): Promise<StaffAlert[]> {
@@ -103,9 +155,20 @@ export const staffApi = {
   },
 
   /** UC-12: every patient of the center. */
-  async listPatients(): Promise<PatientRef[]> {
-    const list = await apiRequest<{ patientId: number; fullName: string; patientCode: string }[]>('/api/v1/patients')
-    return list.map((p) => ({ id: String(p.patientId), name: p.fullName, code: p.patientCode }))
+  async listPatients(): Promise<StaffPatient[]> {
+    const list = await apiRequest<StaffPatientProfileDto[]>('/api/v1/patients')
+    return list.map(toStaffPatient)
+  },
+
+  /** Chi tiết hồ sơ một bệnh nhân cho màn hình chi tiết bên staff. */
+  async getPatient(id: string): Promise<StaffPatient> {
+    const p = await apiRequest<StaffPatientProfileDto>(`/api/v1/patients/${encodeURIComponent(id)}`)
+    return toStaffPatient(p)
+  },
+
+  /** Chỉ số sinh tồn 24h & lần đo gần nhất cho màn hình chi tiết bệnh nhân bên staff. */
+  async listVitals(patientId: string): Promise<VitalReading[]> {
+    return doctorApi.listVitals(patientId)
   },
 
   listSymptoms: (): Promise<SymptomItem[]> => wait(symptoms.map(s => ({ ...s }))),

@@ -1,4 +1,4 @@
-import type { LoginResponse, UserInfo } from '../../types/auth'
+import type { LoginResponse, Profile, UserInfo } from '../../types/auth'
 import { apiRequest } from '../client'
 
 /** UC-01 Login. identifier = phone number or email. */
@@ -12,6 +12,16 @@ export function login(identifier: string, password: string): Promise<LoginRespon
 
 export function fetchCurrentUser(): Promise<UserInfo> {
   return apiRequest<UserInfo>('/api/v1/auth/me')
+}
+
+/** UC-05: the account and the details of the role, for the profile screen. */
+export function fetchProfile(): Promise<Profile> {
+  return apiRequest<Profile>('/api/v1/auth/me/profile')
+}
+
+/** UC-05 Update Personal Profile: changes the full name (and the bio of a Doctor). Returns the saved profile. */
+export function updateProfile(fullName: string, bio?: string): Promise<Profile> {
+  return apiRequest<Profile>('/api/v1/auth/me/profile', { method: 'PUT', body: { fullName, bio } })
 }
 
 /** UC-02 Logout (the back end only writes the audit log; the app deletes the token). */

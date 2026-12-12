@@ -46,6 +46,13 @@ ecare:
     # (everyone must log in again after a restart). Never write the real secret in this file.
     secret: ${ECARE_JWT_SECRET:}
     expiration-minutes: ${ECARE_JWT_EXPIRATION_MINUTES:480}
+  serial:
+    # Reads the watch board on a serial port. Off by default: set ECARE_SERIAL_ENABLED=true on the machine
+    # that has the board, and ECARE_SERIAL_PORT if it is not COM6.
+    enabled: ${ECARE_SERIAL_ENABLED:false}
+    port: ${ECARE_SERIAL_PORT:COM6}
+    baud: 115200
+    device-uid: ${ECARE_SERIAL_DEVICE_UID:WATCH-COM6-01}
   cors:
     # Web apps allowed to call the API (comma separated). Default: the Vite dev server.
     allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173}

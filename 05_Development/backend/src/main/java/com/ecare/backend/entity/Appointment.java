@@ -52,7 +52,7 @@ public class Appointment {
     @Column(name = "scheduled_end", nullable = false)
     private LocalDateTime scheduledEnd;
 
-    // Reason for the visit written when booking (V7 migration); optional.
+    // Reason for the visit written when booking (V8 migration); optional.
     @Size(max = 500)
     @Nationalized
     @Column(name = "reason", length = 500)
@@ -62,11 +62,11 @@ public class Appointment {
     @Column(name = "check_in_time")
     private LocalDateTime checkInTime;
 
-    // Number in the doctor's queue of the day, given at check-in (V8 migration).
+    // Number in the doctor's queue of the day, given at check-in (V9 migration).
     @Column(name = "queue_number")
     private Integer queueNumber;
 
-    // When the doctor called the patient in (V8); null while the patient waits.
+    // When the doctor called the patient in (V9); null while the patient waits.
     @Column(name = "exam_started_at")
     private LocalDateTime examStartedAt;
 
@@ -76,7 +76,7 @@ public class Appointment {
     @Column(name = "status", nullable = false, length = 30)
     private String status;
 
-    // Exam note (V8): symptoms and history, clinical findings, diagnosis, conclusion/plan, advice.
+    // Exam note (V9): symptoms and history, clinical findings, diagnosis, conclusion/plan, advice.
     @Nationalized
     @Column(name = "symptoms", columnDefinition = "nvarchar(max)")
     private String symptoms;
