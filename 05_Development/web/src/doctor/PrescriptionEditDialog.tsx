@@ -31,7 +31,7 @@ export function PrescriptionEditDialog({ patientId, prescriptionId, onClose, onS
   const [catalogRetry, setCatalogRetry] = useState(0)
   const [header, setHeader] = useState<Omit<UpdatePrescriptionRequest, 'items'>>({ startDate: '' })
   const [items, setItems] = useState<PrescriptionItemDraft[]>([])
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const [expandedKey, setExpandedKey] = useState<number | null>(null)
   const [dirty, setDirty] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -100,7 +100,7 @@ export function PrescriptionEditDialog({ patientId, prescriptionId, onClose, onS
     const invalid = event.currentTarget.querySelector<HTMLInputElement | HTMLTextAreaElement>('input:invalid, textarea:invalid')
     if (invalid) {
       const editor = invalid.closest<HTMLElement>('[data-item-key]')
-      if (editor) setExpanded(previous => new Set(previous).add(Number(editor.dataset.itemKey)))
+      if (editor) setExpandedKey(Number(editor.dataset.itemKey))
       requestAnimationFrame(() => { if (alive.current) invalid.reportValidity() })
       return
     }
@@ -109,7 +109,7 @@ export function PrescriptionEditDialog({ patientId, prescriptionId, onClose, onS
       body = buildPrescriptionUpdate(header, items, medicines)
     } catch (err) {
       if (err instanceof PrescriptionItemDraftError) {
-        setExpanded(previous => new Set(previous).add(err.itemKey))
+        setExpandedKey(err.itemKey)
         requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>(
           `[data-item-key="${err.itemKey}"] [data-field="${err.field}"]`)?.focus())
       }
@@ -131,10 +131,12 @@ export function PrescriptionEditDialog({ patientId, prescriptionId, onClose, onS
           const fields = Object.keys(err.fieldErrors).map(field => /^items\[(\d+)]\.(\w+)$/.exec(field))
             .filter(match => match !== null).map(match => ({ key: items[Number(match[1])]?.key, field: match[2] }))
             .filter(row => row.key !== undefined)
-          setExpanded(previous => new Set([...previous, ...fields.map(row => row.key!)]))
           const first = fields[0]
-          if (first) requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>(
-            `[data-item-key="${first.key}"] [data-field="${first.field}"]`)?.focus())
+          if (first) {
+            setExpandedKey(first.key!)
+            requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>(
+              `[data-item-key="${first.key}"] [data-field="${first.field}"]`)?.focus())
+          }
         }
       }
     } finally {
@@ -162,6 +164,7 @@ export function PrescriptionEditDialog({ patientId, prescriptionId, onClose, onS
     </div> : !prescription ? <p>Đang tải đơn thuốc...</p> : prescription.status !== 'Active' ? (
       <p role="alert" className="dr-rx-error">Đơn thuốc không còn ở trạng thái đang dùng, không thể sửa.</p>
     ) : <form onSubmit={save} noValidate>
+      <div className="dr-rx-edit-scroll">
       {catalogError ? <div role="alert" className="dr-rx-error">
         <p>Không tải được danh mục thuốc. {errorMessage(t, catalogError)}</p>
         <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
@@ -178,31 +181,35 @@ export function PrescriptionEditDialog({ patientId, prescriptionId, onClose, onS
           <label className="dr-rx-field">Ngày kết thúc (tự tính)
             <input type="date" className="dr-input" readOnly value={endDate} /></label>
         </div>
-        {items.map((item, index) => <PrescriptionItemEditor key={item.key} item={item} index={index}
+        <div className="dr-rx-edit-medicines-head">
+          <h3>Thuốc trong đơn <span className="dr-rx-count">{items.length}</span></h3>
+          <button type="button" className="dr-link-btn dr-rx-add" onClick={() => {
+            const key = nextKey.current++
+            setItems(previous => [...previous, { key, medicineId: null, medicineName: '',
+              dosage: '', unit: '', scheduleTimes: '', durationDays: '7', instructions: '' }])
+            setDirty(true)
+            setExpandedKey(key)
+          }}><span aria-hidden="true">＋</span> Thêm thuốc</button>
+        </div>
+        <table className="dr-rx-edit-table" aria-label="Thuốc trong đơn">
+          <colgroup><col className="dr-rx-edit-col-number" /><col /><col className="dr-rx-edit-col-action" /></colgroup>
+          <thead><tr><th scope="col">STT</th><th scope="col">Tên thuốc</th><th scope="col">Sửa</th></tr></thead>
+          {items.map((item, index) => <PrescriptionItemEditor key={item.key} item={item} index={index}
           original={prescription.items.find(row => row.itemId === item.itemId)} medicines={medicines}
-          expanded={expanded.has(item.key)} disabled={busy || discarding} canRemove={items.length > 1}
-          onToggle={() => setExpanded(previous => {
-            const next = new Set(previous)
-            if (next.has(item.key)) next.delete(item.key)
-            else next.add(item.key)
-            return next
-          })}
+          expanded={expandedKey === item.key} disabled={busy || discarding} canRemove={items.length > 1}
+          onToggle={() => setExpandedKey(previous => previous === item.key ? null : item.key)}
           onChange={patch => changeItem(item.key, patch)} onRemove={() => {
-            setItems(previous => previous.filter(row => row.key !== item.key)); setDirty(true)
+            setItems(previous => previous.filter(row => row.key !== item.key))
+            setExpandedKey(previous => previous === item.key ? null : previous)
+            setDirty(true)
           }} />)}
-        <button type="button" className="dr-btn dr-btn--soft dr-rx-add" onClick={() => {
-          const key = nextKey.current++
-          setItems(previous => [...previous, { key, medicineId: null, medicineName: '',
-            dosage: '', unit: '', scheduleTimes: '', durationDays: '7', instructions: '' }])
-          setDirty(true)
-          setExpanded(previous => new Set(previous).add(key))
-        }}>Thêm thuốc</button>
+        </table>
         <div className="dr-rx-field"><label htmlFor="rx-edit-note">Ghi chú đơn thuốc</label>
           <textarea id="rx-edit-note" className="dr-textarea" value={header.notes ?? ''}
             onChange={event => changeHeader('notes', event.target.value)} /></div>
       </fieldset>
-      <p className="dr-rx-muted">Chỉ cập nhật các cữ chờ uống trong tương lai; giữ nguyên lịch sử đã uống và bỏ lỡ.</p>
       {error && <p role="alert" className="dr-rx-error">{error}</p>}
+      </div>
       <div className="dr-rx-dialog-actions">
         <button type="button" className="dr-btn dr-btn--soft" disabled={busy} onClick={requestClose}>Hủy</button>
         <button type="submit" className="dr-btn" disabled={busy || discarding || !medicines || Boolean(catalogError)}>

@@ -58,9 +58,11 @@ export function MedicinePicker({ id, value, medicines, disabled, onChange }: Pro
   function show(index: number) {
     const bounds = root.current?.getBoundingClientRect()
     const dialog = root.current?.closest('dialog')?.getBoundingClientRect()
+    const scroll = root.current?.closest('.dr-rx-edit-scroll')?.getBoundingClientRect()
     if (bounds) {
-      const above = bounds.top - Math.max(8, (dialog?.top ?? 0) + 8) - 4
-      const below = Math.min(innerHeight - 8, (dialog?.bottom ?? innerHeight) - 8) - bounds.bottom - 4
+      const above = bounds.top - Math.max(8, (dialog?.top ?? 0) + 8, scroll?.top ?? 0) - 4
+      const below = Math.min(innerHeight - 8, (dialog?.bottom ?? innerHeight) - 8,
+        scroll?.bottom ?? innerHeight) - bounds.bottom - 4
       const up = below < Math.min(264, innerHeight * .4) && above > below
       setPosition({ up, maxHeight: Math.max(44, Math.min(264, innerHeight * .4, up ? above : below)) })
     }

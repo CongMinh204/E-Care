@@ -216,15 +216,16 @@ async (browserPage) => {
     await modal.getByRole('button', { name: 'Thử lại danh mục', exact: true }).waitFor();
     check(await modal.locator('.dr-rx-item-toggle').count() === 2
       && await modal.locator('.dr-rx-item-toggle[aria-expanded="true"]').count() === 0,
-    'Every existing medicine initially opens as an independent collapsed summary');
+    'Every existing medicine initially appears as a collapsed table row');
     check(!(await modal.getByLabel('Chẩn đoán', { exact: true }).isEditable())
       && !(await modal.getByLabel('Ngày bắt đầu', { exact: true }).isEditable())
       && !(await modal.getByLabel('Ngày kết thúc (tự tính)', { exact: true }).isEditable()),
     'Diagnosis, started course date and derived end date cannot be edited');
     await modal.locator('.dr-rx-item-toggle').first().click();
-    check(!(await modal.getByLabel('Tên thuốc', { exact: true }).first().isEditable())
+    check(await modal.getByRole('combobox', { name: 'Tên thuốc', exact: true }).count() === 0
+      && (await modal.locator('.dr-rx-item-name').first().innerText()).includes('Amlodipine 5mg')
       && !(await modal.getByLabel('Đơn vị', { exact: true }).first().isEditable()),
-    'The existing catalog medicine name and original unit are read-only');
+    'The catalog medicine is displayed once in its row and its original unit is read-only');
     check(await modal.getByText('Tên thuốc và đơn vị đã kê được giữ cố định', { exact: true }).count() === 0,
       'The unwanted locked-name/unit helper sentence is absent');
     const instructions = modal.getByLabel('Hướng dẫn dùng thuốc', { exact: true }).first();
@@ -234,9 +235,11 @@ async (browserPage) => {
     }), 'Instructions have a fixed-height internally scrollable textarea with no resize handle');
     await modal.locator('.dr-rx-item-toggle').nth(1).focus();
     await page.keyboard.press('Enter');
-    check(await modal.locator('.dr-rx-item-toggle[aria-expanded="true"]').count() === 2,
-      'Keyboard toggles open multiple medicines independently');
+    check(await modal.locator('.dr-rx-item-toggle[aria-expanded="true"]').count() === 1
+      && await modal.locator('.dr-rx-item-toggle').first().getAttribute('aria-expanded') === 'false',
+      'Keyboard opening another medicine closes the previous editor');
     await modal.locator('.dr-rx-item-toggle').nth(1).click();
+    await modal.locator('.dr-rx-item-toggle').first().click();
     await modal.getByLabel('Ghi chú đơn thuốc', { exact: true }).fill('Giữ bản nháp khi lỗi');
     check(await modal.getByRole('button', { name: 'Lưu thay đổi', exact: true }).isDisabled(),
       'A catalog failure is explicit and cannot save guessed medicine identities');
@@ -256,10 +259,10 @@ async (browserPage) => {
       'Extending the longest medicine immediately updates the inclusive prescription end date');
     await modal.getByLabel('Số ngày dùng', { exact: true }).first().fill('7');
     await modal.locator('.dr-rx-item-toggle').first().click();
-    const editedSummary = await modal.locator('.dr-rx-item-toggle').first().innerText();
-    check(editedSummary.includes('1/2 mg/lần') && editedSummary.includes('06:45 & 22:10')
-      && editedSummary.includes('7 ngày') && editedSummary.includes('Đã chỉnh sửa'),
-    'Collapsed summary reflects the actual edited dosage, times, duration and dirty state');
+    const editedSummary = await modal.locator('.dr-rx-item-row').first().innerText();
+    check(editedSummary.includes('Amlodipine 5mg') && editedSummary.includes('Đã chỉnh sửa')
+      && !editedSummary.includes('/lần') && !editedSummary.includes('06:45') && !editedSummary.includes('7 ngày'),
+    'Collapsed medicine heading keeps its name and dirty state without a dosage summary');
     await modal.locator('.dr-rx-item-toggle').first().click();
     check(await modal.getByLabel('Liều mỗi lần', { exact: true }).first().inputValue() === '1/2',
       'Collapsing and reopening a medicine preserves its entered draft');
@@ -450,7 +453,7 @@ async (browserPage) => {
     await modal.getByRole('listbox').waitFor({ state: 'hidden' });
     check(await modal.isVisible(), 'Resizing closes the picker safely instead of leaving a clipped popup');
     await modal.getByLabel('Tên thuốc', { exact: true }).first().click();
-    await modal.evaluate(el => el.scrollTop += 20);
+    await modal.locator('.dr-rx-edit-scroll').evaluate(el => el.scrollTop += 20);
     await modal.getByRole('listbox').waitFor({ state: 'hidden' });
     check(await modal.isVisible(), 'Scrolling the surrounding dialog closes its anchored picker');
     await page.setViewportSize({ width: 1440, height: 1100 });
