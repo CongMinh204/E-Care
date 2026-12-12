@@ -7,7 +7,7 @@ import {
   type MedicationAdherence, type MedicationDose, type Prescription,
 } from '../api/common/medication'
 import { Card } from '../components/Card'
-import { datePart, dayMonth, timePart } from '../components/dates'
+import { datePart, timePart } from '../components/dates'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import type { MedicationRoutes } from './MedicationScreen'
@@ -22,9 +22,14 @@ function lastDay(start: string, days: number) {
 
 export function PrescriptionScreen() {
   const { patientId } = useRoute<RouteProp<MedicationRoutes, 'Prescriptions'>>().params
+  return <PrescriptionDetails patientId={patientId} />
+}
+
+export function PrescriptionDetails({ patientId, family = false }: { patientId: number, family?: boolean }) {
+  const [days, setDays] = useState(7)
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
-  const [adherence, setAdherence] = useState<MedicationAdherence | null>(null)
-  const [missed, setMissed] = useState<MedicationDose[]>([])
+  const [adherence, setAdherence] = useState<(MedicationAdherence & { days: number }) | null>(null)
+  const [doses, setDoses] = useState<MedicationDose[]>([])
   const [expanded, setExpanded] = useState<number | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -38,12 +43,11 @@ export function PrescriptionScreen() {
     async function load() {
       const id = ++request
       day = datePart(new Date(Date.now() + 7 * 3600000).toISOString())
-      const from = datePart(new Date(Date.parse(day) - 6 * 86400000).toISOString()) + 'T00:00:00'
+      const from = datePart(new Date(Date.parse(day) - (days - 1) * 86400000).toISOString()) + 'T00:00:00'
       const to = day + 'T23:59:59'
       setError(false)
-      setAdherence(null)
       try {
-        const [orders, report, doses] = await Promise.all([
+        const [orders, report, schedule] = await Promise.all([
           fetchPrescriptions(patientId),
           fetchMedicationAdherence(patientId, from, to),
           fetchMedicationDoses(patientId, from, to),
@@ -51,10 +55,13 @@ export function PrescriptionScreen() {
         if (id !== request) return
         setToday(day)
         setPrescriptions(orders)
-        setMissed(doses.filter(dose => dose.status === 'Missed'))
-        setAdherence(report)
+        setDoses(schedule)
+        setAdherence({ ...report, days })
       } catch {
-        if (id === request) setError(true)
+        if (id === request) {
+          setAdherence(null)
+          setError(true)
+        }
       }
     }
     void load()
@@ -69,7 +76,7 @@ export function PrescriptionScreen() {
       clearInterval(timer)
       subscription.remove()
     }
-  }, [focused, patientId, attempt])
+  }, [focused, patientId, attempt, days])
 
   if (error) return (
     <View style={styles.center}>
@@ -79,6 +86,8 @@ export function PrescriptionScreen() {
   )
   if (!adherence) return <ActivityIndicator style={styles.center} color={colors.primary} />
 
+  const missed = doses.filter(dose => dose.status === 'Missed')
+  const todayDoses = doses.filter(dose => datePart(dose.scheduledAt) === today)
   const completed = adherence.takenDoses + adherence.missedDoses
   const orders = prescriptions.map(order => {
     const items = order.items.filter(item => item.current)
@@ -127,15 +136,28 @@ export function PrescriptionScreen() {
         </Card>
       ))}
       <Card style={styles.card}>
-        <Text style={styles.name}>Tuân thủ uống thuốc 7 ngày qua</Text>
-        {completed === 0 ? <Text style={styles.detail}>Chưa có liều đã uống hoặc quên uống.</Text> : (
+        <Text style={styles.name}>Tuân thủ uống thuốc {days} ngày qua</Text>
+        {family && (
+          <View style={styles.periods}>
+            {[7, 30].map(period => (
+              <Pressable key={period} accessibilityRole="button" accessibilityState={{ selected: days === period }}
+                style={[styles.period, days === period && styles.selected]} onPress={() => setDays(period)}>
+                <Text style={[styles.periodText, days === period && styles.selectedText]}>{period} ngày</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {adherence.days !== days ? <ActivityIndicator color={colors.primary} /> :
+          completed === 0 ? <Text style={styles.detail}>Chưa có liều đã uống hoặc quên uống.</Text> : (
           <>
             <View style={styles.row}>
               <Text style={styles.rate}>{Math.round(adherence.adherenceRate)}%</Text>
               <Text style={styles.detail}>{adherence.takenDoses}/{completed} liều đã uống</Text>
             </View>
             <View style={styles.track}><View style={{ backgroundColor: colors.success, width: `${adherence.adherenceRate}%`, height: 8 }} /></View>
-            {missed.length > 0 && <Text style={styles.detail}>Quên uống {missed.length} liều </Text>}
+            {missed.length > 0 && (
+              <Text style={styles.detail}>Quên uống {missed.length} liều</Text>
+            )}
           </>
         )}
       </Card>
@@ -157,11 +179,47 @@ export function PrescriptionScreen() {
           })}
         </Card>
       )}
+      {family && (
+        <Card style={styles.card}>
+          <Text style={styles.name}>Hôm nay</Text>
+          {todayDoses.length === 0 && <Text style={styles.detail}>Hôm nay không có lịch uống thuốc.</Text>}
+          {todayDoses.map(dose => {
+            const taken = dose.status === 'Taken'
+            const missed = dose.status === 'Missed'
+            const statusStyle = taken ? styles.success : missed ? styles.danger : styles.pending
+            return (
+              <View key={dose.doseId} style={styles.dose}>
+                <View style={[styles.statusIcon, { backgroundColor: statusStyle.backgroundColor }]}>
+                  <MaterialCommunityIcons name={taken ? 'check' : missed ? 'close' : 'clock-outline'}
+                    color={statusStyle.color} size={18} />
+                </View>
+                <View style={styles.info}>
+                  <Text style={styles.name}>{timePart(dose.scheduledAt)}</Text>
+                  {!!dose.viName?.trim() && <Text style={styles.doseLabel}>{dose.viName.trim()}</Text>}
+                  <Text style={styles.detail}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
+                </View>
+                <Text style={[styles.badge, statusStyle]}>● {taken ? 'Đã uống' : missed ? 'Quên uống' : 'Chờ uống'}</Text>
+              </View>
+            )
+          })}
+        </Card>
+      )}
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
+  periods: { flexDirection: 'row', padding: 3, backgroundColor: colors.background, borderRadius: radius.md },
+  period: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: radius.md },
+  periodText: { color: colors.text, fontWeight: '600', fontSize: 15 },
+  selected: { backgroundColor: colors.primary },
+  selectedText: { color: colors.textOnPrimary },
+  dose: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  doseLabel: { fontSize: 15, color: colors.text, fontWeight: '600' },
+  statusIcon: { borderRadius: 16, padding: 6 },
+  success: { color: '#11673E', backgroundColor: colors.successSoft },
+  danger: { color: '#AB2929', backgroundColor: colors.dangerSoft },
+  pending: { color: '#884500', backgroundColor: '#FFF0DB' },
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, justifyContent: 'center', padding: 20, gap: 14 },
   content: { padding: 14, gap: 12, paddingBottom: 32 },
