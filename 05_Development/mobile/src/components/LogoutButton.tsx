@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
-import { Pressable, StyleSheet } from 'react-native'
+import { Alert, Pressable, StyleSheet } from 'react-native'
 import { useAuth } from '../auth/auth-context'
-import { useI18n } from '../i18n/context'
 import { colors, radius } from './theme'
 
 /**
@@ -9,13 +8,15 @@ import { colors, radius } from './theme'
  * (temporary place until the Profile screen is built).
  */
 export function LogoutButton() {
-  const { t } = useI18n()
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('common.logout')}
-      onPress={logout}
+      accessibilityLabel="Đăng xuất"
+      onPress={() => Alert.alert(user?.fullName ?? 'Tài khoản', 'Xác nhận đăng xuất?', [
+        { text: 'Hủy', style: 'cancel' },
+        { text: 'Đăng xuất', style: 'destructive', onPress: logout },
+      ])}
       hitSlop={8}
       style={styles.button}
     >

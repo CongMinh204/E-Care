@@ -166,22 +166,25 @@ export default function ElderlyHomeScreen({ navigation }: any) {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.blue }}>
       <ScrollView style={{ backgroundColor: C.bg }}>
         <View style={styles.header}>
-          <TouchableOpacity style={styles.avatar} accessibilityRole="button" accessibilityLabel="Tài khoản và đăng xuất"
-            onPress={() => Alert.alert(user?.fullName ?? 'Tài khoản', 'Xác nhận đăng xuất?', [
-              { text: 'Hủy', style: 'cancel' },
-              { text: 'Đăng xuất', style: 'destructive', onPress: logout },
-            ])}>
+          <View style={styles.avatar}>
             <Text style={styles.initials}>{initials?.toUpperCase()}</Text>
-          </TouchableOpacity>
+          </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.greeting}>{greeting}</Text>
             <Text style={styles.date}>{weekdays[isoWeekday(today)]}, {today.split('-').reverse().join('/')}</Text>
           </View>
-          <TouchableOpacity style={styles.bell} accessibilityRole="button"
+          <TouchableOpacity style={styles.headerButton} accessibilityRole="button"
             accessibilityLabel={unread ? 'Thông báo, có tin chưa đọc' : 'Thông báo'}
             onPress={() => { setBellRefresh(value => value + 1); setShowNotifications(true); }}>
             <Ionicons name="notifications-outline" size={23} color="#fff" />
             {unread && <View style={styles.dot} />}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Đăng xuất"
+            onPress={() => Alert.alert(user?.fullName ?? 'Tài khoản', 'Xác nhận đăng xuất?', [
+              { text: 'Hủy', style: 'cancel' },
+              { text: 'Đăng xuất', style: 'destructive', onPress: logout },
+            ])}>
+            <Ionicons name="log-out-outline" size={22} color="#fff" />
           </TouchableOpacity>
         </View>
         <View style={styles.content}>
@@ -281,12 +284,12 @@ export default function ElderlyHomeScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  header: { backgroundColor: C.blue, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 56 },
+  header: { backgroundColor: C.blue, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 56 },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'white', alignItems: 'center', justifyContent: 'center' },
   initials: { fontSize: 18, color: C.blue, fontWeight: '800' },
   greeting: { color: 'white', fontSize: 18, fontWeight: '700' },
   date: { fontSize: 14, color: '#F0F6FF' },
-  bell: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFFFFF29', alignItems: 'center', justifyContent: 'center' },
+  headerButton: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFFFFF29', alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', right: 10, top: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5050', borderWidth: 1, borderColor: C.blue },
   content: { marginTop: -40, paddingHorizontal: 14, paddingBottom: 24, gap: 12 },
   appointment: { paddingTop: 4, paddingHorizontal: 14, gap: 4 },
