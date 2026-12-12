@@ -53,7 +53,7 @@ export function WorkSchedulePage() {
           <div className="schedule-loading">{t('common.loading')}</div>
         ) : current.error ? (
           <div className="schedule-message error">{t(errorKey(current.error))}</div>
-        ) : (
+        ) : (  
           <WeekScheduleGrid monday={monday} working={current.working} appointments={current.appointments} />
         )}
       </div>
