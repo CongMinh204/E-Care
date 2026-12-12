@@ -215,3 +215,86 @@ including writes; it does not modify application database records. API adapters
 and filter/sort/date helpers are also covered by the regular Vitest suite.
 `tests/doctor/patientAlertRaces.browser.js` adds delayed-poll/mutation, per-alert
 draft and contact-error/retry regressions with the same API isolation.
+
+## Doctor prescription tab
+
+The patient-detail prescription tab has three full-width sections: medication
+adherence, every Active prescription, and read-only Completed/Cancelled history.
+It has no create-prescription form. `POST /api/v1/prescriptions` and
+`GET /api/v1/medicines` remain available for the appointment module; removing the
+tab form does not remove those endpoints or the prescription-generation rules.
+M3's create UI is a separate delivery dependency.
+
+The default range is 30 inclusive calendar days in `Asia/Ho_Chi_Minh`; the
+7-day option includes today and the preceding six days. Every counter uses the
+same scheduled-dose date window, ending at 23:59:59 today, not all future Pending
+doses. The ratio remains `Taken / (Taken + Missed) * 100`; the UI displays
+“Chưa có dữ liệu” when the denominator is zero instead of interpreting that as
+zero adherence. Existing API clients still receive the numeric rate field.
+
+`GET /api/v1/patients/{patientId}/medication-adherence?allTime=true&to=...`
+finds the patient's earliest dose at or before `to` and returns the complete
+window. Empty/future-only data returns a zero-count window on `to`'s calendar
+day. Combining `allTime=true` with `from` returns HTTP 400 `VALIDATION_ERROR`.
+Omitting the new flag preserves the old endpoint defaults and from/to contract.
+
+Edit opens a native dialog, fetches the exact prescription and active medicine
+catalog, and sends `PUT /api/v1/prescriptions/{id}`. It retains original textual
+dosages, units and arbitrary HH:mm times. Legacy identities are never guessed;
+the doctor must explicitly select a catalog entry. Only current items are sent.
+Existing medicines start collapsed with live name, dosage/unit, time and duration
+summaries. Each expands independently without losing its draft; newly added or
+invalid items expand automatically. Remove actions live inside the expanded item.
+The entire prescription still has one Save action.
+
+Diagnosis, existing catalog medicine names/IDs and existing units are read-only.
+The server exposes `startDateEditable`: true only for an Active course whose start
+date is still future in `Asia/Ho_Chi_Minh` and has no Taken/Missed dose on any
+version. The update endpoint rechecks it; a missing flag locks the UI conservatively.
+It derives endDate from `startDate + max(current durationDays) - 1`, ignoring
+stale client endDate values. Create-prescription optional endDate behavior is unchanged.
+Retained lines send their current `itemId`; foreign/retired IDs and changed
+identity/name/unit return HTTP 409 `PRESCRIPTION_ITEM_LOCKED`. Legacy reconciliation
+can select an explicit active catalog ID without changing its original unit.
+Older requests without itemId match existing current catalog IDs for these checks.
+Changed diagnoses and locked dates return HTTP 409 `PRESCRIPTION_DIAGNOSIS_LOCKED`
+and `PRESCRIPTION_START_DATE_LOCKED`.
+Edits/stops, intake confirmation and missed-dose transitions serialize on the same
+Prescription row lock before checking eligibility or changing doses. Confirmation
+loads its dose after acquiring the lock; the missed-dose job conditionally checks
+Pending again after the batch's initial read. Existing intake permissions and
+missed-dose timing rules are unchanged.
+
+Instructions use a fixed-height textarea with internal scrolling and no resize
+handle. The redundant locked-name/unit helper sentence is omitted. New/legacy
+medicine selectors use a keyboard-accessible bounded popup (about six rows),
+including arrow/Home/End navigation, type-ahead and Escape without closing the dialog.
+The popup opens upward when necessary and closes on surrounding scroll/resize.
+Local/API item validation expands and focuses the actual rejected field.
+Failed writes retain their draft; in-flight writes freeze inputs and prevent
+repeated submission. Successful writes refresh the current adherence range.
+The discard decision blocks editing/saving until the doctor chooses to
+continue or discard; an in-flight save cannot be discarded.
+
+Stop requires confirmation and sends
+`PATCH /api/v1/prescriptions/{id}/stop`. It moves only that prescription to
+Cancelled history. The backend preserves Taken/Missed/past doses and retired
+item versions; this UI does not change those rules or auto-complete courses.
+Each medicine's final day is inclusive (`startDate + durationDays - 1`), not the
+whole prescription's optional endDate. Retired versions show their stored
+duration/schedule but no fabricated original start/end dates.
+An Active course with retired items also provides a read-only detail link so
+its previous medicine versions remain accessible before it is stopped.
+
+History sorts by treatment start date, not an invented creation timestamp.
+Appointment links use the real `appointmentId`; missing appointment metadata
+shows the ID without guessing the visit date from treatment start.
+Statistics, list, appointment metadata and dialog/catalog errors have independent
+retry states. Patient changes invalidate old dialog and data responses.
+
+`tests/doctor/prescriptionTab.browser.js` runs against a temporary dev server on
+port 5181 with all application APIs intercepted, including writes.
+`MedicationAdherenceIntegrationTest` uses an isolated H2 database for all-time
+range/security checks and an actual create → list → update → stop API flow.
+That flow needs no M3 UI and proves past doses survive updates/stops; it never
+seeds or modifies the shared application database.

@@ -138,6 +138,22 @@ or database schema merely to standardize API responses.
 
 - New or updated prescription items require an active catalog `medicineId`;
   the backend stores the catalog's canonical name as a historical snapshot.
+- Owner-approved edit UI rule: existing catalog-linked medicine identity
+  (`medicineId` and displayed name) is read-only. The unit of every existing
+  prescription item is also read-only. Retain explicit catalog reconciliation
+  for legacy items without a medicine ID.
+- Active prescription edits keep the original diagnosis. A start date is editable
+  only before that date in `Asia/Ho_Chi_Minh` and with no Taken/Missed doses on any
+  item version; the API exposes `startDateEditable` and rechecks on update.
+- Edits/stops, dose confirmation and missed-dose transitions share the pessimistic
+  Prescription row lock. Acquire it before checking eligibility or loading a dose
+  for confirmation; missed-dose batches must recheck Pending state under that lock.
+- Update requests may identify retained current lines by `itemId`; reject foreign
+  or retired IDs and changes to an existing catalog identity/name or unit.
+  Legacy reconciliation may supply a catalog ID but must retain its original unit.
+- On update, derive `endDate` from `startDate + max(current durationDays) - 1`,
+  never from retired items or a client-supplied manual date. Creation retains its
+  optional endDate contract and inclusive per-item date validation.
 - Hard-block repeated medicine IDs within one prescription. Across prescriptions,
   check only current items in other Active prescriptions whose inclusive item
   date windows overlap: `startDate` through `startDate + durationDays - 1`.
