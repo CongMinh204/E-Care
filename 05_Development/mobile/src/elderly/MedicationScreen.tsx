@@ -21,6 +21,10 @@ function clinicTime() {
 
 export function MedicationScreen() {
   const people = useBookablePatients()
+  return <MedicationSchedule people={people} />
+}
+
+export function MedicationSchedule({ home = false, people }: { home?: boolean, people: ReturnType<typeof useBookablePatients> }) {
   const navigation = useNavigation<NavigationProp<MedicationRoutes>>()
   const focused = useIsFocused()
   const patientId = people.selected?.patientId
@@ -44,7 +48,7 @@ export function MedicationScreen() {
     setLoading(true)
     setError('')
     try {
-      const data = await fetchMedicationDoses(patientId, yesterday + 'T00:00:00', today + 'T23:59:59')
+      const data = await fetchMedicationDoses(patientId, (home ? today : yesterday) + 'T00:00:00', today + 'T23:59:59')
       if (id === request.current) setDoses(data)
     } catch (e) {
       if (id !== request.current) return
@@ -56,7 +60,7 @@ export function MedicationScreen() {
     } finally {
       if (id === request.current) setLoading(false)
     }
-  }, [patientId, today, yesterday])
+  }, [home, patientId, today, yesterday])
 
   useEffect(() => {
     if (!focused) return
@@ -131,7 +135,9 @@ export function MedicationScreen() {
   const taken = schedule.filter(dose => dose.status === 'Taken').length
   const missed = doses.filter(dose => datePart(dose.scheduledAt) === yesterday && dose.status === 'Missed')
 
-  const cards = schedule.map(dose => {
+  const next = schedule.find(dose => dose.status === 'Pending')
+  const visible = home ? schedule.filter(dose => dose === next) : schedule
+  const cards = visible.map(dose => {
     let label = 'Chờ uống'
     let badge = styles.pending
     if (dose.status === 'Taken') {
@@ -147,15 +153,15 @@ export function MedicationScreen() {
     return (
       <Card key={dose.doseId} style={styles.card}>
         <View style={styles.row}>
-          <Text style={styles.time}>{timePart(dose.scheduledAt)}</Text>
-          <Text style={[styles.badge, badge]}>{label}</Text>
+          <Text style={home ? styles.nextTime : styles.time}>{home ? 'Liều kế tiếp · ' : ''}{timePart(dose.scheduledAt)}</Text>
+          <Text style={[styles.badge, badge, home && styles.compactBadge]}>{home && '● '}{label}</Text>
         </View>
         <View style={styles.medicine}>
           <View style={styles.icon}><MaterialCommunityIcons name="pill" size={22} color="#975000" /></View>
           <View style={styles.info}>
-            <Text style={styles.name}>{viName || dose.medicineName || 'Chưa có tên thuốc'}</Text>
+            <Text style={home ? styles.nextName : styles.name}>{viName || dose.medicineName || 'Chưa có tên thuốc'}</Text>
             {!!viName && !!dose.medicineName && <Text style={styles.detail}>{dose.medicineName}</Text>}
-            {!!detail && <Text style={styles.detail}>{detail}</Text>}
+            {!!detail && <Text style={home ? styles.summary : styles.detail}>{detail}</Text>}
           </View>
         </View>
         {dose.status === 'Pending' && dose.scheduledAt <= now && (
@@ -165,6 +171,47 @@ export function MedicationScreen() {
       </Card>
     )
   })
+
+  if (home) {
+    return (
+      <>
+        {notice && <Text accessibilityLiveRegion="polite" style={styles.detail}>{notice}</Text>}
+        {cards}
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <Text style={styles.name}>Thuốc hôm nay</Text>
+            {schedule.length > 0 && <Text style={styles.summary}>{taken}/{schedule.length} liều</Text>}
+          </View>
+          {schedule.length === 0 ? <Text style={styles.detail}>Hôm nay không có lịch uống thuốc.</Text> : (
+            <View style={styles.track}>
+              <View style={{ height: 7, backgroundColor: colors.success, width: `${taken / schedule.length * 100}%` }} />
+            </View>
+          )}
+          {schedule.slice(0, 3).map(dose => {
+            const taken = dose.status === 'Taken'
+            const missed = dose.status === 'Missed'
+            const badge = taken ? styles.taken : missed ? styles.missed : styles.pending
+            return (
+              <View key={dose.doseId} style={styles.summaryRow}>
+                <View style={[styles.statusIcon, { backgroundColor: badge.backgroundColor }]}>
+                  <MaterialCommunityIcons name={taken ? 'check' : missed ? 'close' : 'clock-outline'} size={17} color={badge.color} />
+                </View>
+                <View style={styles.info}>
+                  <Text style={styles.summaryTime}>{timePart(dose.scheduledAt)}</Text>
+                  {!!dose.viName?.trim() && <Text style={styles.summaryLabel}>{dose.viName.trim()}</Text>}
+                  <Text style={styles.summary}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
+                </View>
+                <Text style={[styles.badge, badge, styles.compactBadge]}>● {taken ? 'Đã uống' : missed ? 'Quên uống' : 'Chờ uống'}</Text>
+              </View>
+            )
+          })}
+          <Pressable style={styles.link} accessibilityRole="button" onPress={() => navigation.navigate('Medication')}>
+            <Text style={styles.linkText}>Xem lịch uống thuốc</Text>
+          </Pressable>
+        </Card>
+      </>
+    )
+  }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}
@@ -199,6 +246,15 @@ export function MedicationScreen() {
 }
 
 const styles = StyleSheet.create({
+  nextTime: { color: '#465775', fontSize: 15, fontWeight: '600' },
+  nextName: { color: colors.text, fontSize: 19, fontWeight: '700' },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  summaryTime: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  summaryLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  summary: { color: '#465775', fontSize: 14 },
+  compactBadge: { fontSize: 12, paddingHorizontal: 8, paddingVertical: 4 },
+  statusIcon: { padding: 6, borderRadius: 16 },
+  track: { backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.primarySoft },
   linkText: { color: colors.primaryDark, fontSize: 16, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: colors.background },

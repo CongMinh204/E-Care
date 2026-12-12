@@ -23,6 +23,7 @@ export interface UserInfo {
   fullName: string
   email: string | null
   phone: string
+  gender?: string | null
   role: Role
 }
 
