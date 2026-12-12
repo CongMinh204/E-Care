@@ -1,7 +1,7 @@
 // Small fetch wrapper for the E-Care REST API.
 // The address comes from VITE_API_URL (see .env.example).
 
-const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://192.168.88.12:8080').replace(/\/$/, '')
+const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080').replace(/\/$/, '')
 const TOKEN_KEY = 'ecare.token'
 
 interface ApiResponse<T> {
