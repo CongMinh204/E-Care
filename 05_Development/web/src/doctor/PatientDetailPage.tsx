@@ -4,13 +4,14 @@ import { fetchPatientProfile } from '../api/common/patients'
 import { ComingSoon } from '../components/ComingSoon'
 import { errorMessage, useI18n } from '../i18n/context'
 import type { PatientProfile } from '../types/clinical'
-import CarePlanTab from './CarePlanTab'
 import { Avatar, PatientTabs } from './DoctorUi'
 import type { PatientTabKey } from './doctorFormat'
 import ExamResultsTab from './ExamResultsTab'
 import AppointmentHistoryTab from './AppointmentHistoryTab'
 import MedicalRecordTab from './MedicalRecordTab'
 import PatientOverviewTab from './PatientOverviewTab'
+import { patientAge } from './patientOverview'
+import { patientGender } from './patientList'
 import PrescriptionTab from './PrescriptionTab'
 import VitalsChartPage from './VitalsChartPage'
 import '../css/doctor.css'
@@ -24,6 +25,7 @@ export default function PatientDetailPage() {
   const [loadedProfileId, setLoadedProfileId] = useState('')
   const [profileError, setProfileError] = useState('')
   const [profileRetry, setProfileRetry] = useState(0)
+  const [identityNow, setIdentityNow] = useState(() => new Date())
   const profileLoading = loadedProfileId !== id
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export default function PatientDetailPage() {
       .then((data) => {
         if (!active) return
         setProfile(data)
+        setIdentityNow(new Date())
         setProfileError('')
       })
       .catch((err) => {
@@ -53,8 +56,9 @@ export default function PatientDetailPage() {
     )
   }
 
-  const prefix = profile?.gender === 'Female' ? 'Bà' : 'Ông'
   const currentProfile = String(profile?.patientId) === id ? profile : null
+  const prefix = currentProfile?.gender === 'Female' ? 'Bà ' : currentProfile?.gender === 'Male' ? 'Ông ' : ''
+  const age = patientAge(currentProfile?.dateOfBirth, identityNow)
 
   return (
     <div className="dr-page">
@@ -62,7 +66,8 @@ export default function PatientDetailPage() {
         <div className="dr-card dr-phead">
           <Avatar name={currentProfile.fullName ?? currentProfile.patientCode} size={52} />
           <div className="dr-phead__info">
-            <h2>{prefix} {currentProfile.fullName ?? currentProfile.patientCode}</h2>
+            <h2>{prefix}{currentProfile.fullName ?? currentProfile.patientCode}</h2>
+            <p>{currentProfile.patientCode} · {patientGender(currentProfile.gender)}{age !== null && ` · ${age} tuổi`}</p>
           </div>
           <button type="button" className="dr-btn dr-btn--soft" onClick={() => navigate('/doctor/patients')}>
             ← Danh sách
@@ -72,7 +77,7 @@ export default function PatientDetailPage() {
 
       <PatientTabs active={tab} onChange={setTab} />
 
-      {tab === 'overview' && <PatientOverviewTab patientId={id} onTabChange={setTab} />}
+      {tab === 'overview' && <PatientOverviewTab key={id} patientId={id} onTabChange={setTab} />}
       {tab === 'record' && (
         <MedicalRecordTab key={id} patientId={id} profile={currentProfile}
           profileLoading={profileLoading} profileError={profileError}
@@ -81,11 +86,10 @@ export default function PatientDetailPage() {
             setProfileRetry((retry) => retry + 1)
           }} />
       )}
-      {tab === 'plan' && <CarePlanTab patientId={id} />}
       {tab === 'rx' && <PrescriptionTab patientId={id} />}
       {tab === 'history' && <AppointmentHistoryTab key={id} patientId={id} />}
       {tab === 'exam' && <ExamResultsTab patientId={id} />}
-      {tab !== 'overview' && tab !== 'record' && tab !== 'plan' && tab !== 'rx' && tab !== 'history' && tab !== 'exam' && <ComingSoon />}
+      {tab !== 'overview' && tab !== 'record' && tab !== 'rx' && tab !== 'history' && tab !== 'exam' && <ComingSoon />}
     </div>
   )
 }

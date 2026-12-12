@@ -28,15 +28,16 @@ export function initials(name: string): string {
     .map(p => p.charAt(0)).join('').toUpperCase();
 }
 
-// Tabs of the patient profile. Only the "vitals" tab is built so far.
+// Patient detail tabs; personal thresholds remain independent of care plans.
 export const PATIENT_TABS = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'record', label: 'Hồ sơ y tế' },
-  { key: 'plan', label: 'Kế hoạch và ngưỡng' },
   { key: 'rx', label: 'Đơn thuốc' },
   { key: 'history', label: 'Lịch sử khám' },
   { key: 'exam', label: 'Kết quả khám' },
   { key: 'notes', label: 'Ghi chú bác sĩ' },
+  { key: 'thresholds', label: 'Ngưỡng cảnh báo' },
   { key: 'vitals', label: 'Chỉ số sinh tồn' },
 ] as const;
-export type PatientTabKey = (typeof PATIENT_TABS)[number]['key'];
+// The existing Staff tabs still consume the legacy plan key.
+export type PatientTabKey = (typeof PATIENT_TABS)[number]['key'] | 'plan';

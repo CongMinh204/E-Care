@@ -571,3 +571,53 @@
   .layout:has(.dr-rx-page) .layout-content { padding: 16px; }
   .layout:has(.dr-rx-page) .layout-header { padding: 12px 16px; }
 }
+
+/* Compact patient overview; keep these rules independent of other clinical tabs. */
+.dr-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.dr-overview-card { padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.dr-overview-card h3 { margin: 0; font-size: 15px; }
+.dr-overview-card p { margin: 0; }
+.dr-overview-card .dr-section__head { flex-wrap: wrap; }
+.dr-overview-card .dr-link-btn { min-height: 32px; font-size: 12px; }
+.dr-overview-muted { font-size: 12px; line-height: 1.6; color: var(--dr-sub); }
+.dr-overview-vitals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dr-overview-metric { padding: 15px; border-radius: 12px; background: var(--dr-red-bg); }
+.dr-overview-metric--spo2 { background: var(--dr-green-bg); }
+.dr-overview-metric-label { display: flex; align-items: center; gap: 6px; font-size: 12px;
+  font-weight: 650; color: var(--dr-red); }
+.dr-overview-metric--spo2 .dr-overview-metric-label { color: var(--dr-green); }
+.dr-overview-reading { display: flex; align-items: baseline; gap: 5px; margin: 12px 0 8px; }
+.dr-overview-reading strong { font-size: 32px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dr-overview-reading span, .dr-overview-metric small { color: var(--dr-sub); font-size: 12px; }
+.dr-overview-measured { margin-top: auto; }
+.dr-overview-rate-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dr-overview-rate { color: var(--dr-green); font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dr-overview-progress { height: 7px; border-radius: 999px; overflow: hidden; background: var(--dr-soft); }
+.dr-overview-progress > span { display: block; height: 100%; background: var(--dr-green); border-radius: inherit; }
+.dr-overview-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dr-overview-count { background: var(--dr-soft); padding: 10px 5px; border-radius: 10px; text-align: center; }
+.dr-overview-count span { display: block; color: var(--dr-sub); font-size: 12px; }
+.dr-overview-count strong { display: block; margin-top: 3px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.dr-overview-count--taken strong { color: var(--dr-green); }
+.dr-overview-count--missed { background: var(--dr-red-bg); }
+.dr-overview-count--missed strong { color: var(--dr-red); }
+.dr-overview-appointment { grid-column: 1; align-self: start; }
+.dr-overview-visit { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dr-overview-calendar { display: grid; place-items: center; width: 42px; height: 46px; flex: none;
+  border-radius: 12px; background: var(--dr-blue-bg); color: var(--dr-red); }
+.dr-overview-visit-info { flex: 1; min-width: 120px; }
+.dr-overview-visit-info strong { color: var(--dr-blue); font-size: 14px; }
+.dr-overview-visit-info p { margin-top: 4px; color: var(--dr-sub); font-size: 13px; overflow-wrap: anywhere; }
+.dr-overview-visit .dr-btn { margin-left: auto; min-height: 36px; }
+.dr-overview-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  color: var(--dr-red); font-size: 13px; }
+@media (max-width: 1050px) {
+  .dr-overview { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .layout:has(.dr-overview) .layout-sidebar { display: none; }
+  .layout:has(.dr-overview) .layout-content { padding: 16px; }
+  .layout:has(.dr-overview) .layout-header { padding: 12px 16px; }
+  .dr-overview-card { padding: 16px; }
+  .dr-overview-card .dr-link-btn, .dr-overview-card .dr-btn { min-height: 44px; }
+}
