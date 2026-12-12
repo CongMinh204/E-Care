@@ -214,6 +214,7 @@ public class MedicationDoseService {
                 .prescriptionItemId(item == null ? null : item.getItemId())
                 .patientId(dose.getPatient().getPatientId())
                 .medicineName(item == null ? null : item.getMedicineName())
+                .viName(item == null ? null : item.getViName())
                 .dosage(item == null ? null : item.getDosage())
                 .unit(item == null ? null : item.getUnit())
                 .instructions(item == null ? null : item.getInstructions())

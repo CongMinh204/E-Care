@@ -18,6 +18,7 @@ public class MedicationDoseResponse {
     private Integer prescriptionItemId;
     private Integer patientId;
     private String medicineName;
+    private String viName;
     private String dosage;
     private String unit;
     private String instructions;

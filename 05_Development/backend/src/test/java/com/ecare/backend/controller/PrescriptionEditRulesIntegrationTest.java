@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -92,6 +93,44 @@ class PrescriptionEditRulesIntegrationTest {
                 .instructions("Original instructions").build();
         entities.persist(original);
         entities.flush();
+    }
+
+    @Test
+    void catalogDescriptionAccompaniesTheSavedNameOnPrescriptionsDosesAndConfirmation() throws Exception {
+        medicine.setViName("Mô tả tiếng Việt");
+        medicine.setInnName("Renamed in catalog");
+        var pending = dose(today.atTime(8, 15), "Pending");
+        var elderly = new UsernamePasswordAuthenticationToken(
+                new AuthenticatedUser(patient.getUserId(), "Test Elderly", UserRole.ELDERLY), null,
+                List.of(new SimpleGrantedAuthority("ROLE_ELDERLY")));
+        entities.flush();
+        entities.clear();
+        String path = "/api/v1/patients/" + patient.getPatientId();
+        mvc.perform(get(path + "/prescriptions").with(authentication(elderly)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload[0].items[0].medicineName").value("Locked medicine 5mg"))
+                .andExpect(jsonPath("$.payload[0].items[0].viName").value("Mô tả tiếng Việt"));
+        mvc.perform(get(path + "/medication-doses").with(authentication(elderly))
+                        .param("from", today + "T00:00:00").param("to", today + "T23:59:59"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload[0].medicineName").value("Locked medicine 5mg"))
+                .andExpect(jsonPath("$.payload[0].viName").value("Mô tả tiếng Việt"));
+        mvc.perform(post("/api/v1/medication-doses/" + pending.getDoseId() + "/confirm")
+                        .with(authentication(elderly)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.viName").value("Mô tả tiếng Việt"));
+    }
+
+    @Test
+    void legacyItemKeepsItsSavedNameWithoutGuessingADescription() throws Exception {
+        medicine.setViName("Mô tả tiếng Việt");
+        original.setMedicineId(null);
+        entities.flush();
+        entities.clear();
+        mvc.perform(get("/api/v1/prescriptions/" + rx.getPrescriptionId()).with(authentication(auth())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.items[0].medicineName").value("Locked medicine 5mg"))
+                .andExpect(jsonPath("$.payload.items[0].viName").doesNotExist());
     }
 
     @Test

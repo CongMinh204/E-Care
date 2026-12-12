@@ -40,6 +40,14 @@ public class PrescriptionItem {
     @Column(name = "medicine_id")
     private Integer medicineId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "medicine_id", insertable = false, updatable = false)
+    private Medicine medicine;
+
+    public String getViName() {
+        return medicine == null ? null : medicine.getViName();
+    }
+
     @Builder.Default
     @Column(name = "is_current", nullable = false)
     private boolean current = true;
