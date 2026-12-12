@@ -48,7 +48,7 @@ class ApiResponseContractTest {
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final UserInfoResponse userInfo =
-            new UserInfoResponse(4, "Test Doctor", null, "0900000000", UserRole.DOCTOR);
+            new UserInfoResponse(4, "Test Doctor", null, "0900000000", UserRole.DOCTOR, null);
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =
@@ -83,6 +83,24 @@ class ApiResponseContractTest {
 
         assertSuccess(json(post("/api/v1/auth/login"), request), 200, "Login successful", response);
         verify(authService).login(request, "127.0.0.1");
+    }
+
+    @Test
+    void elderlyGenderIsIncludedOnLoginAndSessionRestore() throws Exception {
+        var elderly = new AuthenticatedUser(6, "Sample", UserRole.ELDERLY);
+        var info = new UserInfoResponse(6, "Sample", null, "0900000006", UserRole.ELDERLY, "Female");
+        var request = new LoginRequest("0900000006", "fake-test-password", Platform.MOBILE);
+        when(authService.login(request, "127.0.0.1")).thenReturn(new LoginResponse("test", Instant.EPOCH, info));
+        when(authService.currentUser(elderly)).thenReturn(info);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(elderly, null, List.of()));
+
+        mvc.perform(json(post("/api/v1/auth/login"), request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.user.gender").value("Female"));
+        mvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.gender").value("Female"));
     }
 
     @Test
