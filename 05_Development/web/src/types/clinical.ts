@@ -124,6 +124,7 @@ export interface UpdateCarePlanRequest {
 }
 
 export interface PrescriptionItemRequest {
+  itemId?: number
   medicineId: number
   medicineName: string
   dosage: string
@@ -173,6 +174,7 @@ export interface Prescription {
   appointmentId: number
   diagnosis: string | null
   startDate: string
+  startDateEditable?: boolean
   endDate: string | null
   notes: string | null
   status: 'Active' | 'Completed' | 'Cancelled' | string

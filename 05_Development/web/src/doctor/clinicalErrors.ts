@@ -16,6 +16,12 @@ export function getPrescriptionErrorMessage(err: unknown): string | null {
       return 'Thuốc đã có trong một đơn đang dùng khác của bệnh nhân.'
     case 'PRESCRIPTION_NOT_ACTIVE':
       return 'Đơn thuốc không còn ở trạng thái đang dùng, không thể sửa hoặc dừng lại.'
+    case 'PRESCRIPTION_DIAGNOSIS_LOCKED':
+      return 'Chẩn đoán của đơn thuốc không được thay đổi tại đây.'
+    case 'PRESCRIPTION_START_DATE_LOCKED':
+      return 'Đơn đã bắt đầu hoặc đã có cữ đã uống/bỏ lỡ, không thể đổi ngày bắt đầu.'
+    case 'PRESCRIPTION_ITEM_LOCKED':
+      return 'Tên thuốc và đơn vị của thuốc đã kê không được thay đổi. Hãy tải lại đơn để kiểm tra.'
     case 'APPOINTMENT_CANCELLED':
       return 'Buổi khám đã bị hủy, không thể kê đơn thuốc.'
     case 'APPOINTMENT_NOT_READY_FOR_PRESCRIPTION':
