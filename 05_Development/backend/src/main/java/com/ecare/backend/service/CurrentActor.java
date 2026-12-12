@@ -29,6 +29,10 @@ public record CurrentActor(Integer userId, String role, String ipAddress) {
         return "Family Member".equalsIgnoreCase(role);
     }
 
+    public boolean isCaregiver() {
+        return "Caregiver".equalsIgnoreCase(role);
+    }
+
     public boolean isNurse() {
         return "Nurse".equalsIgnoreCase(role);
     }

@@ -4,18 +4,27 @@ package com.ecare.backend.exception;
 public class ApiException extends RuntimeException {
 
     private final ErrorCode errorCode;
+    private final Object payload;
 
     public ApiException(ErrorCode errorCode) {
-        super(errorCode.getDefaultMessage());
-        this.errorCode = errorCode;
+        this(errorCode, errorCode.getDefaultMessage(), null);
     }
 
     public ApiException(ErrorCode errorCode, String message) {
+        this(errorCode, message, null);
+    }
+
+    public ApiException(ErrorCode errorCode, String message, Object payload) {
         super(message);
         this.errorCode = errorCode;
+        this.payload = payload;
     }
 
     public ErrorCode getErrorCode() {
         return errorCode;
+    }
+
+    public Object getPayload() {
+        return payload;
     }
 }

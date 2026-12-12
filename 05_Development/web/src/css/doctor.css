@@ -236,3 +236,191 @@
 }
 .dr-ac__item:hover, .dr-ac__item--on { background: var(--dr-blue-bg); color: var(--dr-blue); }
 .dr-ac__item small { color: var(--dr-sub); white-space: nowrap; }
+
+/* Care orders page (DR_TaoYLenh) */
+.dr-orders-grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1024px) {
+  .dr-orders-grid { grid-template-columns: 1fr; }
+}
+.dr-orders-card {
+  background: #fff;
+  border: 1px solid var(--dr-line);
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 2px 10px rgba(20, 33, 61, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dr-orders-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dr-text);
+}
+.dr-orders-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dr-orders-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dr-text);
+}
+.dr-orders-input,
+.dr-orders-select,
+.dr-orders-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d5dde9;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--dr-text);
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dr-orders-input,
+.dr-orders-select {
+  height: 40px;
+  padding: 0 12px;
+}
+.dr-orders-textarea {
+  min-height: 86px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.dr-orders-input:focus,
+.dr-orders-select:focus,
+.dr-orders-textarea:focus {
+  outline: none;
+  border-color: var(--dr-blue);
+  box-shadow: 0 0 0 3px rgba(31, 95, 214, 0.12);
+}
+.dr-orders-time-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 560px) {
+  .dr-orders-time-grid { grid-template-columns: 1fr; }
+}
+.dr-orders-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0;
+}
+.dr-orders-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--dr-text);
+  cursor: pointer;
+  user-select: none;
+}
+.dr-orders-check input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--dr-blue);
+  cursor: pointer;
+  margin: 0;
+}
+.dr-orders-hint {
+  background: #edf3fc;
+  color: #3b4f73;
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.dr-orders-msg {
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.dr-orders-msg--ok { background: var(--dr-green-bg); color: var(--dr-green); }
+.dr-orders-msg--err { background: var(--dr-red-bg); color: var(--dr-red); }
+.dr-orders-submit {
+  width: 100%;
+  height: 44px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.dr-orders-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dr-orders-table-box {
+  border: 1px solid var(--dr-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.dr-orders-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.dr-orders-row:hover {
+  background: #f8fafd;
+}
+.dr-orders-row--active,
+.dr-orders-row--active:hover {
+  background: #eef4fe;
+}
+.dr-orders-title-cell {
+  font-weight: 700;
+  color: var(--dr-text);
+  line-height: 1.35;
+}
+.dr-orders-sub-cell {
+  font-size: 12px;
+  color: var(--dr-sub);
+  margin-top: 2px;
+}
+.dr-orders-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  background: var(--dr-soft);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .dr-orders-detail-grid { grid-template-columns: 1fr; }
+}
+.dr-orders-detail-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--dr-sub);
+  margin-bottom: 2px;
+}
+.dr-orders-vitals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dr-orders-vital-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: var(--dr-soft);
+  border: 1px solid var(--dr-line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+}

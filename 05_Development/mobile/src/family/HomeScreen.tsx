@@ -539,6 +539,17 @@ export default function HomeScreen({ navigation }: any) {
             <Ionicons name="chevron-forward" size={20} color={C.sub} />
           </Card>
         </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => navigation.navigate('FamilyLinks')} activeOpacity={0.8}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Ionicons name="people-outline" size={24} color={C.blue} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }}>Liên kết người cao tuổi</Text>
+              <Text style={{ color: C.sub }}>Gửi yêu cầu, xác nhận hoặc hủy liên kết</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.sub} />
+          </Card>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );

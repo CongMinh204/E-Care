@@ -3,9 +3,11 @@ package com.ecare.backend.service;
 import com.ecare.backend.dto.notification.NotificationListResponse;
 import com.ecare.backend.dto.notification.NotificationResponse;
 import com.ecare.backend.entity.Notification;
+import com.ecare.backend.entity.User;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.NotificationRepository;
+import com.ecare.backend.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,28 @@ public class NotificationService {
     static final int MAX_LIMIT = 50;
 
     private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
+
+    @Transactional
+    public void send(Integer recipientUserId, String type, String title, String content,
+                     String referenceType, Long referenceId) {
+        if (recipientUserId == null) {
+            return;
+        }
+        User recipient = userRepository.findById(recipientUserId).orElse(null);
+        if (recipient == null) {
+            return;
+        }
+        Notification notification = new Notification();
+        notification.setRecipientUser(recipient);
+        notification.setNotificationType(type);
+        notification.setTitle(title);
+        notification.setContent(content);
+        notification.setReferenceType(referenceType);
+        notification.setReferenceId(referenceId);
+        notification.setIsRead(false);
+        notificationRepository.save(notification);
+    }
 
     @Transactional(readOnly = true)
     public NotificationListResponse list(Integer userId, int limit) {

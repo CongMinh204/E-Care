@@ -59,6 +59,20 @@ public enum ErrorCode {
     DEVICE_NOT_ASSIGNED(HttpStatus.NOT_FOUND, "The watch is not registered or not assigned to a patient"),
     ALERT_NOT_FOUND(HttpStatus.NOT_FOUND, "Alert not found or already handled"),
     SYMPTOM_REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "Symptom report not found"),
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found"),
+    CAREGIVER_TASK_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "Caregiver task type not found"),
+    CAREGIVER_TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "Caregiver task not found"),
+    FAMILY_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "Family link not found"),
+    NO_AVAILABLE_CAREGIVER(HttpStatus.CONFLICT, "No caregiver is available for the selected time slot"),
+    NO_AVAILABLE_NURSE(HttpStatus.CONFLICT, "No nurse is available for the selected time slot"),
+    TASK_CANNOT_CANCEL(HttpStatus.CONFLICT, "This task can no longer be cancelled"),
+    TASK_RESULT_REQUIRED(HttpStatus.BAD_REQUEST, "Task result is required before check-out"),
+    INVALID_TASK_STATE(HttpStatus.CONFLICT, "Action is not allowed in the current task state"),
+    FAMILY_LINK_ALREADY_EXISTS(HttpStatus.CONFLICT, "A pending or accepted family link already exists"),
+    INVALID_FAMILY_LINK_TARGET(HttpStatus.BAD_REQUEST, "Target account cannot be linked with this account"),
+    NOT_LINKED_PATIENT(HttpStatus.FORBIDDEN, "You do not have an accepted link with this patient"),
+    NOT_RESPONSIBLE_DOCTOR(HttpStatus.FORBIDDEN, "You are not the responsible doctor for this patient"),
+    DOSE_OUT_OF_ORDER_WINDOW(HttpStatus.BAD_REQUEST, "Dose is outside the nursing care order window or nurse is not checked in"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
 
     private final HttpStatus status;

@@ -1,7 +1,7 @@
 // Small fetch wrapper for the E-Care REST API.
 // The address comes from VITE_API_URL (see .env.example).
 
-const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8080').replace(/\/$/, '')
+const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://192.168.88.12:8080').replace(/\/$/, '')
 const TOKEN_KEY = 'ecare.token'
 
 interface ApiResponse<T> {
@@ -17,12 +17,14 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fieldErrors?: Record<string, string>
+  readonly payload?: unknown
 
-  constructor(status: number, code: string, fieldErrors?: Record<string, string>) {
+  constructor(status: number, code: string, fieldErrors?: Record<string, string>, payload?: unknown) {
     super(code)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
+    this.payload = payload
   }
 }
 
@@ -71,14 +73,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (response.status === 401 && useAuth) unauthorizedHandler?.()
     let code = 'UNKNOWN_ERROR'
     let fieldErrors: Record<string, string> | undefined
+    let payload: unknown
     try {
-      const body = (await response.json()) as Partial<ApiResponse<never>>
+      const body = (await response.json()) as Partial<ApiResponse<unknown>>
       if (body.code) code = body.code
       fieldErrors = body.fieldErrors
+      payload = body.payload
     } catch {
       // body is not JSON
     }
-    throw new ApiError(response.status, code, fieldErrors)
+    throw new ApiError(response.status, code, fieldErrors, payload)
   }
 
   if (response.status === 204) return undefined as T

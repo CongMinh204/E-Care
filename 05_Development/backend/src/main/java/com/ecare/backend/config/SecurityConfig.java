@@ -59,6 +59,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMINISTRATOR")
                 .requestMatchers("/api/v1/staff/**").hasRole("STAFF")
                 .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")
+                .requestMatchers("/api/v1/elderly/**").hasRole("ELDERLY")
+                .requestMatchers("/api/v1/family/**").hasRole("FAMILY_MEMBER")
+                .requestMatchers("/api/v1/nurse/**").hasRole("NURSE")
+                .requestMatchers("/api/v1/caregiver/**").hasRole("CAREGIVER")
                 .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository),
                     UsernamePasswordAuthenticationFilter.class);

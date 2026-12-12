@@ -161,6 +161,24 @@ export default function ElderlyHomeScreen({ navigation }: any) {
         </View>
 
         <RecentHeartRateSection samples={samples1m} />
+
+        {/* Shortcuts from the M5 branch (symptom history, family links), in the same style as the top row. */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <QuickActionButton
+            icon="chatbubble-ellipses-outline"
+            iconColor={C.blue}
+            iconBg={C.blueSoft}
+            label="Triệu chứng"
+            onPress={() => navigation.navigate('SymptomHistory')}
+          />
+          <QuickActionButton
+            icon="people-outline"
+            iconColor={C.green}
+            iconBg={C.greenSoft}
+            label="Người thân"
+            onPress={() => navigation.navigate('FamilyLinks')}
+          />
+        </View>
       </ScrollView>
     </View>
   );
