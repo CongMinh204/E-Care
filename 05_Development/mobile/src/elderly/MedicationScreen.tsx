@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
-import { useIsFocused } from '@react-navigation/native'
+import { useIsFocused, useNavigation, type NavigationProp } from '@react-navigation/native'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '../api/client'
 import { confirmMedicationDose, fetchMedicationDoses, type MedicationDose } from '../api/common/medication'
 import { Card } from '../components/Card'
@@ -9,6 +9,8 @@ import { datePart, isoWeekday, timePart } from '../components/dates'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { useBookablePatients } from '../components/useBookablePatients'
+
+export type MedicationRoutes = { Medication: undefined, Prescriptions: { patientId: number } }
 
 const weekdays = ['', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 
@@ -18,8 +20,9 @@ function clinicTime() {
 }
 
 export function MedicationScreen() {
-  const focused = useIsFocused()
   const people = useBookablePatients()
+  const navigation = useNavigation<NavigationProp<MedicationRoutes>>()
+  const focused = useIsFocused()
   const patientId = people.selected?.patientId
   const [now, setNow] = useState(clinicTime)
   const today = datePart(now)
@@ -46,7 +49,7 @@ export function MedicationScreen() {
     } catch (e) {
       if (id !== request.current) return
       if (e instanceof ApiError && e.status === 403) {
-        setError('Bạn không có quyền xem lịch uống thuốc này.')
+        setError('Tài khoản này không có quyền xem lịch uống thuốc này.')
       } else {
         setError('Chưa tải được lịch uống thuốc. Vui lòng thử lại.')
       }
@@ -97,7 +100,7 @@ export function MedicationScreen() {
     } catch (e) {
       let message = 'Chưa rõ kết quả xác nhận. Vui lòng kiểm tra lại trạng thái liều thuốc.'
       if (e instanceof ApiError && e.status === 403) {
-        message = 'Bạn không có quyền xác nhận liều thuốc này.'
+        message = 'Tài khoản này không có quyền xác nhận liều thuốc này.'
       } else if (e instanceof ApiError && (e.code === 'MEDICATION_DOSE_NOT_PENDING' || e.status === 404)) {
         message = 'Lịch uống thuốc đã thay đổi. Vui lòng kiểm tra lại.'
       }
@@ -116,17 +119,52 @@ export function MedicationScreen() {
   if (people.error || error) {
     return <View style={styles.center}>
       {notice && <Text style={styles.detail}>{notice}</Text>}
-      <Text style={styles.name}>{people.error ? 'Chưa tải được hồ sơ của bạn.' : error}</Text>
+      <Text style={styles.name}>{people.error ? 'Chưa tải được hồ sơ.' : error}</Text>
       <PrimaryButton label="Thử lại" onPress={people.error ? people.reload : load} />
     </View>
   }
   if (patientId === undefined) {
-    return <View style={styles.center}><Text style={styles.name}>Chưa tìm thấy hồ sơ bệnh nhân của bạn.</Text></View>
+    return <View style={styles.center}><Text style={styles.name}>Chưa tìm thấy hồ sơ bệnh nhân.</Text></View>
   }
 
   const schedule = doses.filter(dose => datePart(dose.scheduledAt) === today)
   const taken = schedule.filter(dose => dose.status === 'Taken').length
   const missed = doses.filter(dose => datePart(dose.scheduledAt) === yesterday && dose.status === 'Missed')
+
+  const cards = schedule.map(dose => {
+    let label = 'Chờ uống'
+    let badge = styles.pending
+    if (dose.status === 'Taken') {
+      label = 'Đã uống'
+      badge = styles.taken
+    } else if (dose.status === 'Missed') {
+      label = 'Quên uống'
+      badge = styles.missed
+    }
+    const viName = dose.viName?.trim()
+    const amount = dose.dosage ? [dose.dosage, dose.unit].filter(Boolean).join(' ') : ''
+    const detail = [amount, dose.instructions].filter(Boolean).join(' · ')
+    return (
+      <Card key={dose.doseId} style={styles.card}>
+        <View style={styles.row}>
+          <Text style={styles.time}>{timePart(dose.scheduledAt)}</Text>
+          <Text style={[styles.badge, badge]}>{label}</Text>
+        </View>
+        <View style={styles.medicine}>
+          <View style={styles.icon}><MaterialCommunityIcons name="pill" size={22} color="#975000" /></View>
+          <View style={styles.info}>
+            <Text style={styles.name}>{viName || dose.medicineName || 'Chưa có tên thuốc'}</Text>
+            {!!viName && !!dose.medicineName && <Text style={styles.detail}>{dose.medicineName}</Text>}
+            {!!detail && <Text style={styles.detail}>{detail}</Text>}
+          </View>
+        </View>
+        {dose.status === 'Pending' && dose.scheduledAt <= now && (
+          <PrimaryButton label="Xác nhận đã uống" onPress={() => confirm(dose)}
+            busy={saving === dose.doseId} disabled={saving !== null} />
+        )}
+      </Card>
+    )
+  })
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}
@@ -136,39 +174,8 @@ export function MedicationScreen() {
         {schedule.length > 0 && <Text style={[styles.badge, styles.taken]}>{taken}/{schedule.length} liều</Text>}
       </View>
       {notice && <Text accessibilityLiveRegion="polite" style={styles.detail}>{notice}</Text>}
-      {schedule.length === 0 && <Card><Text style={styles.name}>Hôm nay bạn không có lịch uống thuốc.</Text></Card>}
-      {schedule.map(dose => {
-        let label = 'Chờ uống'
-        let badge = styles.pending
-        if (dose.status === 'Taken') {
-          label = 'Đã uống'
-          badge = styles.taken
-        } else if (dose.status === 'Missed') {
-          label = 'Quên uống'
-          badge = styles.missed
-        }
-        const amount = dose.dosage ? [dose.dosage, dose.unit].filter(Boolean).join(' ') : ''
-        const detail = [amount, dose.instructions].filter(Boolean).join(' · ')
-        return (
-          <Card key={dose.doseId} style={styles.card}>
-            <View style={styles.row}>
-              <Text style={styles.time}>{timePart(dose.scheduledAt)}</Text>
-              <Text style={[styles.badge, badge]}>{label}</Text>
-            </View>
-            <View style={styles.medicine}>
-              <View style={styles.icon}><MaterialCommunityIcons name="pill" size={22} color="#975000" /></View>
-              <View style={styles.info}>
-                <Text style={styles.name}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
-                {!!detail && <Text style={styles.detail}>{detail}</Text>}
-              </View>
-            </View>
-            {dose.status === 'Pending' && dose.scheduledAt <= now && (
-              <PrimaryButton label="Xác nhận đã uống" onPress={() => confirm(dose)}
-                busy={saving === dose.doseId} disabled={saving !== null} />
-            )}
-          </Card>
-        )
-      })}
+      {schedule.length === 0 && <Card><Text style={styles.name}>Hôm nay không có lịch uống thuốc.</Text></Card>}
+      {cards}
       {missed.length > 0 && (
         <Card style={styles.card}>
           <View style={styles.row}>
@@ -176,16 +183,24 @@ export function MedicationScreen() {
             <Text style={[styles.badge, styles.missed]}>Quên uống</Text>
           </View>
           {missed.map(dose => (
-            <Text key={dose.doseId} style={styles.detail}>{dose.medicineName || 'Chưa có tên thuốc'} · {timePart(dose.scheduledAt)}</Text>
+            <View key={dose.doseId} style={styles.info}>
+              {!!dose.viName?.trim() && <Text style={styles.name}>{dose.viName.trim()}</Text>}
+              <Text style={styles.detail}>{dose.medicineName || 'Chưa có tên thuốc'} · {timePart(dose.scheduledAt)}</Text>
+            </View>
           ))}
           <Text style={styles.detail}>Hãy bấm xác nhận ngay khi uống để người thân và bác sĩ nắm được.</Text>
         </Card>
       )}
+      <Pressable style={styles.link} accessibilityRole="button" onPress={() => navigation.navigate('Prescriptions', { patientId })}>
+        <Text style={styles.linkText}>Xem đơn thuốc và tuân thủ</Text>
+      </Pressable>
     </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
+  link: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.primarySoft },
+  linkText: { color: colors.primaryDark, fontSize: 16, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
   content: { padding: 16, gap: 12, paddingBottom: 28 },

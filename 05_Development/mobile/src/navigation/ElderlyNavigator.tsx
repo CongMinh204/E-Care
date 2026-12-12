@@ -4,6 +4,7 @@ import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
 import { BookAppointmentScreen } from '../elderly/BookAppointmentScreen'
 import ElderlyHomeScreen from '../elderly/ElderlyHomeScreen'
 import { MedicationScreen } from '../elderly/MedicationScreen'
+import { PrescriptionScreen } from '../elderly/PrescriptionScreen'
 import FallHistoryScreen from '../elderly/FallHistoryScreen'
 import HealthScreen from '../elderly/HealthScreen'
 import SymptomHistoryScreen from '../elderly/SymptomHistoryScreen'
@@ -48,6 +49,7 @@ export function ElderlyNavigator() {
   return (
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Prescriptions" component={PrescriptionScreen} options={{ title: 'Đơn thuốc' }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: 'Đặt lịch khám' }} />
       <Stack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
       <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ headerShown: false }} />
