@@ -12,6 +12,7 @@ import { RequestCareTaskScreen } from '../elderly/RequestCareTaskScreen'
 import SymptomHistoryScreen from '../elderly/SymptomHistoryScreen'
 import SymptomReportScreen from '../elderly/SymptomReportScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
+import { NotificationsScreen } from '../common/NotificationsScreen'
 import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
@@ -54,6 +55,7 @@ export function ElderlyNavigator() {
   return (
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
       <Stack.Screen
         name="AppointmentDetail"

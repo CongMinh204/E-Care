@@ -7,6 +7,7 @@ import { usePolling } from '../components/usePolling';
 import { useRecentHeartRate } from '../components/useRecentHeartRate';
 import { useI18n } from '../i18n/context';
 import { LogoutButton } from '../components/LogoutButton';
+import { NotificationBell } from '../components/NotificationBell';
 import { C } from '../components/vitalsTheme';
 import {
   MetricCard,
@@ -114,7 +115,10 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               {user?.fullName ?? d?.patient?.name ?? ''}
             </Text>
           </View>
-          <LogoutButton />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <NotificationBell />
+            <LogoutButton />
+          </View>
         </View>
       </SafeAreaView>
 

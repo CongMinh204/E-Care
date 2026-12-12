@@ -279,5 +279,12 @@ export const en: Record<MessageKey, string> = {
   'record.note': "Doctor's note",
   'record.prev': 'Previous visit',
   'record.next': 'Next visit',
+  'notif.title': 'Notifications',
+  'notif.open': 'Open notifications',
+  'notif.markAll': 'Mark all read',
+  'notif.unread': '{n} unread notifications',
+  'notif.allRead': 'You have read all notifications',
+  'notif.empty': 'No notifications yet',
+  'notif.emptyHint': 'Notifications about appointments, care services, care orders and family links appear here.',
   'error.UNKNOWN': 'Something went wrong, please try again',
 }

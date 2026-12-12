@@ -277,6 +277,13 @@ export const vi = {
   'record.note': 'Ghi chú của bác sĩ',
   'record.prev': 'Lần khám trước',
   'record.next': 'Lần khám sau',
+  'notif.title': 'Thông báo',
+  'notif.open': 'Mở thông báo',
+  'notif.markAll': 'Đọc tất cả',
+  'notif.unread': '{n} thông báo chưa đọc',
+  'notif.allRead': 'Bạn đã đọc hết thông báo',
+  'notif.empty': 'Chưa có thông báo nào',
+  'notif.emptyHint': 'Thông báo về lịch khám, dịch vụ chăm sóc, y lệnh và liên kết người thân sẽ hiện ở đây.',
   'error.UNKNOWN': 'Có lỗi xảy ra, vui lòng thử lại',
 } as const
 
