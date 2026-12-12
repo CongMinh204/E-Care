@@ -21,6 +21,7 @@ public enum ErrorCode {
     SLOT_NOT_AVAILABLE(HttpStatus.CONFLICT, "This time slot is no longer available"),
     PATIENT_TIME_CONFLICT(HttpStatus.CONFLICT, "The patient already has an appointment at this time"),
     SHIFT_HAS_APPOINTMENTS(HttpStatus.CONFLICT, "A shift that already has appointments cannot be removed"),
+    PRESCRIPTION_TOO_LONG(HttpStatus.BAD_REQUEST, "A medicine can be prescribed for at most 90 days"),
     PATIENT_IN_EXAM(HttpStatus.CONFLICT, "The patient is in exam"),
     SHIFT_IN_PAST(HttpStatus.CONFLICT, "Shifts of days that have passed cannot be changed"),
     APPOINTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Appointment not found"),

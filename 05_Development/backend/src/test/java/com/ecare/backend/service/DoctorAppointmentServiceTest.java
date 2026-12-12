@@ -4,6 +4,7 @@ import com.ecare.backend.dto.appointment.DoctorAppointmentDetailResponse;
 import com.ecare.backend.dto.appointment.ExamVitals;
 import com.ecare.backend.dto.appointment.SaveCareNoteRequest;
 import com.ecare.backend.dto.appointment.SaveExamRequest;
+import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.Patient;
@@ -14,12 +15,14 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
+import com.ecare.backend.repository.MedicalRecordRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.repository.VitalReadingRepository;
 import com.ecare.backend.security.AuthenticatedUser;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +55,8 @@ class DoctorAppointmentServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private VitalReadingRepository vitalReadingRepository;
     @Mock private AuditLogService auditLogService;
+    @Mock private PrescriptionService prescriptionService;
+    @Mock private MedicalRecordRepository medicalRecordRepository;
 
     private DoctorAppointmentService service;
     private Appointment appointment;
@@ -60,7 +65,7 @@ class DoctorAppointmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new DoctorAppointmentService(appointmentRepository, doctorRepository, userRepository,
-                vitalReadingRepository, auditLogService);
+                vitalReadingRepository, auditLogService, prescriptionService, medicalRecordRepository);
         User du = new User();
         du.setUserId(DOCTOR_USER_ID);
         du.setFullName("BS. Test");
@@ -89,7 +94,7 @@ class DoctorAppointmentServiceTest {
 
     private static SaveExamRequest exam(String diagnosis, String conclusion, ExamVitals vitals, boolean complete) {
         return new SaveExamRequest(" Đau đầu 3 ngày ", vitals, "Tim đều", diagnosis, conclusion,
-                " Ăn nhạt ", null, complete);
+                " Ăn nhạt ", null, complete, null);
     }
 
     private void checkInAndCallIn() {
@@ -174,6 +179,35 @@ class DoctorAppointmentServiceTest {
         assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, exam("THA", " ", null, true), null))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INCOMPLETE);
+        assertThat(appointment.getStatus()).isEqualTo("Booked");
+    }
+
+    @Test
+    void completingCreatesThePrescriptionOfTheVisit() {
+        checkInAndCallIn();
+        List<PrescriptionItemRequest> medicines = List.of(PrescriptionItemRequest.builder()
+                .medicineName("Amlodipin").dosage("5").unit("mg").frequencyPerDay(1).scheduleTimes("08:00")
+                .durationDays(30).build());
+        SaveExamRequest request = new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, null, true,
+                medicines);
+
+        service.saveExam(doctorUser, APPOINTMENT_ID, request, "1.1.1.1");
+
+        verify(prescriptionService).createForVisit(DOCTOR_USER_ID, "1.1.1.1", appointment, "THA", medicines);
+        assertThat(appointment.getStatus()).isEqualTo("Completed");
+    }
+
+    @Test
+    void aDraftDoesNotCreateThePrescription() {
+        checkInAndCallIn();
+        List<PrescriptionItemRequest> medicines = List.of(PrescriptionItemRequest.builder()
+                .medicineName("Amlodipin").dosage("5").unit("mg").frequencyPerDay(1).scheduleTimes("08:00")
+                .durationDays(30).build());
+
+        service.saveExam(doctorUser, APPOINTMENT_ID,
+                new SaveExamRequest(null, null, null, "THA", null, null, null, false, medicines), null);
+
+        verify(prescriptionService, never()).createForVisit(any(), any(), any(), any(), any());
         assertThat(appointment.getStatus()).isEqualTo("Booked");
     }
 

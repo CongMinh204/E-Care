@@ -27,7 +27,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Prescription creation, update, stop and automatic medication dose generation (UC-18, UC-19).
@@ -39,6 +42,8 @@ public class PrescriptionService {
     private static final String STATUS_ACTIVE = "Active";
     private static final String STATUS_CANCELLED = "Cancelled";
     private static final String DOSE_PENDING = "Pending";
+    /** Thông tư 26/2025/TT-BYT: at most 30 days per medicine, up to 90 days for listed chronic diseases. */
+    static final int MAX_DURATION_DAYS = 90;
 
     private final PrescriptionRepository prescriptionRepository;
     private final PrescriptionItemRepository prescriptionItemRepository;
@@ -51,23 +56,92 @@ public class PrescriptionService {
     @Transactional
     public PrescriptionResponse createPrescription(CurrentActor actor, CreatePrescriptionRequest request) {
         Patient patient = patientAccessService.findPatientOrThrow(request.getPatientId());
-        Integer doctorId = patientAccessService.requireResponsibleDoctor(actor, patient);
-
-        Appointment appointment = appointmentRepository.findById(request.getAppointmentId())
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Appointment not found"));
+        Appointment appointment = appointmentRepository.findById(request.getAppointmentId()).orElse(null);
+        Integer examiningDoctorId = appointment != null && appointment.getDoctor() != null
+                ? appointment.getDoctor().getDoctorId() : null;
+        // The responsible doctor or the doctor of the appointment (direction A, agreed in the team).
+        Integer doctorId = patientAccessService.requirePrescriber(actor, patient, examiningDoctorId);
+        if (appointment == null) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "Appointment not found");
+        }
         validateAppointmentForPrescription(appointment, patient.getPatientId());
         validateDateRange(request.getStartDate(), request.getEndDate());
+        return create(actor.userId(), actor.ipAddress(), patient, doctorId, appointment, request.getDiagnosis(),
+                request.getStartDate(), request.getEndDate(), request.getNotes(), request.getItems());
+    }
 
-        List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
+    /**
+     * The prescription written during the exam (UC-26 + UC-18), created when the doctor completes the visit, in
+     * the same transaction: the patient gets the medicines and their reminders together with the result.
+     * The caller has checked that the user is the doctor of this checked-in appointment.
+     */
+    @Transactional
+    public PrescriptionResponse createForVisit(Integer userId, String ip, Appointment appointment, String diagnosis,
+                                               List<PrescriptionItemRequest> items) {
+        Patient patient = appointment.getPatient();
+        validateAppointmentForPrescription(appointment, patient.getPatientId());
+        LocalDate start = appointment.getScheduledStart().toLocalDate();
+        int longest = items.stream().mapToInt(i -> i.getDurationDays() == null ? 1 : i.getDurationDays()).max()
+                .orElse(1);
+        return create(userId, ip, patient, appointment.getDoctor().getDoctorId(), appointment, diagnosis, start,
+                start.plusDays(longest - 1L), null, items);
+    }
+
+    /** Medicines prescribed in each of these appointments (the visit result shows them). */
+    @Transactional(readOnly = true)
+    public Map<Integer, List<PrescriptionItemResponse>> itemsOfAppointments(Collection<Integer> appointmentIds) {
+        if (appointmentIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Prescription> prescriptions = prescriptionRepository.findByAppointmentIdIn(appointmentIds);
+        if (prescriptions.isEmpty()) {
+            return Map.of();
+        }
+        Map<Integer, Integer> appointmentOf = prescriptions.stream()
+                .collect(Collectors.toMap(Prescription::getPrescriptionId, Prescription::getAppointmentId));
+        // Items of all these prescriptions in one query.
+        return prescriptionItemRepository.findByPrescriptionPrescriptionIdIn(appointmentOf.keySet()).stream()
+                .collect(Collectors.groupingBy(i -> appointmentOf.get(i.getPrescription().getPrescriptionId()),
+                        Collectors.mapping(PrescriptionService::toItemResponse, Collectors.toList())));
+    }
+
+    /** Medicines of the patient's active prescriptions ("prescribe the current medicines again"). */
+    @Transactional(readOnly = true)
+    public List<PrescriptionItemResponse> activeItemsOfPatient(Integer patientId) {
+        return prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(patientId).stream()
+                .filter(p -> STATUS_ACTIVE.equalsIgnoreCase(p.getStatus()))
+                .flatMap(p -> prescriptionItemRepository.findByPrescriptionPrescriptionId(p.getPrescriptionId())
+                        .stream())
+                .map(PrescriptionService::toItemResponse)
+                .toList();
+    }
+
+    private static PrescriptionItemResponse toItemResponse(PrescriptionItem item) {
+        return PrescriptionItemResponse.builder()
+                .itemId(item.getItemId())
+                .medicineName(item.getMedicineName())
+                .dosage(item.getDosage())
+                .unit(item.getUnit())
+                .frequencyPerDay(item.getFrequencyPerDay())
+                .scheduleTimes(item.getScheduleTimes())
+                .durationDays(item.getDurationDays())
+                .instructions(item.getInstructions())
+                .build();
+    }
+
+    private PrescriptionResponse create(Integer userId, String ip, Patient patient, Integer doctorId,
+                                        Appointment appointment, String diagnosis, LocalDate startDate,
+                                        LocalDate endDate, String notes, List<PrescriptionItemRequest> items) {
+        List<ParsedItem> parsedItems = parseAndValidateItems(items);
 
         Prescription prescription = Prescription.builder()
                 .patient(patient)
                 .doctorId(doctorId)
                 .appointmentId(appointment.getAppointmentId())
-                .diagnosis(request.getDiagnosis())
-                .startDate(request.getStartDate())
-                .endDate(request.getEndDate())
-                .notes(request.getNotes())
+                .diagnosis(diagnosis)
+                .startDate(startDate)
+                .endDate(endDate)
+                .notes(notes)
                 .status(STATUS_ACTIVE)
                 .build();
 
@@ -89,14 +163,14 @@ public class PrescriptionService {
         }
 
         auditLogService.record(
-                actor.userId(),
+                userId,
                 "CREATE_PRESCRIPTION",
                 "Prescription",
                 savedPrescription.getPrescriptionId() == null
                         ? null : savedPrescription.getPrescriptionId().longValue(),
                 "Created prescription for patient " + patient.getPatientId()
                         + " with " + savedItems.size() + " items and " + dosesToSave.size() + " doses",
-                actor.ipAddress()
+                ip
         );
 
         return toResponse(savedPrescription, savedItems);
@@ -107,7 +181,7 @@ public class PrescriptionService {
                                                    UpdatePrescriptionRequest request) {
         Prescription prescription = findPrescriptionOrThrow(prescriptionId);
         Patient patient = prescription.getPatient();
-        patientAccessService.requireResponsibleDoctor(actor, patient);
+        patientAccessService.requirePrescriber(actor, patient, prescription.getDoctorId());
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
             throw new ApiException(ErrorCode.CONFLICT, "Only active prescriptions can be updated");
@@ -172,7 +246,7 @@ public class PrescriptionService {
     @Transactional
     public PrescriptionResponse stopPrescription(CurrentActor actor, Integer prescriptionId) {
         Prescription prescription = findPrescriptionOrThrow(prescriptionId);
-        patientAccessService.requireResponsibleDoctor(actor, prescription.getPatient());
+        patientAccessService.requirePrescriber(actor, prescription.getPatient(), prescription.getDoctorId());
 
         if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
             throw new ApiException(ErrorCode.CONFLICT, "Only active prescriptions can be stopped");
@@ -268,6 +342,9 @@ public class PrescriptionService {
         }
         List<ParsedItem> parsed = new ArrayList<>();
         for (PrescriptionItemRequest item : items) {
+            if (item.getDurationDays() != null && item.getDurationDays() > MAX_DURATION_DAYS) {
+                throw new ApiException(ErrorCode.PRESCRIPTION_TOO_LONG);
+            }
             List<LocalTime> times = MedicationScheduleUtils.parseScheduleTimes(
                     item.getScheduleTimes(), item.getFrequencyPerDay());
             String normalized = times.stream()

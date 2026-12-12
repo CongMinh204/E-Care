@@ -339,3 +339,21 @@
 .appt-allergy { color: #b42318; font-weight: 700; }
 .appt-prev-visit { padding: 6px 0; border-bottom: 1px dashed var(--color-border); font-size: 14px; }
 .appt-prev-visit:last-child { border-bottom: none; }
+
+/* Prescription inside the exam note (UC-18 in UC-26) */
+.rx { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.rx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rx-title { font-weight: 700; font-size: 15px; }
+.rx-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rx-allergy { background: #fef3f2; color: #b42318; font-weight: 700; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+.rx-allergy.none { background: transparent; color: var(--color-muted); font-weight: 500; padding: 0; }
+.rx-row { border: 1px dashed var(--color-input-border); border-radius: 10px; padding: 10px 12px; }
+.rx-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.rx-index { font-weight: 700; color: var(--color-primary); }
+.rx-remove { border: none; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--color-muted); }
+.rx-remove:hover { color: var(--color-danger); }
+.rx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.rx-grid .rx-wide { grid-column: 1 / -1; }
+.rx-warn { margin-top: 8px; font-size: 13px; color: #b54708; }
+.rx-warn.danger { color: var(--color-danger); font-weight: 600; }
+.rx-list { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }

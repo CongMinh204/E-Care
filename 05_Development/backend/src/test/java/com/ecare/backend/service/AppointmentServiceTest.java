@@ -52,6 +52,7 @@ class AppointmentServiceTest {
     @Mock private DoctorRepository doctorRepository;
     @Mock private PatientRepository patientRepository;
     @Mock private FamilyLinkRepository familyLinkRepository;
+    @Mock private PrescriptionService prescriptionService;
     @Mock private UserRepository userRepository;
     @Mock private WorkScheduleRepository workScheduleRepository;
 
@@ -65,7 +66,7 @@ class AppointmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new AppointmentService(appointmentRepository, doctorRepository, patientRepository,
-                familyLinkRepository, userRepository, workScheduleRepository);
+                familyLinkRepository, userRepository, workScheduleRepository, prescriptionService);
         User doctorUser = new User();
         doctorUser.setUserId(DOCTOR_USER_ID);
         doctorUser.setFullName("BS. Test");

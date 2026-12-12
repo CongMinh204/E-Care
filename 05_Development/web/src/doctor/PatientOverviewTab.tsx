@@ -85,7 +85,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       })
       .catch(() => { if (active) setLatestVital(null) })
 
-    fetchMyAppointments('ALL')
+    fetchMyAppointments('ALL', { q: '', page: 0, size: 100 })
       .then((res) => {
         if (!active) return
         const now = Date.now()

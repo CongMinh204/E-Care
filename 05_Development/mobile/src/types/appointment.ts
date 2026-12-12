@@ -64,6 +64,20 @@ export interface Appointment {
   checkInTime: string | null
   /** Queue number of the day with this doctor, given at check-in. */
   queueNumber: number | null
+  /** Medicines prescribed in this visit; only for a completed visit. */
+  medicines: PrescribedMedicine[]
+}
+
+/** One medicine of the visit's prescription. `scheduleTimes` is "08:00,20:00". */
+export interface PrescribedMedicine {
+  itemId: number
+  medicineName: string
+  dosage: string
+  unit: string
+  frequencyPerDay: number
+  scheduleTimes: string
+  durationDays: number
+  instructions: string | null
 }
 
 export interface CreateAppointmentInput {

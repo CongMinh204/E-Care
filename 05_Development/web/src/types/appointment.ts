@@ -88,6 +88,37 @@ export interface DoctorAppointmentDetail {
   dateOfBirth: string
   patientPhone: string
   doctorName: string
+  /** Medicines prescribed in this visit (created when it was completed). */
+  medicines: PrescribedMedicine[]
+}
+
+/** One medicine of a prescription (UC-18). `scheduleTimes` is "08:00,20:00". */
+export interface PrescribedMedicine {
+  itemId: number | null
+  medicineName: string
+  dosage: string
+  unit: string
+  frequencyPerDay: number
+  scheduleTimes: string
+  durationDays: number
+  instructions: string | null
+}
+
+/** Allergies and current medicines shown next to the prescription in the exam note. */
+export interface PrescribingContext {
+  allergies: string | null
+  currentMedicines: PrescribedMedicine[]
+}
+
+/** A medicine sent with the completed exam note. */
+export interface MedicineInput {
+  medicineName: string
+  dosage: string
+  unit: string
+  frequencyPerDay: number
+  scheduleTimes: string
+  durationDays: number
+  instructions: string | null
 }
 
 /** Vital signs the doctor measures during a visit; every value is optional. */
@@ -109,6 +140,8 @@ export interface ExamInput {
   advice: string
   suggestedReexamDate: string | null
   complete: boolean
+  /** The prescription of the visit; created only when `complete` is true. */
+  medicines: MedicineInput[]
 }
 
 /** The parts of the medical record (UC-14) shown beside the exam note. */

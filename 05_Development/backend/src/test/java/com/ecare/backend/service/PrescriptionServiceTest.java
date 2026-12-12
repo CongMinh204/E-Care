@@ -5,6 +5,7 @@ import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
 import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.Appointment;
+import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.MedicationDose;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.Prescription;
@@ -133,6 +134,51 @@ class PrescriptionServiceTest {
 
         verify(auditLogService).record(
                 eq(300), eq("CREATE_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
+    }
+
+    @Test
+    void theDoctorOfTheAppointmentCanPrescribeWithoutBeingResponsible() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Booked", LocalDateTime.of(2026, 12, 8, 9, 0));
+        Doctor examining = new Doctor();
+        examining.setDoctorId(99);
+        appointment.setDoctor(examining);
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(301)).thenReturn(Optional.of(99));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(prescriptionItemRepository.save(any(PrescriptionItem.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PrescriptionResponse result = prescriptionService.createPrescription(
+                new CurrentActor(301, "Doctor", "127.0.0.1"), oneMedicine(30));
+
+        assertThat(result.getDoctorId()).isEqualTo(99);
+    }
+
+    @Test
+    void aMedicineCannotBePrescribedForMoreThan90Days() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Booked", LocalDateTime.of(2026, 12, 8, 9, 0));
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(appointmentRepository.findById(100)).thenReturn(Optional.of(appointment));
+
+        assertThatThrownBy(() -> prescriptionService.createPrescription(
+                new CurrentActor(300, "Doctor", "127.0.0.1"), oneMedicine(91)))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PRESCRIPTION_TOO_LONG);
+    }
+
+    private static CreatePrescriptionRequest oneMedicine(int days) {
+        return CreatePrescriptionRequest.builder()
+                .patientId(1)
+                .appointmentId(100)
+                .startDate(LocalDate.of(2026, 12, 9))
+                .items(List.of(PrescriptionItemRequest.builder()
+                        .medicineName("Amlodipine").dosage("5").unit("mg")
+                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(days).build()))
+                .build();
     }
 
     @Test

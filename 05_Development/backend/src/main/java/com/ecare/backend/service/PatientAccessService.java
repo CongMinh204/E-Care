@@ -79,6 +79,19 @@ public class PatientAccessService {
         return doctorId;
     }
 
+    /**
+     * UC-18/UC-19 prescribing: the responsible doctor (BR-01), or the doctor who examines the patient in this
+     * appointment (a patient may book another doctor, e.g. of another specialty). Returns the doctor id.
+     */
+    public Integer requirePrescriber(CurrentActor actor, Patient patient, Integer examiningDoctorId) {
+        Integer doctorId = requireDoctorId(actor);
+        if (doctorId.equals(patient.getResponsibleDoctorId()) || doctorId.equals(examiningDoctorId)) {
+            return doctorId;
+        }
+        throw new ApiException(ErrorCode.FORBIDDEN,
+                "Only the responsible doctor or the doctor of the appointment can prescribe");
+    }
+
     public Integer requireDoctorId(CurrentActor actor) {
         if (!actor.isDoctor()) {
             throw new ApiException(ErrorCode.FORBIDDEN);

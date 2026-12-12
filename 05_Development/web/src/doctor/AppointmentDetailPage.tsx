@@ -11,6 +11,16 @@ import {
   startExam,
 } from '../api/doctor/appointments'
 import { Icon } from '../components/Icon'
+import {
+  clearDraft,
+  loadDraft,
+  MedicineList,
+  medicineProblem,
+  PrescriptionEditor,
+  saveDraft,
+  toRequest,
+  type MedicineDraft,
+} from './ExamPrescription'
 import { ageOf, badgeKey, badgeOf, dateOf, initials, timeOf } from '../components/appointment'
 import '../css/appointment.css'
 import { errorText, useI18n } from '../i18n/context'
@@ -202,6 +212,12 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [justCompleted, setJustCompleted] = useState(false)
   const [skipped, setSkipped] = useState(false)
+  // Prescription rows: kept in this browser until the visit is completed.
+  const [medicines, setMedicinesState] = useState<MedicineDraft[]>(() => loadDraft(a.appointmentId))
+  const setMedicines = (next: MedicineDraft[]) => {
+    setMedicinesState(next)
+    saveDraft(a.appointmentId, next)
+  }
   const badge = badgeOf(a.status, a.checkInTime, a.examStartedAt)
 
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) =>
@@ -241,7 +257,15 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
         setError(t('exam.required'))
         return
       }
-      if (!window.confirm(t('exam.confirm'))) return
+      const problem = medicineProblem(medicines)
+      if (problem) {
+        setError(t(problem))
+        return
+      }
+      const confirmText = medicines.length
+        ? `${t('exam.confirm')}\n${t('rx.confirm').replace('{n}', String(medicines.length))}`
+        : t('exam.confirm')
+      if (!window.confirm(confirmText)) return
     }
     setSaving(true)
     setError(null)
@@ -261,7 +285,12 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
           spo2: numOf(vitals.spo2),
         },
         complete,
+        medicines: complete ? medicines.map(toRequest) : [],
       })
+      if (complete) {
+        clearDraft(a.appointmentId)
+        setMedicinesState([])
+      }
       onSaved(updated)
       const time = new Date()
       setSavedAt(`${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`)
@@ -298,6 +327,14 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
                 <p className="appt-text">{s.value}</p>
               </div>
             ))}
+          <div>
+            <div className="appt-fact-label">{t('rx.title')}</div>
+            {a.medicines.length ? (
+              <MedicineList medicines={a.medicines} />
+            ) : (
+              <p className="appt-text appt-muted">{t('rx.none')}</p>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -417,6 +454,12 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
             {t('exam.reexam')}
             <input type="date" value={form.reexam} onChange={set('reexam')} />
           </label>
+          <PrescriptionEditor
+            appointmentId={a.appointmentId}
+            medicines={medicines}
+            onChange={setMedicines}
+            disabled={saving}
+          />
           <div className="appt-info">
             <Icon name="shield" size={18} />
             {t('exam.hint')}

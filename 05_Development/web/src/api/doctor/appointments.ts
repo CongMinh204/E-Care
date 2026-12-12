@@ -3,6 +3,7 @@ import type {
   DoctorAppointmentDetail,
   DoctorAppointmentList,
   ExamInput,
+  PrescribingContext,
   ListQuery,
   MedicalRecordSummary,
 } from '../../types/appointment'
@@ -41,6 +42,11 @@ export function saveExam(appointmentId: number, input: ExamInput) {
 /** UC-14: the patient's medical record (allergies, chronic conditions, earlier visits). */
 export function fetchMedicalRecord(patientId: number) {
   return apiRequest<MedicalRecordSummary>(`/api/v1/patients/${patientId}/medical-record`)
+}
+
+/** Allergies and current medicines of the patient, for prescribing in this visit. */
+export function fetchPrescribingContext(appointmentId: number) {
+  return apiRequest<PrescribingContext>(`/api/v1/doctor/appointments/${appointmentId}/prescribing-context`)
 }
 
 /** The doctor's care note (DR_GhiChu). `suggestedReexamDate` is yyyy-MM-dd or null. */

@@ -2,6 +2,7 @@ package com.ecare.backend.controller;
 
 import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.dto.appointment.DoctorAppointmentDetailResponse;
+import com.ecare.backend.dto.appointment.PrescribingContextResponse;
 import com.ecare.backend.dto.appointment.DoctorAppointmentListResponse;
 import com.ecare.backend.dto.appointment.SaveCareNoteRequest;
 import com.ecare.backend.dto.appointment.SaveExamRequest;
@@ -56,6 +57,15 @@ public class DoctorAppointmentController {
             @PathVariable Integer appointmentId,
             HttpServletRequest http) {
         return ok(doctorAppointmentService.startExam(user, appointmentId, ClientIp.of(http)));
+    }
+
+    /** Allergies and current medicines of the patient, for prescribing in this visit. */
+    @GetMapping("/{appointmentId}/prescribing-context")
+    public ResponseEntity<ApiResponse<PrescribingContextResponse>> prescribingContext(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Integer appointmentId,
+            HttpServletRequest http) {
+        return ok(doctorAppointmentService.prescribingContext(user, appointmentId, ClientIp.of(http)));
     }
 
     /** The called patient did not come in: back to the end of the waiting queue. */

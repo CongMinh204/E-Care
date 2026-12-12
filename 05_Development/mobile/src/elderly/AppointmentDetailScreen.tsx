@@ -206,6 +206,26 @@ function ResultDetails({ appointment: a }: { appointment: Appointment }) {
             <Text style={styles.resultValue}>{value}</Text>
           </View>
         ))}
+      {a.medicines?.length > 0 && (
+        <View>
+          <Text style={styles.infoLabel}>{t("appointment.medicines")}</Text>
+          {a.medicines.map((m, i) => (
+            <View key={m.itemId} style={styles.medicine}>
+              <Text style={styles.bold}>
+                {i + 1}. {m.medicineName} {m.dosage} {m.unit}
+              </Text>
+              <Text style={styles.medicineLine}>
+                {t("appointment.medicineDose")
+                  .replace("{n}", String(m.frequencyPerDay))
+                  .replace("{times}", m.scheduleTimes.split(",").join(", "))
+                  .replace("{days}", String(m.durationDays))}
+              </Text>
+              {m.instructions && <Text style={styles.medicineLine}>{m.instructions}</Text>}
+            </View>
+          ))}
+          <Text style={[styles.muted, styles.noteHint]}>{t("appointment.medicineHint")}</Text>
+        </View>
+      )}
       {(a.frequencyNote || a.suggestedReexamDate) && (
         <View style={styles.note}>
           <Text style={styles.bold}>{t("appointment.doctorNote")}</Text>
@@ -284,6 +304,8 @@ const styles = StyleSheet.create({
   queueHint: { fontSize: 13, color: colors.textMuted, textAlign: "center", paddingHorizontal: 16 },
   result: { gap: 12 },
   resultValue: { fontSize: 15, lineHeight: 21, color: colors.text, marginTop: 2 },
+  medicine: { marginTop: 8, paddingLeft: 8, borderLeftWidth: 3, borderLeftColor: colors.primarySoft },
+  medicineLine: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   note: { padding: 12, borderRadius: radius.md, backgroundColor: colors.primarySoft, gap: 4 },
   noteHint: { fontSize: 12, marginTop: 6, textAlign: "left" },
 });

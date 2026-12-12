@@ -4,6 +4,7 @@ import com.ecare.backend.dto.appointment.AppointmentRow;
 import com.ecare.backend.dto.appointment.DoctorAppointmentDetailResponse;
 import com.ecare.backend.dto.appointment.DoctorAppointmentListResponse;
 import com.ecare.backend.dto.appointment.ExamVitals;
+import com.ecare.backend.dto.appointment.PrescribingContextResponse;
 import com.ecare.backend.dto.appointment.SaveCareNoteRequest;
 import com.ecare.backend.dto.appointment.SaveExamRequest;
 import com.ecare.backend.entity.Appointment;
@@ -14,6 +15,7 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
+import com.ecare.backend.repository.MedicalRecordRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.repository.VitalReadingRepository;
 import com.ecare.backend.security.AuthenticatedUser;
@@ -48,6 +50,7 @@ public class DoctorAppointmentService {
     static final String SAVE_EXAM_DRAFT = "SAVE_EXAM_DRAFT";
     static final String START_EXAM = "START_EXAM";
     static final String PATIENT_NOT_PRESENT = "PATIENT_NOT_PRESENT";
+    static final String VIEW_PRESCRIBING_CONTEXT = "VIEW_PRESCRIBING_CONTEXT";
     static final String SAVE_CARE_NOTE = "SAVE_CARE_NOTE";
 
     private static final LocalDateTime FAR_PAST = LocalDateTime.of(2000, 1, 1, 0, 0);
@@ -58,6 +61,8 @@ public class DoctorAppointmentService {
     private final UserRepository userRepository;
     private final VitalReadingRepository vitalReadingRepository;
     private final AuditLogService auditLogService;
+    private final PrescriptionService prescriptionService;
+    private final MedicalRecordRepository medicalRecordRepository;
 
     /**
      * Today's counters, plus one page of the appointments of today, this week (Monday to Sunday) or all
@@ -121,6 +126,21 @@ public class DoctorAppointmentService {
     }
 
     /**
+     * Allergies and current medicines of the patient, for the doctor writing the prescription in this visit
+     * (also when the doctor is not the responsible doctor). Viewing medical data is logged (BR-21).
+     */
+    @Transactional(readOnly = true)
+    public PrescribingContextResponse prescribingContext(AuthenticatedUser user, Integer appointmentId, String ip) {
+        Appointment appointment = requireOwnAppointment(user, appointmentId);
+        Integer patientId = appointment.getPatient().getPatientId();
+        String allergies = medicalRecordRepository.findByPatientPatientId(patientId)
+                .map(r -> blankToNull(r.getAllergies()))
+                .orElse(null);
+        auditLogService.record(user.userId(), VIEW_PRESCRIBING_CONTEXT, TARGET, appointmentId.longValue(), null, ip);
+        return new PrescribingContextResponse(allergies, prescriptionService.activeItemsOfPatient(patientId));
+    }
+
+    /**
      * The called patient did not come into the room: the visit goes back to waiting, at the end of the doctor's
      * queue (a new number), so the doctor can call the next patient. A draft note is kept. If the patient never
      * comes back, Staff can mark the visit as NoShow.
@@ -174,6 +194,11 @@ public class DoctorAppointmentService {
         appointment.setSuggestedReexamDate(reexam);
         saveVitals(user, appointment, request.vitals());
         if (request.complete()) {
+            // The prescription of the visit is created with the result, in the same transaction: if it is not
+            // valid, the visit is not completed either.
+            if (request.medicines() != null && !request.medicines().isEmpty()) {
+                prescriptionService.createForVisit(user.userId(), ip, appointment, diagnosis, request.medicines());
+            }
             appointment.setStatus(COMPLETED);
         }
         auditLogService.record(user.userId(), request.complete() ? RECORD_APPOINTMENT_RESULT : SAVE_EXAM_DRAFT,
@@ -275,6 +300,8 @@ public class DoctorAppointmentService {
                 a.getFrequencyNote(),
                 a.getSuggestedReexamDate(), patient.getPatientId(), patient.getPatientCode(), patientUser.getFullName(),
                 patient.getGender(), patient.getDateOfBirth(), patientUser.getPhone(),
-                a.getDoctor().getUser().getFullName());
+                a.getDoctor().getUser().getFullName(),
+                prescriptionService.itemsOfAppointments(List.of(a.getAppointmentId()))
+                        .getOrDefault(a.getAppointmentId(), List.of()));
     }
 }

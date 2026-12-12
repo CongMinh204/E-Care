@@ -6,6 +6,7 @@ import com.ecare.backend.dto.appointment.BookingDoctorResponse;
 import com.ecare.backend.dto.appointment.CreateAppointmentRequest;
 import com.ecare.backend.dto.appointment.DaySlotsResponse;
 import com.ecare.backend.dto.appointment.SlotResponse;
+import com.ecare.backend.dto.prescription.PrescriptionItemResponse;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.Patient;
@@ -74,6 +75,7 @@ public class AppointmentService {
     private final FamilyLinkRepository familyLinkRepository;
     private final UserRepository userRepository;
     private final WorkScheduleRepository workScheduleRepository;
+    private final PrescriptionService prescriptionService;
 
     /** The patients the logged-in user may book for. */
     @Transactional(readOnly = true)
@@ -255,8 +257,12 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public List<AppointmentResponse> listAppointments(AuthenticatedUser user, Integer patientId) {
         Patient patient = requireBookablePatient(user, patientId);
-        return appointmentRepository.findAllOfPatient(patient.getPatientId()).stream()
-                .map(AppointmentResponse::from)
+        List<Appointment> appointments = appointmentRepository.findAllOfPatient(patient.getPatientId());
+        // Medicines of all the visits in one lookup (not one query per appointment).
+        Map<Integer, List<PrescriptionItemResponse>> medicines = prescriptionService.itemsOfAppointments(
+                appointments.stream().map(Appointment::getAppointmentId).toList());
+        return appointments.stream()
+                .map(a -> AppointmentResponse.from(a, medicines.getOrDefault(a.getAppointmentId(), List.of())))
                 .toList();
     }
 
