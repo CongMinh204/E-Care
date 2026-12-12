@@ -401,6 +401,8 @@ export const en: Record<MessageKey, string> = {
   'rx.noMatch': 'This medicine is not in the catalog.',
   'rx.replaces': 'Some medicines are in the current prescription: it will be stopped and replaced when you complete the visit.',
   'rx.alreadyActive': 'This medicine is in an active prescription. Only the responsible doctor can change or stop it; remove it from this prescription.',
+  'result.pdf': 'View / print PDF',
+  'result.pdfOpening': 'Opening…',
   'rx.error.pick': 'Choose each medicine from the catalog suggestions.',
   'rx.error.instructions': 'Each medicine needs instructions.',
   'error.DUPLICATE_MEDICINE': 'A medicine is listed twice in the prescription.',

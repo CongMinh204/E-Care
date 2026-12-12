@@ -71,21 +71,42 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (!response.ok) {
     if (response.status === 401 && useAuth) unauthorizedHandler?.()
-    let code = 'UNKNOWN_ERROR'
-    let fieldErrors: Record<string, string> | undefined
-    let payload: unknown
-    try {
-      const body = (await response.json()) as Partial<ApiResponse<unknown>>
-      if (body.code) code = body.code
-      fieldErrors = body.fieldErrors
-      payload = body.payload
-    } catch {
-      // body is not JSON
-    }
-    throw new ApiError(response.status, code, fieldErrors, payload)
+    throw await toApiError(response)
   }
 
   if (response.status === 204) return undefined as T
   const body = (await response.json()) as ApiResponse<T>
   return body.payload
+}
+
+/** A logged-in GET that returns a file (for example a PDF) instead of JSON. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const token = getToken()
+  let response: Response
+  try {
+    response = await fetch(API_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR')
+  }
+  if (!response.ok) {
+    if (response.status === 401) unauthorizedHandler?.()
+    throw await toApiError(response)
+  }
+  return response.blob()
+}
+
+/** The error body {"code", "fieldErrors", "payload"} of a failed response as an ApiError. */
+async function toApiError(response: Response): Promise<ApiError> {
+  let code = 'UNKNOWN_ERROR'
+  let fieldErrors: Record<string, string> | undefined
+  let payload: unknown
+  try {
+    const body = (await response.json()) as Partial<ApiResponse<unknown>>
+    if (body.code) code = body.code
+    fieldErrors = body.fieldErrors
+    payload = body.payload
+  } catch {
+    // body is not JSON
+  }
+  return new ApiError(response.status, code, fieldErrors, payload)
 }

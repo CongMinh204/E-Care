@@ -10,13 +10,17 @@ import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.security.ClientIp;
 import com.ecare.backend.service.AppointmentCancelService;
 import com.ecare.backend.service.AppointmentService;
+import com.ecare.backend.service.VisitResultPdfService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +39,7 @@ public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final AppointmentCancelService appointmentCancelService;
+    private final VisitResultPdfService visitResultPdfService;
 
     /** GET /api/v1/appointments/bookable-patients: who the logged-in user may book for. */
     @GetMapping("/bookable-patients")
@@ -148,5 +153,22 @@ public class AppointmentController {
                         .payload(appointments)
                         .build()
         );
+    }
+
+    /**
+     * GET /api/v1/appointments/7/result.pdf: the "Kết quả khám bệnh" PDF of a completed visit (UC-27), for the
+     * elderly user, an accepted family member or a doctor who treats the patient. Shown inline; the apps save it.
+     */
+    @GetMapping(value = "/{appointmentId}/result.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> resultPdf(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Integer appointmentId,
+            HttpServletRequest httpRequest) {
+        byte[] pdf = visitResultPdfService.export(user, appointmentId, ClientIp.of(httpRequest));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename("ket-qua-kham-" + appointmentId + ".pdf").build().toString())
+                .body(pdf);
     }
 }

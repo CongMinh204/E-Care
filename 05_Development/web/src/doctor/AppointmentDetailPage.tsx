@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchCaregiverTaskTypes } from '../api/common/catalogs'
+import { openVisitResultPdf } from '../api/common/visitResult'
 import { ApiError } from '../api/client'
 import {
   fetchMedicalRecord,
@@ -206,6 +207,34 @@ function ResultFacts({ appointment: a }: { appointment: DoctorAppointmentDetail 
   )
 }
 
+/** Opens the visit's "Kết quả khám bệnh" PDF in a new tab (to read, print or save). */
+function ResultPdfButton({ appointmentId }: { appointmentId: number }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  async function open() {
+    setBusy(true)
+    setError(null)
+    try {
+      await openVisitResultPdf(appointmentId)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <span className="appt-pdf">
+      <button type="button" className="appt-action" disabled={busy} onClick={() => void open()}>
+        <Icon name="file" /> {busy ? t('result.pdfOpening') : t('result.pdf')}
+      </button>
+      {error !== null && <span className="appt-error">{errorText(t, error)}</span>}
+    </span>
+  )
+}
+
 /** A previous visit's result in a dialog in the middle of the screen (from the patient summary). */
 function VisitResultDialog({ appointmentId, onClose }: { appointmentId: number; onClose: () => void }) {
   const { t } = useI18n()
@@ -241,9 +270,12 @@ function VisitResultDialog({ appointmentId, onClose }: { appointmentId: number; 
               </div>
             )}
           </div>
-          <button type="button" className="appt-modal-close" aria-label={t('common.close')} onClick={onClose}>
-            ×
-          </button>
+          <div className="appt-modal-actions">
+            {d && <ResultPdfButton appointmentId={d.appointmentId} />}
+            <button type="button" className="appt-modal-close" aria-label={t('common.close')} onClick={onClose}>
+              ×
+            </button>
+          </div>
         </div>
         <div className="appt-modal-body">
           {loaded === null && <div className="appt-muted">{t('common.loading')}</div>}
@@ -427,7 +459,10 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
     right = (
       <div className="card">
         {justCompleted && <div className="appt-success">{t('exam.completed')}</div>}
-        <h2 className="appt-card-title">{t('result.viewTitle')}</h2>
+        <h2 className="appt-card-title">
+          {t('result.viewTitle')}
+          <ResultPdfButton appointmentId={a.appointmentId} />
+        </h2>
         <ResultFacts appointment={a} />
       </div>
     )

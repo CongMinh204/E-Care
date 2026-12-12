@@ -403,3 +403,8 @@ button.appt-prev-visit:hover { background: var(--color-primary-soft); }
 }
 .appt-modal-body { padding: 16px 22px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .appt-modal-reason { font-size: 14px; }
+
+/* Visit result PDF button (card title and dialog head) */
+.appt-pdf { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+.appt-pdf .appt-error { margin: 0; }
+.appt-modal-actions { display: flex; align-items: center; gap: 10px; flex: none; }

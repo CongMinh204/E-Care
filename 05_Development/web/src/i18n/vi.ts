@@ -399,6 +399,8 @@ export const vi = {
   'rx.noMatch': 'Không có thuốc này trong danh mục.',
   'rx.replaces': 'Thuốc trùng với đơn đang dùng: đơn cũ sẽ được ngưng khi hoàn tất khám, đơn mới thay thế.',
   'rx.alreadyActive': 'Thuốc này đang có trong đơn còn hiệu lực. Chỉ bác sĩ phụ trách được sửa hoặc ngưng đơn đó; hãy bỏ thuốc này khỏi đơn.',
+  'result.pdf': 'Xem / In PDF',
+  'result.pdfOpening': 'Đang mở…',
   'rx.error.pick': 'Hãy chọn thuốc từ danh sách gợi ý của danh mục.',
   'rx.error.instructions': 'Mỗi thuốc cần ghi cách dùng.',
   'error.DUPLICATE_MEDICINE': 'Một thuốc bị kê hai lần trong cùng đơn.',

@@ -43,6 +43,16 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
 }
 
+/** Full address of an API path, for downloads that do not go through fetch (for example a PDF file). */
+export function apiUrl(path: string): string {
+  return API_URL + path
+}
+
+/** The Authorization header of the logged-in user, for such downloads. */
+export function authHeaders(): Record<string, string> {
+  return currentToken ? { Authorization: `Bearer ${currentToken}` } : {}
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown

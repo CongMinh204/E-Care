@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
-import { useState, type ComponentProps } from "react";
+import { useLayoutEffect, useState, type ComponentProps } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cancelAppointment } from "../api/common/appointments";
 import { ApiError } from "../api/client";
@@ -10,6 +10,7 @@ import { colors, radius } from "../components/theme";
 import { errorKey, useI18n } from "../i18n/context";
 import type { AppointmentRoutes } from "../navigation/routes";
 import type { Appointment } from "../types/appointment";
+import { VisitResultView } from "./VisitResultView";
 
 /** The patient may cancel only up to this long before the start (the back end checks it too). */
 const CANCEL_NOTICE_MINUTES = 120;
@@ -30,6 +31,12 @@ export function AppointmentDetailScreen() {
   const { params } = useRoute<RouteProp<AppointmentRoutes, "AppointmentDetail">>();
   const a = params.appointment;
   const [cancelling, setCancelling] = useState(false);
+  const completed = a.status === "Completed";
+
+  // A completed visit is shown as the health record.
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: completed ? t("record.title") : t("appointment.detailTitle") });
+  }, [navigation, completed, t]);
 
   const date = datePart(a.start);
   const upcoming = a.status === "Booked" && a.end >= nowLocal();
@@ -62,6 +69,23 @@ export function AppointmentDetailScreen() {
       { text: t("appointment.cancelConfirm"), style: "destructive", onPress: doCancel },
     ]);
   };
+
+  if (completed) {
+    // visits is newest first: the previous visit is the next item, the later visit the one before.
+    const visits = params.visits ?? [a];
+    const index = visits.findIndex((v) => v.appointmentId === a.appointmentId);
+    const goTo = (other: Appointment | undefined) =>
+      other ? () => navigation.setParams({ appointment: other } as never) : null;
+    return (
+      <VisitResultView
+        key={a.appointmentId} // a new visit starts at the top
+        appointment={a}
+        patientName={params.patientName}
+        onPrev={index >= 0 ? goTo(visits[index + 1]) : null}
+        onNext={index > 0 ? goTo(visits[index - 1]) : null}
+      />
+    );
+  }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -134,12 +158,6 @@ export function AppointmentDetailScreen() {
         </>
       )}
 
-      {a.status === "Completed" && (
-        <Card title={t("appointment.resultTitle")}>
-          <ResultDetails appointment={a} />
-        </Card>
-      )}
-
       {a.status === "Booked" && !upcoming && !checkedIn && (
         <Text style={styles.muted}>{t("appointment.pendingResult")}</Text>
       )}
@@ -183,62 +201,6 @@ function InfoLine({
         <Text style={styles.infoLabel}>{label}</Text>
         <Text style={styles.infoValue}>{value}</Text>
       </View>
-    </View>
-  );
-}
-
-/** The result of a completed visit: diagnosis, findings, conclusion, advice and the doctor's note. */
-function ResultDetails({ appointment: a }: { appointment: Appointment }) {
-  const { t } = useI18n();
-  const lines: [string, string | null][] = [
-    [t("appointment.diagnosis"), a.diagnosis],
-    [t("appointment.findings"), a.findings],
-    [t("appointment.conclusion"), a.conclusion],
-    [t("appointment.advice"), a.advice],
-  ];
-  return (
-    <View style={styles.result}>
-      {lines
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <View key={label}>
-            <Text style={styles.infoLabel}>{label}</Text>
-            <Text style={styles.resultValue}>{value}</Text>
-          </View>
-        ))}
-      {a.medicines?.length > 0 && (
-        <View>
-          <Text style={styles.infoLabel}>{t("appointment.medicines")}</Text>
-          {a.medicines.map((m, i) => (
-            <View key={m.itemId} style={styles.medicine}>
-              <Text style={styles.bold}>
-                {i + 1}. {m.medicineName} {m.dosage} {m.unit}
-              </Text>
-              <Text style={styles.medicineLine}>
-                {t("appointment.medicineDose")
-                  .replace("{n}", String(m.frequencyPerDay))
-                  .replace("{times}", m.scheduleTimes.split(",").join(", "))
-                  .replace("{days}", String(m.durationDays))}
-              </Text>
-              {m.instructions && <Text style={styles.medicineLine}>{m.instructions}</Text>}
-            </View>
-          ))}
-          <Text style={[styles.muted, styles.noteHint]}>{t("appointment.medicineHint")}</Text>
-        </View>
-      )}
-      {(a.frequencyNote || a.suggestedReexamDate) && (
-        <View style={styles.note}>
-          <Text style={styles.bold}>{t("appointment.doctorNote")}</Text>
-          {a.frequencyNote && <Text style={styles.resultValue}>{a.frequencyNote}</Text>}
-          {a.suggestedReexamDate && (
-            <Text style={styles.resultValue}>
-              <Text style={styles.bold}>{t("appointment.reexam")}: </Text>
-              {a.suggestedReexamDate.slice(5, 7)}/{a.suggestedReexamDate.slice(0, 4)}
-            </Text>
-          )}
-          <Text style={[styles.muted, styles.noteHint]}>{t("appointment.noteHint")}</Text>
-        </View>
-      )}
     </View>
   );
 }
@@ -302,10 +264,4 @@ const styles = StyleSheet.create({
   queueLabel: { fontSize: 15, fontWeight: "600", color: colors.text },
   queueNumber: { fontSize: 56, fontWeight: "800", color: colors.danger, lineHeight: 64 },
   queueHint: { fontSize: 13, color: colors.textMuted, textAlign: "center", paddingHorizontal: 16 },
-  result: { gap: 12 },
-  resultValue: { fontSize: 15, lineHeight: 21, color: colors.text, marginTop: 2 },
-  medicine: { marginTop: 8, paddingLeft: 8, borderLeftWidth: 3, borderLeftColor: colors.primarySoft },
-  medicineLine: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  note: { padding: 12, borderRadius: radius.md, backgroundColor: colors.primarySoft, gap: 4 },
-  noteHint: { fontSize: 12, marginTop: 6, textAlign: "left" },
 });

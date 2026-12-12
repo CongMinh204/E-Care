@@ -97,8 +97,10 @@ export function AppointmentListScreen() {
   const shown = tab === "upcoming" ? upcoming : history;
   const patientName = people.selected.fullName;
 
+  // Completed visits, newest first: the result screen moves between them.
+  const visits = all.filter((a) => a.status === "Completed");
   const openDetail = (appointment: Appointment) =>
-    navigation.navigate("AppointmentDetail", { appointment, patientName });
+    navigation.navigate("AppointmentDetail", { appointment, patientName, visits });
 
   return (
     <View style={styles.screen}>

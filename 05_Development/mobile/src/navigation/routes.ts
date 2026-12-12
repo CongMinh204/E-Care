@@ -6,8 +6,11 @@ import type { Appointment } from '../types/appointment'
 export type AppointmentRoutes = {
   Appointments: { patientId?: number } | undefined
   BookAppointment: { patientId?: number } | undefined
-  /** One appointment opened from the list; patientName is shown at the top. */
-  AppointmentDetail: { appointment: Appointment; patientName?: string }
+  /**
+   * One appointment opened from the list; patientName is shown at the top. visits: the patient's completed
+   * visits, newest first, to move to the previous or next result.
+   */
+  AppointmentDetail: { appointment: Appointment; patientName?: string; visits?: Appointment[] }
 }
 
 // Screens of a visitor who is not logged in (login, forgot password, registration).
