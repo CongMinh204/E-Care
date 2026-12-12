@@ -68,6 +68,8 @@ class PrescriptionServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(prescriptionRepository.findByIdForUpdate(any()))
+                .thenAnswer(inv -> prescriptionRepository.findById(inv.getArgument(0)));
         PatientAccessService accessService = new PatientAccessService(
                 patientRepository, doctorRepository, familyLinkRepository);
         prescriptionService = new PrescriptionService(
@@ -237,7 +239,8 @@ class PrescriptionServiceTest {
                 .patient(patient)
                 .doctorId(10)
                 .appointmentId(100)
-                .startDate(LocalDate.now())
+                .diagnosis("Original diagnosis")
+                .startDate(LocalDate.now().plusDays(2))
                 .status("Active")
                 .build();
         PrescriptionItem itemWithHistory = PrescriptionItem.builder().itemId(71).prescription(existing).build();
@@ -256,8 +259,8 @@ class PrescriptionServiceTest {
         });
 
         UpdatePrescriptionRequest req = UpdatePrescriptionRequest.builder()
-                .diagnosis("Updated diagnosis")
-                .startDate(LocalDate.now().plusDays(1))
+                .diagnosis("Original diagnosis")
+                .startDate(LocalDate.now().plusDays(3))
                 .items(List.of(PrescriptionItemRequest.builder()
                         .medicineId(2).medicineName("Losartan").dosage("50").unit("mg")
                         .frequencyPerDay(1).scheduleTimes("09:00").durationDays(2).build()))
@@ -266,7 +269,7 @@ class PrescriptionServiceTest {
         CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
         PrescriptionResponse res = prescriptionService.updatePrescription(doctor, 55, req);
 
-        assertThat(res.getDiagnosis()).isEqualTo("Updated diagnosis");
+        assertThat(res.getDiagnosis()).isEqualTo("Original diagnosis");
         verify(medicationDoseRepository)
                 .deleteFutureDoses(
                         eq(55), eq("Pending"), any(LocalDateTime.class));
@@ -456,7 +459,7 @@ class PrescriptionServiceTest {
     void appendingMedicineToLegacyDuplicateItemsReportsDuplicateWithoutChangingHistory() {
         Patient patient = samplePatient(1, 10);
         Prescription prescription = Prescription.builder()
-                .prescriptionId(55).patient(patient).status("Active").build();
+                .prescriptionId(55).patient(patient).status("Active").startDate(LocalDate.of(2026, 12, 9)).build();
         when(prescriptionRepository.findById(55)).thenReturn(Optional.of(prescription));
         when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
         UpdatePrescriptionRequest request = UpdatePrescriptionRequest.builder()

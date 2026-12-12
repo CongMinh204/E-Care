@@ -18,6 +18,9 @@ import lombok.NoArgsConstructor;
 @Builder
 public class PrescriptionItemRequest {
 
+    @Positive
+    private Integer itemId;
+
     @NotNull
     @Positive
     private Integer medicineId;

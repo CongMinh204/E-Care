@@ -9,6 +9,7 @@ import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
 import com.ecare.backend.repository.NotificationRepository;
 import com.ecare.backend.repository.NursingCareOrderRepository;
+import com.ecare.backend.repository.PrescriptionRepository;
 import com.ecare.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,6 +42,7 @@ public class MedicationScheduler {
     private final UserRepository userRepository;
     private final FamilyLinkRepository familyLinkRepository;
     private final NursingCareOrderRepository nursingCareOrderRepository;
+    private final PrescriptionRepository prescriptionRepository;
 
     @Value("${ecare.medication.missed-dose-minutes:30}")
     private long missedDoseMinutes = 30L;
@@ -98,6 +100,10 @@ public class MedicationScheduler {
                 .findByStatusAndScheduledAtBefore(STATUS_PENDING, cutoff);
 
         for (MedicationDose dose : overdueDoses) {
+            // Share the course lock with edits/intake; the batch's earlier Pending read may be stale.
+            Integer prescriptionId = dose.getPrescriptionItem().getPrescription().getPrescriptionId();
+            if (prescriptionRepository.findByIdForUpdate(prescriptionId).isEmpty()
+                    || medicationDoseRepository.markMissedIfPending(dose.getDoseId(), cutoff) == 0) continue;
             dose.setStatus(STATUS_MISSED);
             medicationDoseRepository.save(dose);
 
