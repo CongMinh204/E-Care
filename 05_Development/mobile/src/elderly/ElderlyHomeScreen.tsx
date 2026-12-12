@@ -137,6 +137,23 @@ export default function ElderlyHomeScreen({ navigation }: any) {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
+          <QuickActionButton
+            icon="create-outline"
+            iconColor={C.blue}
+            iconBg={C.blueSoft}
+            label="Báo triệu chứng"
+            onPress={() => navigation.navigate('SymptomReport')}
+          />
+          <QuickActionButton
+            icon="chatbubbles-outline"
+            iconColor={C.green}
+            iconBg={C.greenSoft}
+            label="Phản hồi bác sĩ"
+            onPress={() => navigation.navigate('SymptomHistory')}
+          />
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 12 }}>
           <MetricCard
             icon="pulse"
             title="Nhịp tim"
