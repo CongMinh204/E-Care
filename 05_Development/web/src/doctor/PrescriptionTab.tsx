@@ -130,7 +130,7 @@ function PrescriptionContent({ patientId }: Props) {
           <div className="dr-rx-stat dr-rx-stat--rate"><small>Tỷ lệ tuân thủ</small>
             <strong>{hasCompletedDoses ? `${adherence.adherenceRate}%` : '—'}</strong>
             {!hasCompletedDoses && <small>Chưa có dữ liệu</small>}</div>
-          <div className="dr-rx-stat"><small>Tổng cữ</small><strong>{adherence.totalDoses}</strong></div>
+          <div className="dr-rx-stat"><small>Tổng lượt dùng thuốc</small><strong>{adherence.totalDoses}</strong></div>
           <div className="dr-rx-stat dr-rx-stat--taken"><small>Đã uống</small><strong>{adherence.takenDoses}</strong></div>
           <div className="dr-rx-stat dr-rx-stat--missed"><small>Bỏ lỡ</small><strong>{adherence.missedDoses}</strong></div>
           <div className="dr-rx-stat"><small>Chờ uống</small><strong>{adherence.pendingDoses}</strong></div>
