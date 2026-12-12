@@ -14,16 +14,16 @@ import static org.assertj.core.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "ECARE_LOCAL_MIGRATION_TEST_URL", matches = ".+")
 class PrescriptionMedicineMigrationTest {
     @Test
-    void v8PreservesLegacyRowsAndDosesAndEnforcesCurrentMedicineIdentity() throws Exception {
+    void v11PreservesLegacyRowsAndDosesAndEnforcesCurrentMedicineIdentity() throws Exception {
         String url = System.getenv("ECARE_LOCAL_MIGRATION_TEST_URL");
         assertThat(url).matches("jdbc:sqlserver://(localhost|127\\.0\\.0\\.1):1433;"
                 + "databaseName=ecare_rx_identity_test_[A-Za-z0-9_]+;encrypt=true;trustServerCertificate=true");
         String user = System.getenv("ECARE_DB_USER");
         String password = System.getenv("ECARE_DB_PASSWORD");
         Flyway old = Flyway.configure().dataSource(url, user, password)
-                .locations("classpath:db/migration").target("7").load();
+                .locations("classpath:db/migration").target("10").load();
         old.migrate();
-        Integer v7Checksum = old.info().current().getChecksum();
+        Integer v10Checksum = old.info().current().getChecksum();
 
         try (Connection connection = DriverManager.getConnection(url, user, password)) {
             int patient = scalar(connection, "SELECT TOP (1) patient_id FROM Patient");
@@ -49,9 +49,9 @@ class PrescriptionMedicineMigrationTest {
                     .locations("classpath:db/migration").load();
             assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(1);
             upgraded.validate();
-            assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("8");
-            assertThat(scalar(connection, "SELECT checksum FROM flyway_schema_history WHERE version='7'"))
-                    .isEqualTo(v7Checksum);
+            assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("11");
+            assertThat(scalar(connection, "SELECT checksum FROM flyway_schema_history WHERE version='10'"))
+                    .isEqualTo(v10Checksum);
             assertThat(scalar(connection, "SELECT COUNT(*) FROM PrescriptionItem WHERE prescription_id="
                     + prescription + " AND medicine_id IS NULL AND is_current=1")).isEqualTo(2);
             assertThat(scalar(connection, "SELECT COUNT(*) FROM PrescriptionItem WHERE medicine_name=N'Legacy duplicate'"))
