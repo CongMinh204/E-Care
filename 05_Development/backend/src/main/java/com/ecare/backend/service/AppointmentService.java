@@ -74,7 +74,8 @@ public class AppointmentService {
                 .stream()
                 .collect(Collectors.toMap(User::getUserId, User::getFullName));
         return patients.stream()
-                .map(p -> new BookablePatientResponse(p.getPatientId(), names.get(p.getUserId()), p.getDateOfBirth()))
+                .map(p -> new BookablePatientResponse(p.getPatientId(), names.get(p.getUserId()),
+                        p.getDateOfBirth(), p.getGender()))
                 .toList();
     }
 
