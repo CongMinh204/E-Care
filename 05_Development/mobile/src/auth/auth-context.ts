@@ -8,6 +8,8 @@ export interface AuthValue {
   loading: boolean
   login: (identifier: string, password: string) => Promise<UserInfo>
   logout: () => Promise<void>
+  /** Replaces the logged-in user after the profile is saved, so names on other screens update. */
+  updateUser: (user: UserInfo) => void
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)

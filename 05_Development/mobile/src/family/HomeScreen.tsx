@@ -12,7 +12,6 @@ import { useAuth } from "../auth/auth-context";
 import { usePolling } from "../components/usePolling";
 import { useRecentHeartRate, getHrStats } from "../components/useRecentHeartRate";
 import { useI18n } from "../i18n/context";
-import { LogoutButton } from "../components/LogoutButton";
 import { NotificationBell } from "../components/NotificationBell";
 import { C } from "../components/vitalsTheme";
 import { Card } from "../components/Card";
@@ -370,7 +369,10 @@ export default function HomeScreen({ navigation }: any) {
             gap: 12,
           }}
         >
-          <View
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("Profile")}
+            activeOpacity={0.8}
             style={{
               width: 52,
               height: 52,
@@ -383,7 +385,7 @@ export default function HomeScreen({ navigation }: any) {
             <Text style={{ color: C.blue, fontWeight: "800", fontSize: 18 }}>
               {userInitials(user?.fullName ?? "")}
             </Text>
-          </View>
+          </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>
               {user?.fullName}
@@ -393,7 +395,6 @@ export default function HomeScreen({ navigation }: any) {
             </Text>
           </View>
           <NotificationBell />
-          <LogoutButton />
         </View>
       </SafeAreaView>
 
