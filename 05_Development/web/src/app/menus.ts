@@ -84,7 +84,12 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
       icon: 'users',
       subtitleKey: 'page.admin.accounts.subtitle',
     },
-    { path: '/admin/audit-log', labelKey: 'menu.admin.auditLog', icon: 'file' },
+    {
+      path: '/admin/audit-log',
+      labelKey: 'menu.admin.auditLog',
+      icon: 'file',
+      subtitleKey: 'page.admin.auditLog.subtitle',
+    },
     { path: '/admin/statistics', labelKey: 'menu.admin.statistics', icon: 'chart' },
   ],
 }

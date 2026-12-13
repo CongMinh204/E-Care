@@ -113,6 +113,7 @@ export const vi = {
   'page.staff.patientDetail.subtitle': 'Thông tin cá nhân và liên hệ',
   'page.doctor.careOrders.subtitle': 'Tạo và theo dõi y lệnh cho điều dưỡng',
   'page.staff.checkIn.subtitle': 'Xác nhận bệnh nhân đã đến trung tâm',
+  'page.admin.auditLog.subtitle': 'Ghi lại các thao tác quan trọng trong hệ thống',
   'page.admin.accounts.subtitle': 'Quản lý toàn bộ tài khoản hệ thống',
   'forgot.requestHint': 'Nhập email hoặc số điện thoại của tài khoản để nhận mã xác nhận.',
   'forgot.send': 'Gửi mã',

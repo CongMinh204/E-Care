@@ -1,0 +1,23 @@
+package com.ecare.backend.dto.audit;
+
+import com.ecare.backend.entity.UserRole;
+import java.time.LocalDateTime;
+
+/**
+ * One line of the audit log screen (AD_NhatKy). result is SUCCESS or FAILED. targetLabel names the patient when the
+ * target is a patient (code and name), otherwise it is null.
+ */
+public record AuditLogRow(
+        Long logId,
+        LocalDateTime createdAt,
+        String actorName,
+        String actorPhone,
+        UserRole actorRole,
+        String actionType,
+        String targetEntity,
+        Long targetId,
+        String targetLabel,
+        String result,
+        String details,
+        String ipAddress) {
+}

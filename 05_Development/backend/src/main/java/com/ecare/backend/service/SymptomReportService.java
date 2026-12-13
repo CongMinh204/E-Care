@@ -24,10 +24,14 @@ public class SymptomReportService {
     private final PatientRepository patientRepository;
     private final UserRepository userRepository;
     private final PatientAccessService patientAccess;
+    private final AuditLogService auditLogService;
 
     /** Reports the caller may see: own reports, linked patients, the doctor's patients, or all for Staff. */
     @Transactional(readOnly = true)
     public List<SymptomStore.Report> list(CurrentActor actor) {
+        // BR-21: opening the symptom reports is an access to medical data.
+        auditLogService.record(actor.userId(), AuditLogService.VIEW_SYMPTOM_REPORTS, "SymptomReport", null,
+                "Viewed symptom reports", actor.ipAddress());
         return store.list().stream().filter(r -> canView(actor, r)).toList();
     }
 

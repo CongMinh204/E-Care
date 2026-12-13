@@ -115,6 +115,7 @@ export const en: Record<MessageKey, string> = {
   'page.staff.patientDetail.subtitle': 'Personal and contact details',
   'page.doctor.careOrders.subtitle': 'Create and track nursing care orders',
   'page.staff.checkIn.subtitle': 'Confirm that patients have arrived at the center',
+  'page.admin.auditLog.subtitle': 'Records the important actions in the system',
   'page.admin.accounts.subtitle': 'Manage all accounts of the system',
   'forgot.requestHint': 'Enter the email or phone number of your account to get a verification code.',
   'forgot.send': 'Send code',
