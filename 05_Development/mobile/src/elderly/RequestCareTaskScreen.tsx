@@ -51,6 +51,40 @@ function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')}đ`
 }
 
+function formatMinutesAsHHMM(totalMinutes: number): string {
+  const safe = Math.max(0, Math.round(totalMinutes))
+  const h = Math.floor(safe / 60)
+  const m = safe % 60
+  return `${pad2(h)}:${pad2(m)}`
+}
+
+function parseHHMMInput(raw: string): number | null {
+  const cleaned = raw.trim().replace(/[^0-9:]/g, '')
+  if (!cleaned) return null
+  if (cleaned.includes(':')) {
+    const parts = cleaned.split(':')
+    if (parts.length !== 2) return null
+    const h = Number.parseInt(parts[0], 10)
+    const m = parts[1] === '' ? 0 : Number.parseInt(parts[1], 10)
+    if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null
+    }
+    return h * 60 + m
+  }
+  if (/^\d{1,2}$/.test(cleaned)) {
+    const h = Number.parseInt(cleaned, 10)
+    if (h < 0 || h > 23) return null
+    return h * 60
+  }
+  if (/^\d{3,4}$/.test(cleaned)) {
+    const m = Number.parseInt(cleaned.slice(-2), 10)
+    const h = Number.parseInt(cleaned.slice(0, -2), 10)
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null
+    return h * 60 + m
+  }
+  return null
+}
+
 function formatDurationLabel(minutes: number): string {
   const hours = minutes / 60
   if (Number.isInteger(hours)) return `${hours} giờ`
@@ -121,7 +155,11 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
   const [selectedTypeIds, setSelectedTypeIds] = useState<number[]>([])
   const [dayIndex, setDayIndex] = useState(initialSchedule.dayIndex)
   const [startMinutes, setStartMinutes] = useState<number>(initialSchedule.startMinutes)
+  const [startInput, setStartInput] = useState<string>(() =>
+    formatMinutesAsHHMM(initialSchedule.startMinutes),
+  )
   const [durationMinutes, setDurationMinutes] = useState<number>(60)
+  const [durationInput, setDurationInput] = useState<string>('01:00')
   const [note, setNote] = useState('')
 
   const [submitting, setSubmitting] = useState(false)
@@ -183,6 +221,54 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
 
   const todayMinMinutes = minValidTodayMinutes()
   const isTodayDisabled = todayMinMinutes === null
+  const hasOtherService = useMemo(
+    () => selectedTypes.some((item) => item.taskName.toLowerCase().includes('khác')),
+    [selectedTypes],
+  )
+
+  useEffect(() => {
+    setStartInput(formatMinutesAsHHMM(startMinutes))
+  }, [startMinutes])
+
+  useEffect(() => {
+    setDurationInput(formatMinutesAsHHMM(durationMinutes))
+  }, [durationMinutes])
+
+  const clampStart = (mins: number, targetDayIdx = dayIndex): number => {
+    let next = Math.min(Math.max(mins, 6 * 60), 21 * 60)
+    if (targetDayIdx === 0 && todayMinMinutes !== null && next < todayMinMinutes) {
+      next = todayMinMinutes
+    }
+    return next
+  }
+
+  const clampDuration = (mins: number): number => Math.min(Math.max(mins, 30), 12 * 60)
+
+  const commitStartInput = () => {
+    const parsed = parseHHMMInput(startInput)
+    if (parsed === null) {
+      setStartInput(formatMinutesAsHHMM(startMinutes))
+      return
+    }
+    const clamped = clampStart(parsed)
+    setStartMinutes(clamped)
+    setStartInput(formatMinutesAsHHMM(clamped))
+    setErrorBanner(null)
+    setSuggestedSlot(null)
+  }
+
+  const commitDurationInput = () => {
+    const parsed = parseHHMMInput(durationInput)
+    if (parsed === null) {
+      setDurationInput(formatMinutesAsHHMM(durationMinutes))
+      return
+    }
+    const clamped = clampDuration(parsed)
+    setDurationMinutes(clamped)
+    setDurationInput(formatMinutesAsHHMM(clamped))
+    setErrorBanner(null)
+    setSuggestedSlot(null)
+  }
 
   const toggleService = (id: number) => {
     setErrorBanner(null)
@@ -203,19 +289,13 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
   }
 
   const adjustStart = (deltaMinutes: number) => {
-    setStartMinutes((prev) => {
-      const next = Math.min(Math.max(prev + deltaMinutes, 6 * 60), 21 * 60)
-      if (dayIndex === 0 && todayMinMinutes !== null && next < todayMinMinutes) {
-        return todayMinMinutes
-      }
-      return next
-    })
+    setStartMinutes((prev) => clampStart(prev + deltaMinutes))
     setErrorBanner(null)
     setSuggestedSlot(null)
   }
 
   const adjustDuration = (deltaMinutes: number) => {
-    setDurationMinutes((prev) => Math.min(Math.max(prev + deltaMinutes, 30), 12 * 60))
+    setDurationMinutes((prev) => clampDuration(prev + deltaMinutes))
     setErrorBanner(null)
     setSuggestedSlot(null)
   }
@@ -238,6 +318,25 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
   const handleSubmit = async () => {
     setErrorBanner(null)
     setSuggestedSlot(null)
+
+    const parsedStart = parseHHMMInput(startInput)
+    const effectiveStartMinutes = parsedStart !== null ? clampStart(parsedStart) : startMinutes
+    const parsedDur = parseHHMMInput(durationInput)
+    const effectiveDurationMinutes = parsedDur !== null ? clampDuration(parsedDur) : durationMinutes
+    if (effectiveStartMinutes !== startMinutes) setStartMinutes(effectiveStartMinutes)
+    if (effectiveDurationMinutes !== durationMinutes) setDurationMinutes(effectiveDurationMinutes)
+
+    const effectiveStartDate = new Date(days[dayIndex])
+    effectiveStartDate.setHours(
+      Math.floor(effectiveStartMinutes / 60),
+      effectiveStartMinutes % 60,
+      0,
+      0,
+    )
+    const effectiveEndDate = new Date(
+      effectiveStartDate.getTime() + effectiveDurationMinutes * 60 * 1000,
+    )
+
     if (isFamily && !patientState.selected) {
       setErrorBanner('Vui lòng chọn người cao tuổi đã liên kết.')
       return
@@ -246,7 +345,11 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
       setErrorBanner('Vui lòng chọn ít nhất 1 loại dịch vụ chăm sóc.')
       return
     }
-    if (preferredStartDate.getTime() < Date.now() - 60_000) {
+    if (hasOtherService && !note.trim()) {
+      setErrorBanner('Bạn đã chọn "Dịch vụ khác". Vui lòng ghi rõ yêu cầu vào mục Ghi chú bên dưới.')
+      return
+    }
+    if (effectiveStartDate.getTime() < Date.now() - 60_000) {
       setErrorBanner('Giờ bắt đầu phải từ thời điểm hiện tại trở đi.')
       return
     }
@@ -257,8 +360,8 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
         patientId: isFamily ? patientState.selected?.patientId : undefined,
         caregiverTaskTypeId: selectedTypes[0].id,
         caregiverTaskTypeIds: selectedTypes.map((item) => item.id),
-        preferredStart: toLocalIso(preferredStartDate),
-        preferredEnd: toLocalIso(preferredEndDate),
+        preferredStart: toLocalIso(effectiveStartDate),
+        preferredEnd: toLocalIso(effectiveEndDate),
         requestNote: note.trim() || undefined,
       })
       showNotice(
@@ -333,13 +436,6 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
             onSelect={patientState.select}
           />
         )}
-
-        <View style={styles.infoBanner}>
-          <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
-          <Text style={styles.infoBannerText}>
-            Bạn có thể chọn nhiều dịch vụ trong 1 lượt và tự chọn số giờ thuê. Hệ thống tự phân công 1 người chăm sóc rảnh.
-          </Text>
-        </View>
 
         {/* Multi-select service grid */}
         <View style={styles.section}>
@@ -425,7 +521,17 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
                 <Pressable style={styles.stepBtn} onPress={() => adjustStart(-15)}>
                   <Ionicons name="remove" size={20} color={colors.text} />
                 </Pressable>
-                <Text style={styles.timeValue}>{formatTime(preferredStartDate)}</Text>
+                <TextInput
+                  style={styles.timeInput}
+                  value={startInput}
+                  onChangeText={(txt) => setStartInput(txt.replace(/[^0-9:]/g, '').slice(0, 5))}
+                  onBlur={commitStartInput}
+                  onSubmitEditing={commitStartInput}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                  selectTextOnFocus
+                  placeholder="08:00"
+                />
                 <Pressable style={styles.stepBtn} onPress={() => adjustStart(15)}>
                   <Ionicons name="add" size={20} color={colors.text} />
                 </Pressable>
@@ -467,7 +573,17 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
                 <Pressable style={styles.stepBtn} onPress={() => adjustDuration(-30)}>
                   <Ionicons name="remove" size={20} color={colors.text} />
                 </Pressable>
-                <Text style={styles.timeValue}>{formatDurationLabel(durationMinutes)}</Text>
+                <TextInput
+                  style={styles.timeInput}
+                  value={durationInput}
+                  onChangeText={(txt) => setDurationInput(txt.replace(/[^0-9:]/g, '').slice(0, 5))}
+                  onBlur={commitDurationInput}
+                  onSubmitEditing={commitDurationInput}
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                  selectTextOnFocus
+                  placeholder="01:00"
+                />
                 <Pressable style={styles.stepBtn} onPress={() => adjustDuration(30)}>
                   <Ionicons name="add" size={20} color={colors.text} />
                 </Pressable>
@@ -532,12 +648,20 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
 
         {/* Note */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ghi chú cho người chăm sóc</Text>
+          <Text style={styles.sectionTitle}>
+            {hasOtherService
+              ? 'Ghi chú cho người chăm sóc * (ghi rõ yêu cầu cho Dịch vụ khác)'
+              : 'Ghi chú cho người chăm sóc'}
+          </Text>
           <TextInput
             style={styles.textarea}
             value={note}
             onChangeText={setNote}
-            placeholder="Ví dụ: cần nước ấm, hỗ trợ đi dạo sân trước..."
+            placeholder={
+              hasOtherService
+                ? 'Vui lòng mô tả cụ thể công việc bạn cần người chăm sóc hỗ trợ...'
+                : 'Ví dụ: cần nước ấm, hỗ trợ đi dạo sân trước...'
+            }
             multiline
             numberOfLines={3}
             textAlignVertical="top"
@@ -588,17 +712,6 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   emptySub: { fontSize: 15, color: colors.textMuted, textAlign: 'center' },
-  infoBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#eff6ff',
-    borderColor: '#bfdbfe',
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 12,
-  },
-  infoBannerText: { flex: 1, fontSize: 14, color: '#1e40af', fontWeight: '500', lineHeight: 20 },
   section: { gap: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 },
@@ -610,10 +723,9 @@ const styles = StyleSheet.create({
   },
   countPillText: { fontSize: 13, fontWeight: '700', color: '#1d4ed8' },
   muted: { fontSize: 14, color: colors.textMuted },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   serviceCard: {
-    flexBasis: '47%',
-    flexGrow: 1,
+    width: '48.8%',
     backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1.5,
@@ -673,7 +785,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  timeValue: { fontSize: 18, fontWeight: '800', color: colors.primary, minWidth: 68, textAlign: 'center' },
+  timeInput: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.primary,
+    width: 82,
+    height: 44,
+    textAlign: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+    borderRadius: radius.md,
+    paddingHorizontal: 6,
+  },
   timeEndValue: { fontSize: 15, fontWeight: '700', color: colors.text },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickChip: {
