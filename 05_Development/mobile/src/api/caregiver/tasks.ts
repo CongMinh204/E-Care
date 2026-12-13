@@ -1,6 +1,12 @@
 import { apiRequest } from '../client'
 import type { CareTaskItem } from '../common/careTasks'
 
+export interface ContactPerson {
+  name: string
+  phone: string | null
+  roleLabel: string
+}
+
 export interface CaregiverTaskDetail {
   id: number
   patientId: number
@@ -8,6 +14,10 @@ export interface CaregiverTaskDetail {
   patientCode: string
   patientAge: number | null
   patientAddress: string | null
+  patientPhone?: string | null
+  requesterName?: string | null
+  requesterPhone?: string | null
+  familyContacts?: ContactPerson[]
   allergies: string | null
   activeChronicConditions: string[]
   caregiverTaskTypeId: number
@@ -24,7 +34,9 @@ export interface CaregiverTaskDetail {
   preferredEnd: string
   requestNote: string | null
   status: CareTaskItem['status']
+  checkInRequestedAt?: string | null
   checkInTime: string | null
+  checkOutRequestedAt?: string | null
   checkOutTime: string | null
   taskResult: string | null
   observations: string | null

@@ -66,4 +66,30 @@ public class CareTaskController {
                 .payload(cancelled)
                 .build());
     }
+
+    @PostMapping("/{id}/confirm-check-in")
+    public ResponseEntity<ApiResponse<CareTaskResponse>> confirmCheckIn(
+            @PathVariable Integer id,
+            HttpServletRequest httpRequest) {
+        CurrentActor actor = CurrentActor.fromRequest(httpRequest);
+        CareTaskResponse updated = caregiverTaskService.confirmCheckIn(id, actor);
+        return ResponseEntity.ok(ApiResponse.<CareTaskResponse>builder()
+                .success(true)
+                .message("Check-in confirmed")
+                .payload(updated)
+                .build());
+    }
+
+    @PostMapping("/{id}/confirm-check-out")
+    public ResponseEntity<ApiResponse<CareTaskResponse>> confirmCheckOut(
+            @PathVariable Integer id,
+            HttpServletRequest httpRequest) {
+        CurrentActor actor = CurrentActor.fromRequest(httpRequest);
+        CareTaskResponse updated = caregiverTaskService.confirmCheckOut(id, actor);
+        return ResponseEntity.ok(ApiResponse.<CareTaskResponse>builder()
+                .success(true)
+                .message("Check-out confirmed")
+                .payload(updated)
+                .build());
+    }
 }

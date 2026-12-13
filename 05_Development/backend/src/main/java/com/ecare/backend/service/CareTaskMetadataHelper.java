@@ -3,6 +3,7 @@ package com.ecare.backend.service;
 import com.ecare.backend.entity.CaregiverTaskType;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,9 +12,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Encodes/decodes hourly rate and multi-service booking metadata into existing
- * CaregiverTaskType.description and CaregiverTask.request_note columns without
- * altering the shared SQL Server schema.
+ * Encodes/decodes hourly rate, multi-service booking, and two-way check-in/out
+ * confirmation timestamps into existing CaregiverTaskType.description and
+ * CaregiverTask.request_note columns without altering the shared SQL Server schema.
  */
 public final class CareTaskMetadataHelper {
 
@@ -23,7 +24,7 @@ public final class CareTaskMetadataHelper {
             Pattern.compile("^\\[RATE:(\\d+)](?:\\r?\\n)?(.*)", Pattern.DOTALL);
 
     private static final Pattern TASK_META_PATTERN =
-            Pattern.compile("^\\[\\[ITEMS:([0-9,]+)\\|RATE:(\\d+)\\|COST:(\\d+)]](?:\\r?\\n)?(.*)", Pattern.DOTALL);
+            Pattern.compile("^\\[\\[([^\\]]+)]](?:\\r?\\n)?(.*)", Pattern.DOTALL);
 
     private CareTaskMetadataHelper() {
     }
@@ -35,6 +36,8 @@ public final class CareTaskMetadataHelper {
             List<Integer> serviceIds,
             long hourlyRateTotal,
             long estimatedCost,
+            LocalDateTime checkInRequestedAt,
+            LocalDateTime checkOutRequestedAt,
             String cleanNote) {
     }
 
@@ -61,25 +64,67 @@ public final class CareTaskMetadataHelper {
 
     public static String encodeTaskRequestNote(
             List<Integer> serviceIds, long hourlyRateTotal, long estimatedCost, String cleanNote) {
+        return encodeTaskRequestNote(serviceIds, hourlyRateTotal, estimatedCost, null, null, cleanNote);
+    }
+
+    public static String encodeTaskRequestNote(
+            List<Integer> serviceIds,
+            long hourlyRateTotal,
+            long estimatedCost,
+            LocalDateTime checkInRequestedAt,
+            LocalDateTime checkOutRequestedAt,
+            String cleanNote) {
         String idsPart = serviceIds.stream().map(String::valueOf).reduce((a, b) -> a + "," + b).orElse("");
-        String header = "[[ITEMS:" + idsPart + "|RATE:" + Math.max(0L, hourlyRateTotal)
-                + "|COST:" + Math.max(0L, estimatedCost) + "]]";
+        StringBuilder sb = new StringBuilder();
+        sb.append("[[ITEMS:").append(idsPart)
+                .append("|RATE:").append(Math.max(0L, hourlyRateTotal))
+                .append("|COST:").append(Math.max(0L, estimatedCost));
+        if (checkInRequestedAt != null) {
+            sb.append("|CIREQ:").append(checkInRequestedAt.withNano(0));
+        }
+        if (checkOutRequestedAt != null) {
+            sb.append("|COREQ:").append(checkOutRequestedAt.withNano(0));
+        }
+        sb.append("]]");
         String note = trimToNull(stripTaskMetaPrefix(cleanNote));
-        return note == null ? header : header + "\n" + note;
+        return note == null ? sb.toString() : sb.append('\n').append(note).toString();
     }
 
     public static ParsedTaskMeta parseTaskRequestNote(
             String rawNote, CaregiverTaskType primaryType, LocalDateTime start, LocalDateTime end) {
         if (rawNote != null) {
             Matcher m = TASK_META_PATTERN.matcher(rawNote);
-            if (m.matches()) {
-                List<Integer> ids = parseIdList(m.group(1));
+            if (m.matches() && m.group(1).contains("ITEMS:")) {
+                String header = m.group(1);
+                String remainder = m.group(2);
+                List<Integer> ids = List.of();
+                long rate = DEFAULT_HOURLY_RATE;
+                Long cost = null;
+                LocalDateTime ciReq = null;
+                LocalDateTime coReq = null;
+                for (String token : header.split("\\|")) {
+                    int sep = token.indexOf(':');
+                    if (sep <= 0) {
+                        continue;
+                    }
+                    String key = token.substring(0, sep).trim();
+                    String val = token.substring(sep + 1).trim();
+                    switch (key) {
+                        case "ITEMS" -> ids = parseIdList(val);
+                        case "RATE" -> rate = parsePositiveLong(val, DEFAULT_HOURLY_RATE);
+                        case "COST" -> cost = parseNonNegativeLong(val, -1L);
+                        case "CIREQ" -> ciReq = parseDateTime(val);
+                        case "COREQ" -> coReq = parseDateTime(val);
+                        default -> {
+                            // ignore unknown metadata keys
+                        }
+                    }
+                }
                 if (ids.isEmpty() && primaryType != null) {
                     ids = List.of(primaryType.getId());
                 }
-                long rate = parsePositiveLong(m.group(2), DEFAULT_HOURLY_RATE);
-                long cost = parseNonNegativeLong(m.group(3), computeCost(rate, start, end));
-                return new ParsedTaskMeta(ids, rate, cost, trimToNull(m.group(4)));
+                long finalCost = (cost != null && cost >= 0) ? cost : computeCost(rate, start, end);
+                return new ParsedTaskMeta(ids, rate, finalCost, ciReq, coReq, trimToNull(remainder));
             }
         }
         List<Integer> fallbackIds = primaryType != null ? List.of(primaryType.getId()) : List.of();
@@ -87,7 +132,7 @@ public final class CareTaskMetadataHelper {
                 ? parseCatalogDescription(primaryType.getDescription()).hourlyRate()
                 : DEFAULT_HOURLY_RATE;
         long fallbackCost = computeCost(fallbackRate, start, end);
-        return new ParsedTaskMeta(fallbackIds, fallbackRate, fallbackCost, trimToNull(rawNote));
+        return new ParsedTaskMeta(fallbackIds, fallbackRate, fallbackCost, null, null, trimToNull(rawNote));
     }
 
     public static double computeDurationHours(LocalDateTime start, LocalDateTime end) {
@@ -119,7 +164,7 @@ public final class CareTaskMetadataHelper {
             return null;
         }
         Matcher m = TASK_META_PATTERN.matcher(raw);
-        return m.matches() ? m.group(4) : raw;
+        return (m.matches() && m.group(1).contains("ITEMS:")) ? m.group(2) : raw;
     }
 
     private static List<Integer> parseIdList(String csv) {
@@ -138,6 +183,17 @@ public final class CareTaskMetadataHelper {
             }
         }
         return new ArrayList<>(result);
+    }
+
+    private static LocalDateTime parseDateTime(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(s);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static long parsePositiveLong(String s, long fallback) {

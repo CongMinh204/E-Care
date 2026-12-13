@@ -10,9 +10,9 @@ export type Role =
   | 'ADMINISTRATOR'
 
 /** Roles that use the mobile app. The other roles use the web app. */
-export type MobileRole = 'ELDERLY' | 'FAMILY_MEMBER' | 'NURSE' | 'CAREGIVER'
+export type MobileRole = 'ELDERLY' | 'FAMILY_MEMBER' | 'CAREGIVER'
 
-export const MOBILE_ROLES: readonly MobileRole[] = ['ELDERLY', 'FAMILY_MEMBER', 'NURSE', 'CAREGIVER']
+export const MOBILE_ROLES: readonly MobileRole[] = ['ELDERLY', 'FAMILY_MEMBER', 'CAREGIVER']
 
 export function isMobileRole(role: Role): role is MobileRole {
   return (MOBILE_ROLES as readonly Role[]).includes(role)

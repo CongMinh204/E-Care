@@ -246,7 +246,8 @@ export function FamilyLinksScreen() {
           <Text style={styles.sectionTitle}>Gửi yêu cầu liên kết</Text>
           <View style={styles.card}>
             <Text style={styles.label}>
-              {isElderly ? 'Số điện thoại người thân' : 'Số điện thoại người cao tuổi'}
+              {isElderly ? 'Số điện thoại người thân' : 'Số điện thoại người cao tuổi'}{' '}
+              <Text style={styles.requiredMark}>*</Text>
             </Text>
             <TextInput
               style={styles.input}
@@ -258,7 +259,8 @@ export function FamilyLinksScreen() {
             />
 
             <Text style={styles.label}>
-              {isElderly ? 'Quan hệ' : 'Quan hệ với người cao tuổi'}
+              {isElderly ? 'Quan hệ' : 'Quan hệ với người cao tuổi'}{' '}
+              <Text style={styles.requiredMark}>*</Text>
             </Text>
             <View style={styles.presetRow}>
               {RELATIONSHIP_PRESETS.map((preset) => {
@@ -417,6 +419,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '700', color: colors.text },
   meta: { fontSize: 14, color: colors.textMuted },
   label: { fontSize: 15, fontWeight: '600', color: colors.text },
+  requiredMark: { color: '#dc2626', fontWeight: '700' },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   presetChip: {
     backgroundColor: '#f8fafc',

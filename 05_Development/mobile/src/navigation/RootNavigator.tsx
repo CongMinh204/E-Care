@@ -36,8 +36,8 @@ export function RootNavigator() {
         <ElderlyNavigator />
       ) : user.role === 'FAMILY_MEMBER' ? (
         <FamilyNavigator />
-      ) : user.role === 'NURSE' || user.role === 'CAREGIVER' ? (
-        <CareStaffNavigator role={user.role} />
+      ) : user.role === 'CAREGIVER' ? (
+        <CareStaffNavigator />
       ) : null}
     </NavigationContainer>
   )
