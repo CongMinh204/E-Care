@@ -30,7 +30,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,9 +76,18 @@ public class CaregiverTaskService {
         ensureElderlyOrFamily(actor);
 
         Patient patient = resolveTargetPatient(request.patientId(), actor);
-        CaregiverTaskType taskType = caregiverTaskTypeRepository.findById(request.caregiverTaskTypeId())
-                .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
-                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_TYPE_NOT_FOUND, "Selected service is not active"));
+        List<Integer> selectedIds = resolveSelectedServiceIds(request);
+        List<CaregiverTaskType> selectedTypes = new ArrayList<>();
+        Map<Integer, CaregiverTaskType> typeMap = new HashMap<>();
+        for (Integer typeId : selectedIds) {
+            CaregiverTaskType type = caregiverTaskTypeRepository.findById(typeId)
+                    .filter(t -> Boolean.TRUE.equals(t.getIsActive()))
+                    .orElseThrow(() -> new ApiException(
+                            ErrorCode.CAREGIVER_TASK_TYPE_NOT_FOUND, "Selected service is not active"));
+            selectedTypes.add(type);
+            typeMap.put(type.getId(), type);
+        }
+        CaregiverTaskType primaryType = selectedTypes.get(0);
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime reqStart = request.preferredStart();
@@ -82,13 +95,23 @@ public class CaregiverTaskService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Start time must be in the present or future");
         }
 
-        // Each service type has a fixed duration; compute end time from estimated_duration_min.
+        // User chooses custom rental duration; fallback to primary service duration if preferredEnd omitted.
         LocalDateTime reqEnd = request.preferredEnd() != null
                 ? request.preferredEnd()
-                : reqStart.plusMinutes(taskType.getEstimatedDurationMin());
+                : reqStart.plusMinutes(primaryType.getEstimatedDurationMin());
         if (!reqEnd.isAfter(reqStart)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "End time must be after start time");
         }
+        long durationMinutes = Duration.between(reqStart, reqEnd).toMinutes();
+        if (durationMinutes < 30 || durationMinutes > 12L * 60L) {
+            throw new ApiException(
+                    ErrorCode.VALIDATION_ERROR, "Rental duration must be between 30 minutes and 12 hours");
+        }
+
+        long hourlyRateTotal = selectedTypes.stream()
+                .mapToLong(t -> CareTaskMetadataHelper.parseCatalogDescription(t.getDescription()).hourlyRate())
+                .sum();
+        long estimatedCost = CareTaskMetadataHelper.computeCost(hourlyRateTotal, reqStart, reqEnd);
 
         Caregiver assigned = autoAssignCaregiver(reqStart, reqEnd, now);
         User requester = userRepository.findById(actor.userId())
@@ -96,23 +119,27 @@ public class CaregiverTaskService {
 
         CaregiverTask task = new CaregiverTask();
         task.setPatient(patient);
-        task.setCaregiverTaskType(taskType);
+        task.setCaregiverTaskType(primaryType);
         task.setRequestedBy(requester);
         task.setAssignedCaregiver(assigned);
         task.setPreferredStart(reqStart);
         task.setPreferredEnd(reqEnd);
-        task.setRequestNote(trimToNull(request.requestNote()));
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                selectedIds, hourlyRateTotal, estimatedCost, request.requestNote()));
         task.setStatus(STATUS_ASSIGNED);
         CaregiverTask saved = caregiverTaskRepository.save(task);
 
         User patientUser = userRepository.findById(patient.getUserId()).orElse(null);
         String patientName = patientUser != null ? patientUser.getFullName() : patient.getPatientCode();
+        String combinedTitle = selectedTypes.stream()
+                .map(CaregiverTaskType::getTaskName)
+                .collect(Collectors.joining(", "));
 
         notificationService.send(
                 assigned.getUser().getUserId(),
                 "CAREGIVER_TASK_ASSIGNED",
                 "Công việc chăm sóc mới",
-                "Bạn được phân công dịch vụ \"" + taskType.getTaskName() + "\" cho " + patientName
+                "Bạn được phân công dịch vụ \"" + combinedTitle + "\" cho " + patientName
                         + " lúc " + reqStart.format(TIME_FMT) + ".",
                 "CaregiverTask",
                 saved.getId().longValue());
@@ -122,10 +149,11 @@ public class CaregiverTaskService {
                 "CREATE_CAREGIVER_TASK",
                 "CaregiverTask",
                 saved.getId().longValue(),
-                "Created task type=" + taskType.getTaskName() + ", caregiverId=" + assigned.getId(),
+                "Created task types=" + combinedTitle + ", hourlyRate=" + hourlyRateTotal
+                        + ", estimatedCost=" + estimatedCost + ", caregiverId=" + assigned.getId(),
                 actor.ipAddress());
 
-        return toResponse(saved, patientName);
+        return toResponse(saved, patientName, typeMap);
     }
 
     @Transactional(readOnly = true)
@@ -135,8 +163,10 @@ public class CaregiverTaskService {
         User patientUser = userRepository.findById(patient.getUserId()).orElse(null);
         String patientName = patientUser != null ? patientUser.getFullName() : patient.getPatientCode();
 
-        return caregiverTaskRepository.findByPatientIdOrderByPreferredStartDesc(patient.getPatientId()).stream()
-                .map(task -> toResponse(task, patientName))
+        List<CaregiverTask> tasks = caregiverTaskRepository.findByPatientIdOrderByPreferredStartDesc(patient.getPatientId());
+        Map<Integer, CaregiverTaskType> typeMap = loadTaskTypesMap(tasks);
+        return tasks.stream()
+                .map(task -> toResponse(task, patientName, typeMap))
                 .toList();
     }
 
@@ -185,7 +215,7 @@ public class CaregiverTaskService {
                 "Cancelled caregiver task before check-in",
                 actor.ipAddress());
 
-        return toResponse(saved, patientName);
+        return toResponse(saved, patientName, loadTaskTypesMap(List.of(saved)));
     }
 
     /** UC-31: Caregiver views assigned tasks (active = Assigned + In Progress, completed = Completed). */
@@ -197,8 +227,9 @@ public class CaregiverTaskService {
                 : caregiverTaskRepository.findByCaregiverAndStatusesOrderByStartAsc(caregiver.getId(), BUSY_STATUSES);
 
         Map<Integer, User> patientUsers = loadPatientUsers(tasks);
+        Map<Integer, CaregiverTaskType> typeMap = loadTaskTypesMap(tasks);
         return tasks.stream()
-                .map(task -> toResponse(task, resolvePatientName(task.getPatient(), patientUsers)))
+                .map(task -> toResponse(task, resolvePatientName(task.getPatient(), patientUsers), typeMap))
                 .toList();
     }
 
@@ -315,6 +346,7 @@ public class CaregiverTaskService {
     public StaffCareTaskListResponse listForStaff(String status, String search) {
         List<CaregiverTask> all = caregiverTaskRepository.findAllDetailedOrderByPreferredStartDesc();
         Map<Integer, User> patientUsers = loadPatientUsers(all);
+        Map<Integer, CaregiverTaskType> typeMap = loadTaskTypesMap(all);
 
         LocalDate today = LocalDate.now();
         long assignedCount = all.stream().filter(t -> STATUS_ASSIGNED.equals(t.getStatus())).count();
@@ -330,7 +362,7 @@ public class CaregiverTaskService {
 
         List<CareTaskResponse> items = all.stream()
                 .filter(t -> statusFilter.isEmpty() || statusFilter.equalsIgnoreCase(t.getStatus()))
-                .map(t -> toResponse(t, resolvePatientName(t.getPatient(), patientUsers)))
+                .map(t -> toResponse(t, resolvePatientName(t.getPatient(), patientUsers), typeMap))
                 .filter(item -> keyword.isEmpty()
                         || item.taskName().toLowerCase(Locale.ROOT).contains(keyword)
                         || item.patientName().toLowerCase(Locale.ROOT).contains(keyword)
@@ -404,6 +436,13 @@ public class CaregiverTaskService {
                         .toList();
 
         Caregiver cg = task.getAssignedCaregiver();
+        Map<Integer, CaregiverTaskType> typeMap = loadTaskTypesMap(List.of(task));
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        List<String> serviceNames = resolveServiceNames(meta.serviceIds(), task.getCaregiverTaskType(), typeMap);
+        String combinedTitle = String.join(", ", serviceNames);
+        double durationHours = CareTaskMetadataHelper.computeDurationHours(task.getPreferredStart(), task.getPreferredEnd());
+
         return new CaregiverTaskDetailResponse(
                 task.getId(),
                 patient.getPatientId(),
@@ -414,13 +453,18 @@ public class CaregiverTaskService {
                 allergies,
                 activeConditions,
                 task.getCaregiverTaskType().getId(),
-                task.getCaregiverTaskType().getTaskName(),
+                combinedTitle,
                 task.getCaregiverTaskType().getEstimatedDurationMin(),
+                meta.serviceIds(),
+                serviceNames,
+                meta.hourlyRateTotal(),
+                durationHours,
+                meta.estimatedCost(),
                 cg != null ? cg.getId() : null,
                 cg != null && cg.getUser() != null ? cg.getUser().getFullName() : null,
                 task.getPreferredStart(),
                 task.getPreferredEnd(),
-                task.getRequestNote(),
+                meta.cleanNote(),
                 task.getStatus(),
                 task.getCheckInTime(),
                 task.getCheckOutTime(),
@@ -556,8 +600,72 @@ public class CaregiverTaskService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Patient not found"));
     }
 
-    private static CareTaskResponse toResponse(CaregiverTask task, String patientName) {
+    private static List<Integer> resolveSelectedServiceIds(CreateCareTaskRequest request) {
+        LinkedHashSet<Integer> ids = new LinkedHashSet<>();
+        if (request.caregiverTaskTypeIds() != null) {
+            for (Integer id : request.caregiverTaskTypeIds()) {
+                if (id != null) {
+                    ids.add(id);
+                }
+            }
+        }
+        if (ids.isEmpty() && request.caregiverTaskTypeId() != null) {
+            ids.add(request.caregiverTaskTypeId());
+        }
+        if (ids.isEmpty()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Please select at least one service");
+        }
+        return new ArrayList<>(ids);
+    }
+
+    private Map<Integer, CaregiverTaskType> loadTaskTypesMap(List<CaregiverTask> tasks) {
+        Set<Integer> neededIds = new HashSet<>();
+        Map<Integer, CaregiverTaskType> map = new HashMap<>();
+        for (CaregiverTask task : tasks) {
+            CaregiverTaskType primary = task.getCaregiverTaskType();
+            if (primary != null) {
+                map.put(primary.getId(), primary);
+            }
+            CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                    task.getRequestNote(), primary, task.getPreferredStart(), task.getPreferredEnd());
+            for (Integer id : meta.serviceIds()) {
+                if (!map.containsKey(id)) {
+                    neededIds.add(id);
+                }
+            }
+        }
+        if (!neededIds.isEmpty()) {
+            for (CaregiverTaskType type : caregiverTaskTypeRepository.findAllById(neededIds)) {
+                map.put(type.getId(), type);
+            }
+        }
+        return map;
+    }
+
+    private static List<String> resolveServiceNames(
+            List<Integer> serviceIds, CaregiverTaskType primary, Map<Integer, CaregiverTaskType> typeMap) {
+        List<String> names = new ArrayList<>();
+        for (Integer id : serviceIds) {
+            CaregiverTaskType type = typeMap.get(id);
+            if (type != null) {
+                names.add(type.getTaskName());
+            }
+        }
+        if (names.isEmpty() && primary != null) {
+            names.add(primary.getTaskName());
+        }
+        return names;
+    }
+
+    private static CareTaskResponse toResponse(
+            CaregiverTask task, String patientName, Map<Integer, CaregiverTaskType> typeMap) {
         Caregiver cg = task.getAssignedCaregiver();
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        List<String> serviceNames = resolveServiceNames(meta.serviceIds(), task.getCaregiverTaskType(), typeMap);
+        String combinedTitle = String.join(", ", serviceNames);
+        double durationHours = CareTaskMetadataHelper.computeDurationHours(task.getPreferredStart(), task.getPreferredEnd());
+
         return new CareTaskResponse(
                 task.getId(),
                 task.getPatient().getPatientId(),
@@ -565,14 +673,19 @@ public class CaregiverTaskService {
                 task.getPatient().getPatientCode(),
                 task.getPatient().getAddress(),
                 task.getCaregiverTaskType().getId(),
-                task.getCaregiverTaskType().getTaskName(),
+                combinedTitle,
                 task.getCaregiverTaskType().getEstimatedDurationMin(),
+                meta.serviceIds(),
+                serviceNames,
+                meta.hourlyRateTotal(),
+                durationHours,
+                meta.estimatedCost(),
                 task.getRequestedBy().getUserId(),
                 cg != null ? cg.getId() : null,
                 cg != null && cg.getUser() != null ? cg.getUser().getFullName() : null,
                 task.getPreferredStart(),
                 task.getPreferredEnd(),
-                task.getRequestNote(),
+                meta.cleanNote(),
                 task.getStatus(),
                 task.getCheckInTime(),
                 task.getCheckOutTime(),

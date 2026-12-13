@@ -6,6 +6,7 @@ export interface ActiveCaregiverTaskType {
   taskName: string
   description: string | null
   estimatedDurationMin: number
+  hourlyRate: number
   isActive: boolean
 }
 
@@ -18,6 +19,11 @@ export interface CareTaskItem {
   caregiverTaskTypeId: number
   taskName: string
   estimatedDurationMin: number
+  selectedServiceIds?: number[]
+  selectedServices?: string[]
+  hourlyRateTotal?: number
+  durationHours?: number
+  estimatedCost?: number
   requestedByUserId: number
   assignedCaregiverId: number | null
   assignedCaregiverName: string | null
@@ -34,7 +40,8 @@ export interface CareTaskItem {
 
 export interface CreateCareTaskBody {
   patientId?: number
-  caregiverTaskTypeId: number
+  caregiverTaskTypeId?: number
+  caregiverTaskTypeIds?: number[]
   preferredStart: string
   preferredEnd?: string
   requestNote?: string

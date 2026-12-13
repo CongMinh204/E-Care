@@ -6,6 +6,7 @@ export interface CaregiverTaskTypeItem {
   taskName: string
   description: string | null
   estimatedDurationMin: number
+  hourlyRate: number
   isActive: boolean
 }
 
@@ -13,6 +14,7 @@ export interface CreateCaregiverTaskTypePayload {
   taskName: string
   description: string | null
   estimatedDurationMin: number
+  hourlyRate: number
 }
 
 export interface UpdateCaregiverTaskTypePayload extends CreateCaregiverTaskTypePayload {

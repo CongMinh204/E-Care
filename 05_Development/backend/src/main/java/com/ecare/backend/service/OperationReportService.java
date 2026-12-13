@@ -77,9 +77,15 @@ public class OperationReportService {
                 .filter(a -> !"Resolved".equalsIgnoreCase(a.getState()))
                 .count();
 
-        // Caregiver tasks by type (include all active types + any type present in period)
-        Map<Integer, Long> countByTypeId = tasks.stream()
-                .collect(Collectors.groupingBy(t -> t.getCaregiverTaskType().getId(), Collectors.counting()));
+        // Caregiver tasks by type (count every selected service in multi-service bookings)
+        Map<Integer, Long> countByTypeId = new LinkedHashMap<>();
+        for (CaregiverTask task : tasks) {
+            CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                    task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+            for (Integer serviceId : meta.serviceIds()) {
+                countByTypeId.merge(serviceId, 1L, Long::sum);
+            }
+        }
         List<CaregiverTaskType> allTypes = caregiverTaskTypeRepository.findAllByOrderByIdAsc();
         List<TaskTypeCount> tasksByType = allTypes.stream()
                 .filter(type -> Boolean.TRUE.equals(type.getIsActive()) || countByTypeId.containsKey(type.getId()))

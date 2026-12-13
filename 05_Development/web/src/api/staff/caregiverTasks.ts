@@ -11,6 +11,11 @@ export interface StaffCareTaskItem {
   caregiverTaskTypeId: number
   taskName: string
   estimatedDurationMin: number
+  selectedServiceIds?: number[]
+  selectedServices?: string[]
+  hourlyRateTotal?: number
+  durationHours?: number
+  estimatedCost?: number
   assignedCaregiverId: number | null
   assignedCaregiverName: string | null
   preferredStart: string

@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 public record UpdateCaregiverTaskTypeRequest(
         @NotBlank @Size(max = 200) String taskName,
         String description,
-        @NotNull @Min(1) Integer estimatedDurationMin,
+        @Min(1) Integer estimatedDurationMin,
+        @Min(1000) Long hourlyRate,
         @NotNull Boolean isActive) {
 }

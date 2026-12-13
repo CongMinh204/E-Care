@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   getStaffCaregiverTaskDetail,
   listStaffCaregiverTasks,
@@ -31,6 +31,10 @@ const STATUS_META: Record<
 
 function pad2(n: number) {
   return String(n).padStart(2, '0')
+}
+
+function formatVnd(amount: number): string {
+  return `${Math.round(amount).toLocaleString('vi-VN')}đ`
 }
 
 function formatRange(startIso: string, endIso: string): string {
@@ -67,24 +71,22 @@ export default function CaregiverTasksPage() {
     return () => clearTimeout(timer)
   }, [search])
 
-  useEffect(() => {
-    let alive = true
+  const loadList = useCallback(async () => {
     setLoading(true)
     setErrMsg(null)
-    listStaffCaregiverTasks({ status, search: debouncedSearch })
-      .then((res) => {
-        if (alive) setData(res)
-      })
-      .catch((err) => {
-        if (alive) setErrMsg(errorMessage(t, err))
-      })
-      .finally(() => {
-        if (alive) setLoading(false)
-      })
-    return () => {
-      alive = false
+    try {
+      const res = await listStaffCaregiverTasks({ status, search: debouncedSearch })
+      setData(res)
+    } catch (err) {
+      setErrMsg(errorMessage(t, err))
+    } finally {
+      setLoading(false)
     }
   }, [status, debouncedSearch, t])
+
+  useEffect(() => {
+    void loadList()
+  }, [loadList])
 
   const openDetail = async (item: StaffCareTaskItem) => {
     setDetailLoading(true)
@@ -100,7 +102,7 @@ export default function CaregiverTasksPage() {
 
   return (
     <div className="st-page">
-      {/* 3 KPI cards */}
+      {/* 3 clickable KPI cards */}
       <div
         style={{
           display: 'grid',
@@ -108,27 +110,57 @@ export default function CaregiverTasksPage() {
           gap: 14,
         }}
       >
-        <div className="st-card" style={{ padding: 16 }}>
+        <button
+          type="button"
+          className="st-card"
+          onClick={() => setStatus(status === 'Assigned' ? '' : 'Assigned')}
+          style={{
+            padding: 16,
+            textAlign: 'left',
+            cursor: 'pointer',
+            outline: status === 'Assigned' ? '2px solid #2563eb' : undefined,
+          }}
+        >
           <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Đã phân công</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: '#1d4ed8', marginTop: 4 }}>
             {data?.assignedCount ?? 0}
           </div>
-        </div>
-        <div className="st-card" style={{ padding: 16 }}>
+        </button>
+        <button
+          type="button"
+          className="st-card"
+          onClick={() => setStatus(status === 'In Progress' ? '' : 'In Progress')}
+          style={{
+            padding: 16,
+            textAlign: 'left',
+            cursor: 'pointer',
+            outline: status === 'In Progress' ? '2px solid #d97706' : undefined,
+          }}
+        >
           <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Đang thực hiện</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: '#d97706', marginTop: 4 }}>
             {data?.inProgressCount ?? 0}
           </div>
-        </div>
-        <div className="st-card" style={{ padding: 16 }}>
+        </button>
+        <button
+          type="button"
+          className="st-card"
+          onClick={() => setStatus(status === 'Completed' ? '' : 'Completed')}
+          style={{
+            padding: 16,
+            textAlign: 'left',
+            cursor: 'pointer',
+            outline: status === 'Completed' ? '2px solid #15803d' : undefined,
+          }}
+        >
           <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Hoàn thành hôm nay</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: '#15803d', marginTop: 4 }}>
             {data?.completedTodayCount ?? 0}
           </div>
-        </div>
+        </button>
       </div>
 
-      {/* Filter tabs & search */}
+      {/* Filter tabs, search & refresh */}
       <div className="st-toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {STATUS_TABS.map((tab) => (
@@ -142,14 +174,24 @@ export default function CaregiverTasksPage() {
             </button>
           ))}
         </div>
-        <label className="st-search">
-          <IconSearch />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm dịch vụ, bệnh nhân, người chăm sóc..."
-          />
-        </label>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginLeft: 'auto' }}>
+          <label className="st-search">
+            <IconSearch />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm dịch vụ, bệnh nhân, người chăm sóc..."
+            />
+          </label>
+          <button
+            type="button"
+            className="st-btn st-btn--ghost"
+            disabled={loading}
+            onClick={() => void loadList()}
+          >
+            {loading ? 'Đang tải...' : 'Làm mới'}
+          </button>
+        </div>
       </div>
 
       {errMsg && <div className="st-msg st-msg--err">{errMsg}</div>}
@@ -187,7 +229,15 @@ export default function CaregiverTasksPage() {
                         backgroundColor: isSelected ? '#eff6ff' : undefined,
                       }}
                     >
-                      <td style={{ fontWeight: 600 }}>{item.taskName}</td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{item.taskName}</div>
+                        {item.estimatedCost != null && item.estimatedCost > 0 && (
+                          <div style={{ fontSize: 12, color: '#0f766e', fontWeight: 600, marginTop: 2 }}>
+                            {formatVnd(item.estimatedCost)}
+                            {item.durationHours ? ` · ${item.durationHours} giờ` : ''}
+                          </div>
+                        )}
+                      </td>
                       <td>
                         <div>{item.patientName}</div>
                         <div style={{ fontSize: 12, color: '#64748b' }}>{item.patientCode}</div>
@@ -225,8 +275,19 @@ export default function CaregiverTasksPage() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
                 <div>
-                  <strong>Dịch vụ:</strong> {selected.taskName} ({selected.estimatedDurationMin} phút)
+                  <strong>Dịch vụ:</strong> {selected.taskName}
                 </div>
+                {selected.estimatedCost != null && selected.estimatedCost > 0 && (
+                  <div>
+                    <strong>Tạm tính:</strong>{' '}
+                    <span style={{ color: '#0f766e', fontWeight: 700 }}>
+                      {formatVnd(selected.estimatedCost)}
+                    </span>
+                    {selected.hourlyRateTotal && selected.durationHours
+                      ? ` (${formatVnd(selected.hourlyRateTotal)}/giờ × ${selected.durationHours} giờ)`
+                      : ''}
+                  </div>
+                )}
                 <div>
                   <strong>Người cao tuổi:</strong> {selected.patientName} ({selected.patientCode})
                 </div>

@@ -95,7 +95,7 @@ class CaregiverTaskServiceTest {
 
     @Test
     void createTask_assignsCaregiverWithFewestOpenTasksThatDay() {
-        LocalDateTime reqStart = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0);
+        LocalDateTime reqStart = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
         CurrentActor actor = new CurrentActor(10, "Elderly", "127.0.0.1");
 
         // cg1 already has 1 non-overlapping task earlier that day; cg2 has 0 tasks
@@ -124,6 +124,47 @@ class CaregiverTaskServiceTest {
         assertThat(res.assignedCaregiverId()).isEqualTo(2);
         assertThat(res.status()).isEqualTo(CaregiverTaskService.STATUS_ASSIGNED);
         assertThat(res.preferredEnd()).isEqualTo(reqStart.plusMinutes(60));
+        assertThat(res.requestNote()).isEqualTo("Need warm water");
+        assertThat(res.hourlyRateTotal()).isEqualTo(CareTaskMetadataHelper.DEFAULT_HOURLY_RATE);
+        assertThat(res.estimatedCost()).isEqualTo(CareTaskMetadataHelper.DEFAULT_HOURLY_RATE);
+    }
+
+    @Test
+    void createTask_multiServiceCustomDuration_sumsHourlyRatesAndMultipliesByHours() {
+        LocalDateTime reqStart = LocalDateTime.now().plusHours(2).withSecond(0).withNano(0);
+        LocalDateTime reqEnd = reqStart.plusMinutes(150); // 2.5 hours
+        CurrentActor actor = new CurrentActor(10, "Elderly", "127.0.0.1");
+
+        taskType.setDescription(CareTaskMetadataHelper.encodeCatalogDescription(120_000L, "Ho tro an uong"));
+        CaregiverTaskType type2 = new CaregiverTaskType();
+        type2.setId(2);
+        type2.setTaskName("Di dao");
+        type2.setEstimatedDurationMin(30);
+        type2.setDescription(CareTaskMetadataHelper.encodeCatalogDescription(80_000L, "Di dao nhe"));
+        type2.setIsActive(true);
+
+        when(patientRepository.findByUserId(10)).thenReturn(Optional.of(patient));
+        when(caregiverTaskTypeRepository.findById(1)).thenReturn(Optional.of(taskType));
+        when(caregiverTaskTypeRepository.findById(2)).thenReturn(Optional.of(type2));
+        when(caregiverRepository.findAllByUserStatus(UserStatus.Active)).thenReturn(List.of(cg1));
+        when(caregiverTaskRepository.findByAssignedCaregiverIdInAndStatusIn(anyCollection(), anyCollection()))
+                .thenReturn(List.of());
+        when(userRepository.findById(10)).thenReturn(Optional.of(elderlyUser));
+        when(caregiverTaskRepository.save(any(CaregiverTask.class))).thenAnswer(inv -> {
+            CaregiverTask saved = inv.getArgument(0);
+            saved.setId(502);
+            return saved;
+        });
+
+        CareTaskResponse res = service.createTask(
+                new CreateCareTaskRequest(null, null, List.of(1, 2), reqStart, reqEnd, "Can nuoc am"), actor);
+
+        assertThat(res.selectedServiceIds()).containsExactly(1, 2);
+        assertThat(res.selectedServices()).containsExactly("Ho tro sinh hoat", "Di dao");
+        assertThat(res.hourlyRateTotal()).isEqualTo(200_000L);
+        assertThat(res.durationHours()).isEqualTo(2.5);
+        assertThat(res.estimatedCost()).isEqualTo(500_000L);
+        assertThat(res.requestNote()).isEqualTo("Can nuoc am");
     }
 
     @Test

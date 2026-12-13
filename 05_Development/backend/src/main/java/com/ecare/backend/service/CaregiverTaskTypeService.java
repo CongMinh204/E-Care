@@ -56,8 +56,10 @@ public class CaregiverTaskTypeService {
     public CaregiverTaskTypeResponse create(CreateCaregiverTaskTypeRequest request, CurrentActor actor) {
         CaregiverTaskType entity = new CaregiverTaskType();
         entity.setTaskName(request.taskName().trim());
-        entity.setDescription(trimToNull(request.description()));
-        entity.setEstimatedDurationMin(request.estimatedDurationMin());
+        entity.setDescription(CareTaskMetadataHelper.encodeCatalogDescription(
+                request.hourlyRate(), request.description()));
+        entity.setEstimatedDurationMin(
+                request.estimatedDurationMin() != null ? request.estimatedDurationMin() : 60);
         entity.setIsActive(true);
         CaregiverTaskType saved = caregiverTaskTypeRepository.save(entity);
 
@@ -76,9 +78,17 @@ public class CaregiverTaskTypeService {
         CaregiverTaskType entity = caregiverTaskTypeRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_TYPE_NOT_FOUND));
 
+        long effectiveRate = request.hourlyRate() != null
+                ? request.hourlyRate()
+                : CareTaskMetadataHelper.parseCatalogDescription(entity.getDescription()).hourlyRate();
+        int effectiveDuration = request.estimatedDurationMin() != null
+                ? request.estimatedDurationMin()
+                : entity.getEstimatedDurationMin();
+
         entity.setTaskName(request.taskName().trim());
-        entity.setDescription(trimToNull(request.description()));
-        entity.setEstimatedDurationMin(request.estimatedDurationMin());
+        entity.setDescription(CareTaskMetadataHelper.encodeCatalogDescription(
+                effectiveRate, request.description()));
+        entity.setEstimatedDurationMin(effectiveDuration);
         entity.setIsActive(request.isActive());
         CaregiverTaskType saved = caregiverTaskTypeRepository.save(entity);
 

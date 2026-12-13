@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import {
@@ -21,6 +21,14 @@ const ORDER_TYPES = [
   'Hỗ trợ uống thuốc',
   'Khác',
 ]
+
+const QUICK_ORDER_DURATIONS = [
+  { label: '+30 phút', minutes: 30 },
+  { label: '+1 giờ', minutes: 60 },
+  { label: '+2 giờ', minutes: 120 },
+]
+
+type OrderFilter = 'all' | 'open' | 'in_progress' | 'completed'
 
 function pad2(n: number) {
   return String(n).padStart(2, '0')
@@ -65,6 +73,7 @@ export default function CareOrdersPage() {
   const [patients, setPatients] = useState<DoctorPatientOption[]>([])
   const [orders, setOrders] = useState<NursingCareOrderItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState<OrderFilter>('all')
 
   const defaultStart = new Date(Date.now() + 30 * 60_000)
   const defaultEnd = new Date(defaultStart.getTime() + 60 * 60_000)
@@ -80,9 +89,11 @@ export default function CareOrdersPage() {
 
   const [submitting, setSubmitting] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [suggestedNurseAt, setSuggestedNurseAt] = useState<string | null>(null)
 
   const [selected, setSelected] = useState<NursingCareOrderDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const detailRef = useRef<HTMLDivElement>(null)
 
   const loadAll = async () => {
     const [pts, ords] = await Promise.all([
@@ -110,8 +121,25 @@ export default function CareOrdersPage() {
     }
   }, [t])
 
+  const filteredOrders = useMemo(() => {
+    if (filter === 'all') return orders
+    if (filter === 'completed') return orders.filter((o) => o.status === 'Completed')
+    if (filter === 'in_progress') return orders.filter((o) => o.status !== 'Completed' && o.checkInTime != null)
+    return orders.filter((o) => o.status !== 'Completed' && o.checkInTime == null)
+  }, [orders, filter])
+
+  const handleOrderTypeChange = (nextType: string) => {
+    setOrderType(nextType)
+    if (nextType === 'Đo chỉ số sinh tồn') {
+      setRequiresVitals(true)
+    } else if (nextType === 'Hỗ trợ uống thuốc') {
+      setRequiresMedAdmin(true)
+    }
+  }
+
   const handleStartChange = (nextStart: string) => {
     setScheduledStart(nextStart)
+    setSuggestedNurseAt(null)
     if (nextStart) {
       const startDate = new Date(nextStart)
       if (!Number.isNaN(startDate.getTime())) {
@@ -123,11 +151,37 @@ export default function CareOrdersPage() {
     }
   }
 
+  const applyQuickDuration = (minutes: number) => {
+    const startDate = new Date(scheduledStart)
+    if (Number.isNaN(startDate.getTime())) return
+    setScheduledEnd(toDatetimeLocal(new Date(startDate.getTime() + minutes * 60_000)))
+    setSuggestedNurseAt(null)
+  }
+
+  const applySuggestedNurseSlot = () => {
+    if (!suggestedNurseAt) return
+    const nextStart = new Date(suggestedNurseAt)
+    if (Number.isNaN(nextStart.getTime())) return
+    const prevStart = new Date(scheduledStart)
+    const prevEnd = new Date(scheduledEnd)
+    const durationMs =
+      !Number.isNaN(prevStart.getTime()) && !Number.isNaN(prevEnd.getTime()) && prevEnd > prevStart
+        ? prevEnd.getTime() - prevStart.getTime()
+        : 60 * 60_000
+    setScheduledStart(toDatetimeLocal(nextStart))
+    setScheduledEnd(toDatetimeLocal(new Date(nextStart.getTime() + durationMs)))
+    setSuggestedNurseAt(null)
+    setMsg(null)
+  }
+
   const openDetail = async (id: number) => {
     setDetailLoading(true)
     try {
       const detail = await getDoctorCareOrderDetail(id)
       setSelected(detail)
+      requestAnimationFrame(() => {
+        detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      })
     } catch (err) {
       setMsg({ ok: false, text: errorMessage(t, err) })
     } finally {
@@ -138,6 +192,7 @@ export default function CareOrdersPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setMsg(null)
+    setSuggestedNurseAt(null)
 
     const pid = Number.parseInt(patientId, 10)
     if (!Number.isFinite(pid)) {
@@ -181,6 +236,7 @@ export default function CareOrdersPage() {
       if (err instanceof ApiError && err.code === 'NO_AVAILABLE_NURSE') {
         const payload = err.payload as NextAvailablePayload | undefined
         if (payload?.nextAvailableInMinutes != null && payload?.nextAvailableAt) {
+          setSuggestedNurseAt(payload.nextAvailableAt)
           setMsg({
             ok: false,
             text: `Hiện đã hết điều dưỡng rảnh. Dự kiến còn ${payload.nextAvailableInMinutes} phút nữa (từ ${formatTime(
@@ -240,7 +296,7 @@ export default function CareOrdersPage() {
               id="order-type"
               className="dr-orders-select"
               value={orderType}
-              onChange={(e) => setOrderType(e.target.value)}
+              onChange={(e) => handleOrderTypeChange(e.target.value)}
             >
               {ORDER_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -279,9 +335,26 @@ export default function CareOrdersPage() {
                 type="datetime-local"
                 className="dr-orders-input"
                 value={scheduledEnd}
-                onChange={(e) => setScheduledEnd(e.target.value)}
+                onChange={(e) => {
+                  setScheduledEnd(e.target.value)
+                  setSuggestedNurseAt(null)
+                }}
               />
             </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: -4 }}>
+            {QUICK_ORDER_DURATIONS.map((opt) => (
+              <button
+                key={opt.minutes}
+                type="button"
+                className="dr-btn dr-btn--soft"
+                style={{ height: 28, padding: '0 10px', fontSize: 12 }}
+                onClick={() => applyQuickDuration(opt.minutes)}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <div className="dr-orders-checks">
@@ -309,7 +382,17 @@ export default function CareOrdersPage() {
 
           {msg && (
             <div className={`dr-orders-msg ${msg.ok ? 'dr-orders-msg--ok' : 'dr-orders-msg--err'}`}>
-              {msg.text}
+              <div>{msg.text}</div>
+              {suggestedNurseAt && (
+                <button
+                  type="button"
+                  className="dr-btn dr-btn--soft"
+                  style={{ height: 30, padding: '0 12px', fontSize: 12, marginTop: 8 }}
+                  onClick={applySuggestedNurseSlot}
+                >
+                  Áp dụng khung giờ trống {formatTime(suggestedNurseAt)}
+                </button>
+              )}
             </div>
           )}
 
@@ -319,76 +402,10 @@ export default function CareOrdersPage() {
           </button>
         </form>
 
-        {/* Right column: Recent care orders table + selected order detail */}
+        {/* Right column: Selected order detail (top when chosen) + Recent care orders table */}
         <div className="dr-orders-right">
-          <div className="dr-orders-card">
-            <div className="dr-section__head">
-              <h3 className="dr-orders-card__title">Y lệnh gần đây</h3>
-              <span className="dr-foot">{orders.length} y lệnh</span>
-            </div>
-
-            <div className="dr-orders-table-box dr-table-wrap">
-              <table className="dr-table">
-                <thead>
-                  <tr>
-                    <th>Y lệnh</th>
-                    <th>Bệnh nhân</th>
-                    <th>Điều dưỡng</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading && (
-                    <tr>
-                      <td colSpan={4} className="dr-empty">
-                        {t('common.loading')}
-                      </td>
-                    </tr>
-                  )}
-                  {!loading &&
-                    orders.map((item) => {
-                      const st = orderStatusMeta(item)
-                      const active = selected?.id === item.id
-                      return (
-                        <tr
-                          key={item.id}
-                          onClick={() => openDetail(item.id)}
-                          className={`dr-orders-row ${active ? 'dr-orders-row--active' : ''}`}
-                        >
-                          <td>
-                            <div className="dr-orders-title-cell">{item.orderTitle}</div>
-                            <div className="dr-orders-sub-cell">
-                              {item.orderType} · {formatDateTime(item.scheduledStart)}
-                            </div>
-                          </td>
-                          <td>
-                            <div>{item.patientName}</div>
-                            <div className="dr-orders-sub-cell">{item.patientCode}</div>
-                          </td>
-                          <td>{formatNurseName(item.assignedNurseName)}</td>
-                          <td>
-                            <span className={`dr-chip ${st.cls}`}>
-                              <i />
-                              {st.label}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  {!loading && orders.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="dr-empty">
-                        Chưa có y lệnh chăm sóc nào.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
           {selected && (
-            <div className="dr-orders-card">
+            <div ref={detailRef} className="dr-orders-card">
               <div className="dr-section__head">
                 <h3 className="dr-orders-card__title">Chi tiết y lệnh: {selected.orderTitle}</h3>
                 <button
@@ -467,6 +484,93 @@ export default function CareOrdersPage() {
               )}
             </div>
           )}
+
+          <div className="dr-orders-card">
+            <div className="dr-section__head" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <h3 className="dr-orders-card__title">Y lệnh gần đây</h3>
+              <span className="dr-foot">{filteredOrders.length} / {orders.length} y lệnh</span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              {(
+                [
+                  { key: 'all', label: 'Tất cả' },
+                  { key: 'open', label: 'Đang mở' },
+                  { key: 'in_progress', label: 'Đang thực hiện' },
+                  { key: 'completed', label: 'Hoàn tất' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={filter === tab.key ? 'dr-btn' : 'dr-btn dr-btn--soft'}
+                  style={{ height: 30, padding: '0 12px', fontSize: 12 }}
+                  onClick={() => setFilter(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="dr-orders-table-box dr-table-wrap">
+              <table className="dr-table">
+                <thead>
+                  <tr>
+                    <th>Y lệnh</th>
+                    <th>Bệnh nhân</th>
+                    <th>Điều dưỡng</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && (
+                    <tr>
+                      <td colSpan={4} className="dr-empty">
+                        {t('common.loading')}
+                      </td>
+                    </tr>
+                  )}
+                  {!loading &&
+                    filteredOrders.map((item) => {
+                      const st = orderStatusMeta(item)
+                      const active = selected?.id === item.id
+                      return (
+                        <tr
+                          key={item.id}
+                          onClick={() => openDetail(item.id)}
+                          className={`dr-orders-row ${active ? 'dr-orders-row--active' : ''}`}
+                        >
+                          <td>
+                            <div className="dr-orders-title-cell">{item.orderTitle}</div>
+                            <div className="dr-orders-sub-cell">
+                              {item.orderType} · {formatDateTime(item.scheduledStart)}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{item.patientName}</div>
+                            <div className="dr-orders-sub-cell">{item.patientCode}</div>
+                          </td>
+                          <td>{formatNurseName(item.assignedNurseName)}</td>
+                          <td>
+                            <span className={`dr-chip ${st.cls}`}>
+                              <i />
+                              {st.label}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  {!loading && filteredOrders.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="dr-empty">
+                        Chưa có y lệnh chăm sóc nào phù hợp.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
