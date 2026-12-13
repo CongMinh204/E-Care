@@ -1,21 +1,14 @@
 package com.ecare.backend.service;
 
 import com.ecare.backend.dto.report.OperationReportResponse;
-import com.ecare.backend.dto.report.OperationReportResponse.DoctorAppointmentStats;
+import com.ecare.backend.dto.report.OperationReportResponse.CaregiverStats;
 import com.ecare.backend.dto.report.OperationReportResponse.TaskTypeCount;
-import com.ecare.backend.entity.Alert;
-import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.CaregiverTask;
 import com.ecare.backend.entity.CaregiverTaskType;
-import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
-import com.ecare.backend.repository.AlertRepository;
-import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.CaregiverTaskRepository;
 import com.ecare.backend.repository.CaregiverTaskTypeRepository;
-import com.ecare.backend.repository.NursingCareOrderRepository;
-import com.ecare.backend.repository.PatientRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -28,18 +21,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Staff operation report aggregation (UC-49, ST_BaoCao). */
+/** Staff service report (UC-49, ST_BaoCao): caregiver services in a period. */
 @Service
 @RequiredArgsConstructor
 public class OperationReportService {
 
-    private final PatientRepository patientRepository;
     private final CaregiverTaskRepository caregiverTaskRepository;
     private final CaregiverTaskTypeRepository caregiverTaskTypeRepository;
-    private final NursingCareOrderRepository nursingCareOrderRepository;
-    private final AlertRepository alertRepository;
-    private final AppointmentRepository appointmentRepository;
 
+    /** Without dates the report covers the last 30 days up to today. */
     @Transactional(readOnly = true)
     public OperationReportResponse getReport(LocalDate from, LocalDate to) {
         LocalDate end = to != null ? to : LocalDate.now();
@@ -50,34 +40,33 @@ public class OperationReportService {
 
         LocalDateTime fromDateTime = start.atStartOfDay();
         LocalDateTime toDateTime = end.atTime(LocalTime.MAX);
-
-        List<Patient> allPatients = patientRepository.findAll();
-        long totalPatients = allPatients.size();
-        long activePatients = allPatients.stream()
-                .filter(p -> "Active".equalsIgnoreCase(p.getStatus()))
-                .count();
-
         List<CaregiverTask> tasks = caregiverTaskRepository.findByPreferredStartBetween(fromDateTime, toDateTime);
-        long caregiverTasksTotal = tasks.size();
-        long nonCancelledTasks = tasks.stream()
-                .filter(t -> !"Cancelled".equalsIgnoreCase(t.getStatus()))
-                .count();
-        long completedTasks = tasks.stream()
-                .filter(t -> "Completed".equalsIgnoreCase(t.getStatus()))
-                .count();
-        Double completionRate = nonCancelledTasks == 0
+
+        long completed = tasks.stream().filter(t -> isStatus(t, "Completed")).count();
+        long cancelled = tasks.stream().filter(t -> isStatus(t, "Cancelled")).count();
+        long notCancelled = tasks.size() - cancelled;
+        Double completionRate = notCancelled == 0
                 ? null
-                : Math.round((completedTasks * 1000.0) / nonCancelledTasks) / 10.0;
+                : Math.round((completed * 1000.0) / notCancelled) / 10.0;
 
-        long nursingCareOrdersTotal = nursingCareOrderRepository.countByScheduledStartBetween(fromDateTime, toDateTime);
+        return new OperationReportResponse(
+                start,
+                end,
+                tasks.size(),
+                completed,
+                cancelled,
+                tasks.size() - completed - cancelled,
+                completionRate,
+                countByType(tasks),
+                countByCaregiver(tasks));
+    }
 
-        List<Alert> alerts = alertRepository.findByTriggeredAtBetween(fromDateTime, toDateTime);
-        long alertsTotal = alerts.size();
-        long unresolvedAlerts = alerts.stream()
-                .filter(a -> !"Resolved".equalsIgnoreCase(a.getState()))
-                .count();
+    private static boolean isStatus(CaregiverTask task, String status) {
+        return status.equalsIgnoreCase(task.getStatus());
+    }
 
-        // Caregiver tasks by type (count every selected service in multi-service bookings)
+    /** Every selected service counts, because one booking can have several services. */
+    private List<TaskTypeCount> countByType(List<CaregiverTask> tasks) {
         Map<Integer, Long> countByTypeId = new LinkedHashMap<>();
         for (CaregiverTask task : tasks) {
             CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
@@ -87,53 +76,28 @@ public class OperationReportService {
             }
         }
         List<CaregiverTaskType> allTypes = caregiverTaskTypeRepository.findAllByOrderByIdAsc();
-        List<TaskTypeCount> tasksByType = allTypes.stream()
+        return allTypes.stream()
                 .filter(type -> Boolean.TRUE.equals(type.getIsActive()) || countByTypeId.containsKey(type.getId()))
-                .map(type -> new TaskTypeCount(
-                        type.getId(),
-                        type.getTaskName(),
-                        countByTypeId.getOrDefault(type.getId(), 0L)))
+                .map(type -> new TaskTypeCount(type.getId(), type.getTaskName(), countByTypeId.getOrDefault(type.getId(), 0L)))
                 .sorted(Comparator.comparingLong(TaskTypeCount::count).reversed()
                         .thenComparing(TaskTypeCount::taskName))
                 .toList();
+    }
 
-        // Appointments by doctor in period
-        List<Appointment> appointments = appointmentRepository
-                .findByScheduledStartBetweenWithDoctor(fromDateTime, toDateTime);
-        Map<Integer, List<Appointment>> apptsByDoc = appointments.stream()
-                .collect(Collectors.groupingBy(
-                        a -> a.getDoctor().getDoctorId(),
-                        LinkedHashMap::new,
-                        Collectors.toList()));
-
-        List<DoctorAppointmentStats> appointmentsByDoctor = apptsByDoc.entrySet().stream()
+    /** Services that already have a caregiver, grouped by caregiver. */
+    private List<CaregiverStats> countByCaregiver(List<CaregiverTask> tasks) {
+        Map<Integer, List<CaregiverTask>> byCaregiver = tasks.stream()
+                .filter(t -> t.getAssignedCaregiver() != null && !isStatus(t, "Cancelled"))
+                .collect(Collectors.groupingBy(t -> t.getAssignedCaregiver().getId(), LinkedHashMap::new, Collectors.toList()));
+        return byCaregiver.entrySet().stream()
                 .map(entry -> {
-                    List<Appointment> docAppts = entry.getValue();
-                    String doctorName = docAppts.get(0).getDoctor().getUser().getFullName();
-                    long total = docAppts.size();
-                    long completed = docAppts.stream()
-                            .filter(a -> "Completed".equalsIgnoreCase(a.getStatus()))
-                            .count();
-                    long cancelled = docAppts.stream()
-                            .filter(a -> "Cancelled".equalsIgnoreCase(a.getStatus()))
-                            .count();
-                    return new DoctorAppointmentStats(entry.getKey(), doctorName, total, completed, cancelled);
+                    List<CaregiverTask> list = entry.getValue();
+                    String name = list.get(0).getAssignedCaregiver().getUser().getFullName();
+                    long done = list.stream().filter(t -> isStatus(t, "Completed")).count();
+                    return new CaregiverStats(entry.getKey(), name, list.size(), done);
                 })
-                .sorted(Comparator.comparingLong(DoctorAppointmentStats::total).reversed()
-                        .thenComparing(DoctorAppointmentStats::doctorName))
+                .sorted(Comparator.comparingLong(CaregiverStats::total).reversed()
+                        .thenComparing(CaregiverStats::caregiverName))
                 .toList();
-
-        return new OperationReportResponse(
-                start,
-                end,
-                activePatients,
-                totalPatients,
-                caregiverTasksTotal,
-                nursingCareOrdersTotal,
-                alertsTotal,
-                unresolvedAlerts,
-                completionRate,
-                tasksByType,
-                appointmentsByDoctor);
     }
 }
