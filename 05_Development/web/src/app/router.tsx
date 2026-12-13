@@ -20,6 +20,8 @@ import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
 import StaffPatientListPage from '../staff/StaffPatientListPage'
 import StaffPatientProfilePage from '../staff/StaffPatientProfilePage'
+import DoctorReportPage from '../staff/DoctorReportPage'
+import DoctorReportPatientsPage from '../staff/DoctorReportPatientsPage'
 import OperationReportPage from '../staff/OperationReportPage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
 import TaskCatalogPage from '../staff/TaskCatalogPage'
@@ -37,6 +39,7 @@ const SUB_PAGES: Partial<Record<WebRole, RouteObject[]>> = {
   ],
   STAFF: [
     { path: '/staff/patients/:id', element: <StaffPatientProfilePage /> },
+    { path: '/staff/doctor-reports/:doctorId', element: <DoctorReportPatientsPage /> },
   ],
 }
 
@@ -54,6 +57,7 @@ const PAGES: Record<string, ReactNode> = {
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
   '/staff/reports': <OperationReportPage />,
+  '/staff/doctor-reports': <DoctorReportPage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,
   '/staff/accounts': <AccountManagementPage />,

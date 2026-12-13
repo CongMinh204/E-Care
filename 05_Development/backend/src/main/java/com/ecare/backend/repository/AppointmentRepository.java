@@ -243,4 +243,27 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     List<Appointment> findByScheduledStartBetweenWithDoctor(
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
+
+    /** Visits starting in [from, to) per doctor and status: rows of {doctorId, status, visits, distinct patients}. */
+    @Query("select a.doctor.doctorId, a.status, count(a), count(distinct a.patient.patientId) "
+            + "from Appointment a where a.scheduledStart >= :from and a.scheduledStart < :to "
+            + "group by a.doctor.doctorId, a.status")
+    List<Object[]> countByDoctorAndStatus(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Patients with a completed visit starting in [from, to), each counted once. */
+    @Query("select count(distinct a.patient.patientId) from Appointment a "
+            + "where a.status = 'Completed' and a.scheduledStart >= :from and a.scheduledStart < :to")
+    long countExaminedPatients(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Latest completed visit per patient: rows of {patientId, start}. */
+    @Query("select a.patient.patientId, max(a.scheduledStart) from Appointment a "
+            + "where a.status = 'Completed' and a.patient.patientId in :patientIds group by a.patient.patientId")
+    List<Object[]> findLastCompletedStarts(@Param("patientIds") List<Integer> patientIds);
+
+    /** Next booked visit after {@code now} per patient: rows of {patientId, start}. */
+    @Query("select a.patient.patientId, min(a.scheduledStart) from Appointment a "
+            + "where a.status = 'Booked' and a.scheduledStart > :now and a.patient.patientId in :patientIds "
+            + "group by a.patient.patientId")
+    List<Object[]> findNextBookedStarts(@Param("patientIds") List<Integer> patientIds,
+                                        @Param("now") LocalDateTime now);
 }
