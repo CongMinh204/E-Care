@@ -1,7 +1,13 @@
 import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useMemo, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { cancelCareTask, fetchCareTasks, type CareTaskItem } from '../api/common/careTasks'
+import {
+  cancelCareTask,
+  confirmCareTaskCheckIn,
+  confirmCareTaskCheckOut,
+  fetchCareTasks,
+  type CareTaskItem,
+} from '../api/common/careTasks'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/auth-context'
 import { confirmAction, showNotice } from '../components/dialogs'
@@ -64,6 +70,7 @@ export function CareServicesScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
+  const [confirmingId, setConfirmingId] = useState<number | null>(null)
   const [expandedId, setExpandedId] = useState<number | null>(null)
 
   const selectedPatientId = isFamily ? patientState.selected?.patientId : undefined
@@ -129,6 +136,50 @@ export function CareServicesScreen({ navigation }: any) {
         })()
       },
       'Hủy yêu cầu',
+    )
+  }
+
+  const handleConfirmCheckIn = (task: CareTaskItem) => {
+    confirmAction(
+      'Xác nhận người chăm sóc đã đến',
+      `Xác nhận ${task.assignedCaregiverName ?? 'người chăm sóc'} đã đến nhà và bắt đầu dịch vụ "${task.taskName}"?`,
+      () => {
+        void (async () => {
+          setConfirmingId(task.id)
+          try {
+            await confirmCareTaskCheckIn(task.id)
+            showNotice('Đã xác nhận Check-in', 'Ca chăm sóc đã chính thức bắt đầu.')
+            await loadTasks()
+          } catch (e) {
+            showNotice('Không thể xác nhận', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+          } finally {
+            setConfirmingId(null)
+          }
+        })()
+      },
+      'Xác nhận đã đến',
+    )
+  }
+
+  const handleConfirmCheckOut = (task: CareTaskItem) => {
+    confirmAction(
+      'Xác nhận hoàn thành dịch vụ',
+      `Xác nhận ${task.assignedCaregiverName ?? 'người chăm sóc'} đã hoàn thành dịch vụ "${task.taskName}"?`,
+      () => {
+        void (async () => {
+          setConfirmingId(task.id)
+          try {
+            await confirmCareTaskCheckOut(task.id)
+            showNotice('Đã xác nhận hoàn thành', 'Cảm ơn bạn đã xác nhận Check-out dịch vụ chăm sóc.')
+            await loadTasks()
+          } catch (e) {
+            showNotice('Không thể xác nhận', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+          } finally {
+            setConfirmingId(null)
+          }
+        })()
+      },
+      'Xác nhận hoàn thành',
     )
   }
 
@@ -265,6 +316,30 @@ export function CareServicesScreen({ navigation }: any) {
                       <Text style={styles.infoText}>
                         Người chăm sóc: {task.assignedCaregiverName ?? 'Đã phân công'}
                       </Text>
+
+                      {task.checkInRequestedAt && (
+                        <View style={styles.confirmBox}>
+                          <Text style={styles.confirmTitle}>
+                            Người chăm sóc đã đến (lúc {formatTimeOnly(task.checkInRequestedAt)})
+                          </Text>
+                          <Text style={styles.confirmDesc}>
+                            Vui lòng xác nhận nếu người chăm sóc đã có mặt tại nhà để bắt đầu tính giờ.
+                          </Text>
+                          <Pressable
+                            style={[
+                              styles.confirmBtn,
+                              confirmingId === task.id && styles.disabled,
+                            ]}
+                            disabled={confirmingId === task.id}
+                            onPress={() => handleConfirmCheckIn(task)}
+                          >
+                            <Text style={styles.confirmBtnText}>
+                              {confirmingId === task.id ? 'Đang xác nhận...' : 'Xác nhận đã đến (Check-in)'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      )}
+
                       <Pressable
                         style={[styles.cancelBtn, cancellingId === task.id && styles.disabled]}
                         disabled={cancellingId === task.id}
@@ -278,11 +353,47 @@ export function CareServicesScreen({ navigation }: any) {
                   )}
 
                   {task.status === 'In Progress' && (
-                    <View style={styles.inProgressBanner}>
-                      <Text style={styles.inProgressText}>
-                        {task.assignedCaregiverName ?? 'Người chăm sóc'} đã check-in lúc{' '}
-                        {formatTimeOnly(task.checkInTime)}
-                      </Text>
+                    <View style={styles.statusBody}>
+                      <View style={styles.inProgressBanner}>
+                        <Text style={styles.inProgressText}>
+                          {task.assignedCaregiverName ?? 'Người chăm sóc'} đã check-in lúc{' '}
+                          {formatTimeOnly(task.checkInTime)}
+                        </Text>
+                      </View>
+
+                      {task.checkOutRequestedAt && (
+                        <View style={styles.confirmBoxGreen}>
+                          <Text style={styles.confirmTitleGreen}>
+                            Chờ xác nhận hoàn thành (lúc {formatTimeOnly(task.checkOutRequestedAt)})
+                          </Text>
+                          {!!task.taskResult && (
+                            <Text style={styles.resultLine}>
+                              <Text style={styles.bold}>Kết quả báo cáo: </Text>
+                              {task.taskResult}
+                            </Text>
+                          )}
+                          {!!task.observations && (
+                            <Text style={styles.resultLine}>
+                              <Text style={styles.bold}>Quan sát: </Text>
+                              {task.observations}
+                            </Text>
+                          )}
+                          <Pressable
+                            style={[
+                              styles.confirmBtnGreen,
+                              confirmingId === task.id && styles.disabled,
+                            ]}
+                            disabled={confirmingId === task.id}
+                            onPress={() => handleConfirmCheckOut(task)}
+                          >
+                            <Text style={styles.confirmBtnText}>
+                              {confirmingId === task.id
+                                ? 'Đang xác nhận...'
+                                : 'Xác nhận hoàn thành (Check-out)'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      )}
                     </View>
                   )}
 
@@ -430,6 +541,38 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   inProgressText: { color: '#92400e', fontSize: 14, fontWeight: '600' },
+  confirmBox: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#93c5fd',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: 12,
+    gap: 8,
+  },
+  confirmTitle: { fontSize: 14, fontWeight: '700', color: '#1e3a8a' },
+  confirmDesc: { fontSize: 13, color: '#1e40af', lineHeight: 19 },
+  confirmBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  confirmBoxGreen: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#86efac',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: 12,
+    gap: 8,
+  },
+  confirmTitleGreen: { fontSize: 14, fontWeight: '700', color: '#14532d' },
+  confirmBtnGreen: {
+    backgroundColor: '#15803d',
+    borderRadius: radius.md,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  confirmBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   resultBox: {
     backgroundColor: '#f8fafc',
     borderRadius: radius.md,

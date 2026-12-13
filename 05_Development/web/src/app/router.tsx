@@ -6,7 +6,6 @@ import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
 import { AppointmentDetailPage } from '../doctor/AppointmentDetailPage'
 import { AppointmentListPage } from '../doctor/AppointmentListPage'
-import CareOrdersPage from '../doctor/CareOrdersPage'
 import PatientDetailPage from '../doctor/PatientDetailPage'
 import { PatientListPage } from '../doctor/PatientListPage'
 import SymptomReportsPage from '../doctor/SymptomReportsPage'
@@ -47,7 +46,6 @@ const PAGES: Record<string, ReactNode> = {
   '/doctor/appointments': <AppointmentListPage />,
   '/doctor/alerts': <AlertListPage />,
   '/doctor/symptom-reports': <SymptomReportsPage />,
-  '/doctor/care-orders': <CareOrdersPage />,
   '/doctor/work-schedule': <WorkSchedulePage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
   '/staff/patients': <StaffPatientListPage />,

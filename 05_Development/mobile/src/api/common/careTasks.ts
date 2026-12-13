@@ -31,7 +31,9 @@ export interface CareTaskItem {
   preferredEnd: string
   requestNote: string | null
   status: 'Requested' | 'Assigned' | 'In Progress' | 'Completed' | 'Cancelled'
+  checkInRequestedAt?: string | null
   checkInTime: string | null
+  checkOutRequestedAt?: string | null
   checkOutTime: string | null
   taskResult: string | null
   observations: string | null
@@ -70,6 +72,18 @@ export function createCareTask(body: CreateCareTaskBody): Promise<CareTaskItem> 
 
 export function cancelCareTask(id: number): Promise<CareTaskItem> {
   return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/cancel`, {
+    method: 'POST',
+  })
+}
+
+export function confirmCareTaskCheckIn(id: number): Promise<CareTaskItem> {
+  return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/confirm-check-in`, {
+    method: 'POST',
+  })
+}
+
+export function confirmCareTaskCheckOut(id: number): Promise<CareTaskItem> {
+  return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/confirm-check-out`, {
     method: 'POST',
   })
 }

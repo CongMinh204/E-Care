@@ -124,7 +124,7 @@ export default function OperationReportPage() {
             {report ? report.caregiverTasksTotal : '—'}
           </div>
           <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-            Y lệnh điều dưỡng: {report ? report.nursingCareOrdersTotal : 0}
+            Tổng lượt đặt trong kỳ
           </div>
         </div>
 

@@ -240,7 +240,9 @@ export default function TaskCatalogPage() {
           <h3>{editing ? `Sửa dịch vụ ${editing.code}` : 'Thêm dịch vụ'}</h3>
 
           <div className="st-field">
-            <label htmlFor="task-name">Tên dịch vụ</label>
+            <label htmlFor="task-name">
+              Tên dịch vụ <span style={{ color: '#dc2626' }}>*</span>
+            </label>
             <input
               id="task-name"
               ref={nameRef}
@@ -253,7 +255,9 @@ export default function TaskCatalogPage() {
           </div>
 
           <div className="st-field">
-            <label htmlFor="task-rate">Đơn giá (VNĐ / giờ)</label>
+            <label htmlFor="task-rate">
+              Đơn giá (VNĐ / giờ) <span style={{ color: '#dc2626' }}>*</span>
+            </label>
             <input
               id="task-rate"
               type="number"
@@ -267,7 +271,9 @@ export default function TaskCatalogPage() {
           </div>
 
           <div className="st-field">
-            <label htmlFor="task-duration">Thời lượng gợi ý (phút)</label>
+            <label htmlFor="task-duration">
+              Thời lượng gợi ý (phút) <span style={{ color: '#dc2626' }}>*</span>
+            </label>
             <input
               id="task-duration"
               type="number"

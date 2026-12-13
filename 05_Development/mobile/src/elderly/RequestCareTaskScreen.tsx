@@ -440,7 +440,9 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
         {/* Multi-select service grid */}
         <View style={styles.section}>
           <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>Chọn loại dịch vụ (có thể chọn nhiều)</Text>
+            <Text style={styles.sectionTitle}>
+              Chọn loại dịch vụ (có thể chọn nhiều) <Text style={styles.requiredMark}>*</Text>
+            </Text>
             {selectedTypes.length > 0 && (
               <View style={styles.countPill}>
                 <Text style={styles.countPillText}>Đã chọn {selectedTypes.length}</Text>
@@ -649,9 +651,13 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
         {/* Note */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            {hasOtherService
-              ? 'Ghi chú cho người chăm sóc * (ghi rõ yêu cầu cho Dịch vụ khác)'
-              : 'Ghi chú cho người chăm sóc'}
+            {hasOtherService ? (
+              <>
+                Ghi chú cho người chăm sóc <Text style={styles.requiredMark}>*</Text> (ghi rõ yêu cầu cho Dịch vụ khác)
+              </>
+            ) : (
+              'Ghi chú cho người chăm sóc'
+            )}
           </Text>
           <TextInput
             style={styles.textarea}
@@ -715,6 +721,7 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text, flex: 1 },
+  requiredMark: { color: '#dc2626', fontWeight: '700' },
   countPill: {
     backgroundColor: '#dbeafe',
     paddingHorizontal: 10,

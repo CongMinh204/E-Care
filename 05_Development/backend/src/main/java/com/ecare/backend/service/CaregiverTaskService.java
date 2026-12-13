@@ -2,6 +2,7 @@ package com.ecare.backend.service;
 
 import com.ecare.backend.dto.caretask.CareTaskResponse;
 import com.ecare.backend.dto.caretask.CaregiverTaskDetailResponse;
+import com.ecare.backend.dto.caretask.ContactPersonDto;
 import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
 import com.ecare.backend.dto.caretask.NextAvailableResponse;
 import com.ecare.backend.dto.caretask.SaveCareTaskResultRequest;
@@ -250,39 +251,98 @@ public class CaregiverTaskService {
         return buildDetailResponse(task);
     }
 
-    /** UC-32: Caregiver checks in (Assigned -> In Progress). */
+    /** UC-32: Caregiver requests check-in; Elderly or accepted Family Member confirms to start. */
     @Transactional
     public CaregiverTaskDetailResponse checkIn(Integer taskId, CurrentActor actor) {
         Caregiver caregiver = requireCaregiver(actor);
         CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
 
         if (!STATUS_ASSIGNED.equals(task.getStatus())) {
-            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an Assigned task can be checked in");
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an Assigned task can request check-in");
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        task.setStatus(STATUS_IN_PROGRESS);
-        task.setCheckInTime(now);
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        if (task.getPreferredStart() != null && now.isBefore(task.getPreferredStart().minusMinutes(60))) {
+            throw new ApiException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Chỉ có thể gửi yêu cầu check-in trong vòng 60 phút trước giờ hẹn ("
+                            + task.getPreferredStart().format(TIME_FMT) + ").");
+        }
+
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                meta.serviceIds(), meta.hourlyRateTotal(), meta.estimatedCost(), now, null, meta.cleanNote()));
         CaregiverTask saved = caregiverTaskRepository.save(task);
 
         String caregiverName = caregiver.getUser() != null ? caregiver.getUser().getFullName() : "Người chăm sóc";
         notifyPatientAndFamily(
                 saved.getPatient(),
-                "CAREGIVER_TASK_CHECKED_IN",
-                "Người chăm sóc đã check-in",
-                caregiverName + " đã bắt đầu dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
-                        + "\" lúc " + now.format(HOUR_FMT) + ".",
+                "CAREGIVER_CHECK_IN_REQUESTED",
+                "Người chăm sóc đã đến – Chờ xác nhận Check-in",
+                caregiverName + " đã đến thực hiện dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
+                        + "\" lúc " + now.format(HOUR_FMT) + ". Vui lòng mở mục Dịch vụ để xác nhận Check-in.",
                 saved.getId().longValue());
 
         auditLogService.record(
                 actor.userId(),
-                "CHECK_IN_CAREGIVER_TASK",
+                "REQUEST_CHECK_IN_CAREGIVER_TASK",
                 "CaregiverTask",
                 saved.getId().longValue(),
-                "Caregiver checked in at " + now,
+                "Caregiver requested check-in at " + now,
                 actor.ipAddress());
 
         return buildDetailResponse(saved);
+    }
+
+    /** Two-way check-in confirmation by Elderly or accepted Family Member (Assigned -> In Progress). */
+    @Transactional
+    public CareTaskResponse confirmCheckIn(Integer taskId, CurrentActor actor) {
+        ensureElderlyOrFamily(actor);
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+        verifyPatientAccess(task.getPatient(), actor);
+
+        if (!STATUS_ASSIGNED.equals(task.getStatus())) {
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an Assigned task can confirm check-in");
+        }
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        if (meta.checkInRequestedAt() == null) {
+            throw new ApiException(
+                    ErrorCode.INVALID_TASK_STATE, "Người chăm sóc chưa gửi yêu cầu check-in.");
+        }
+
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        task.setStatus(STATUS_IN_PROGRESS);
+        task.setCheckInTime(now);
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                meta.serviceIds(), meta.hourlyRateTotal(), meta.estimatedCost(), null, null, meta.cleanNote()));
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        User patientUser = userRepository.findById(task.getPatient().getUserId()).orElse(null);
+        String patientName = patientUser != null ? patientUser.getFullName() : task.getPatient().getPatientCode();
+
+        if (saved.getAssignedCaregiver() != null && saved.getAssignedCaregiver().getUser() != null) {
+            notificationService.send(
+                    saved.getAssignedCaregiver().getUser().getUserId(),
+                    "CAREGIVER_CHECK_IN_CONFIRMED",
+                    "Gia đình đã xác nhận Check-in",
+                    "Yêu cầu check-in dịch vụ cho " + patientName + " đã được xác nhận lúc "
+                            + now.format(HOUR_FMT) + ". Bạn có thể bắt đầu công việc.",
+                    "CaregiverTask",
+                    saved.getId().longValue());
+        }
+
+        auditLogService.record(
+                actor.userId(),
+                "CONFIRM_CHECK_IN_CAREGIVER_TASK",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Confirmed caregiver check-in at " + now,
+                actor.ipAddress());
+
+        return toResponse(saved, patientName, loadTaskTypesMap(List.of(saved)));
     }
 
     /** UC-33 / BR-08: Caregiver saves/updates result while In Progress. */
@@ -303,42 +363,94 @@ public class CaregiverTaskService {
         return buildDetailResponse(saved);
     }
 
-    /** UC-32 / UC-33 / BR-08: Caregiver checks out (In Progress -> Completed; requires non-empty taskResult). */
+    /** UC-32 / UC-33 / BR-08: Caregiver requests check-out (requires non-empty taskResult); Elderly/Family confirms. */
     @Transactional
     public CaregiverTaskDetailResponse checkOut(Integer taskId, CurrentActor actor) {
         Caregiver caregiver = requireCaregiver(actor);
         CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
 
         if (!STATUS_IN_PROGRESS.equals(task.getStatus())) {
-            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an In Progress task can be checked out");
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an In Progress task can request check-out");
         }
         if (task.getTaskResult() == null || task.getTaskResult().isBlank()) {
             throw new ApiException(ErrorCode.TASK_RESULT_REQUIRED);
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        task.setStatus(STATUS_COMPLETED);
-        task.setCheckOutTime(now);
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                meta.serviceIds(), meta.hourlyRateTotal(), meta.estimatedCost(), null, now, meta.cleanNote()));
         CaregiverTask saved = caregiverTaskRepository.save(task);
 
         String caregiverName = caregiver.getUser() != null ? caregiver.getUser().getFullName() : "Người chăm sóc";
         notifyPatientAndFamily(
                 saved.getPatient(),
-                "CAREGIVER_TASK_COMPLETED",
-                "Dịch vụ chăm sóc đã hoàn thành",
-                caregiverName + " đã hoàn thành dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
-                        + "\" lúc " + now.format(HOUR_FMT) + ".",
+                "CAREGIVER_CHECK_OUT_REQUESTED",
+                "Chờ xác nhận hoàn thành dịch vụ (Check-out)",
+                caregiverName + " đã báo hoàn thành dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
+                        + "\" lúc " + now.format(HOUR_FMT) + ". Vui lòng kiểm tra kết quả và bấm xác nhận Check-out.",
                 saved.getId().longValue());
 
         auditLogService.record(
                 actor.userId(),
-                "COMPLETE_CAREGIVER_TASK",
+                "REQUEST_CHECK_OUT_CAREGIVER_TASK",
                 "CaregiverTask",
                 saved.getId().longValue(),
-                "Caregiver checked out at " + now,
+                "Caregiver requested check-out at " + now,
                 actor.ipAddress());
 
         return buildDetailResponse(saved);
+    }
+
+    /** Two-way check-out confirmation by Elderly or accepted Family Member (In Progress -> Completed). */
+    @Transactional
+    public CareTaskResponse confirmCheckOut(Integer taskId, CurrentActor actor) {
+        ensureElderlyOrFamily(actor);
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+        verifyPatientAccess(task.getPatient(), actor);
+
+        if (!STATUS_IN_PROGRESS.equals(task.getStatus())) {
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an In Progress task can confirm check-out");
+        }
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        if (meta.checkOutRequestedAt() == null) {
+            throw new ApiException(
+                    ErrorCode.INVALID_TASK_STATE, "Người chăm sóc chưa gửi yêu cầu check-out.");
+        }
+
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        task.setStatus(STATUS_COMPLETED);
+        task.setCheckOutTime(now);
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                meta.serviceIds(), meta.hourlyRateTotal(), meta.estimatedCost(), null, null, meta.cleanNote()));
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        User patientUser = userRepository.findById(task.getPatient().getUserId()).orElse(null);
+        String patientName = patientUser != null ? patientUser.getFullName() : task.getPatient().getPatientCode();
+
+        if (saved.getAssignedCaregiver() != null && saved.getAssignedCaregiver().getUser() != null) {
+            notificationService.send(
+                    saved.getAssignedCaregiver().getUser().getUserId(),
+                    "CAREGIVER_CHECK_OUT_CONFIRMED",
+                    "Gia đình đã xác nhận hoàn thành công việc",
+                    "Dịch vụ chăm sóc cho " + patientName + " đã được xác nhận hoàn thành lúc "
+                            + now.format(HOUR_FMT) + ".",
+                    "CaregiverTask",
+                    saved.getId().longValue());
+        }
+
+        auditLogService.record(
+                actor.userId(),
+                "CONFIRM_CHECK_OUT_CAREGIVER_TASK",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Confirmed caregiver check-out at " + now,
+                actor.ipAddress());
+
+        return toResponse(saved, patientName, loadTaskTypesMap(List.of(saved)));
     }
 
     /** UC-34 (ST_CongViec): Staff monitors all caregiver tasks with KPIs and filters (read-only). */
@@ -421,6 +533,27 @@ public class CaregiverTaskService {
         Patient patient = task.getPatient();
         User patientUser = userRepository.findById(patient.getUserId()).orElse(null);
         String patientName = patientUser != null ? patientUser.getFullName() : patient.getPatientCode();
+        String patientPhone = patientUser != null ? patientUser.getPhone() : null;
+        User requester = task.getRequestedBy();
+        String requesterName = requester != null ? requester.getFullName() : null;
+        String requesterPhone = requester != null ? requester.getPhone() : null;
+
+        List<ContactPersonDto> familyContacts = familyLinkRepository
+                .findAcceptedByPatientIdOrderByIdAsc(patient.getPatientId())
+                .stream()
+                .filter(link -> link.getFamilyMember() != null && link.getFamilyMember().getUser() != null)
+                .map(link -> {
+                    User fmUser = link.getFamilyMember().getUser();
+                    String rel = link.getRelationship() != null && !link.getRelationship().isBlank()
+                            ? link.getRelationship()
+                            : "Người thân";
+                    if (link.isPrimaryContact()) {
+                        rel = rel + " (Liên hệ chính)";
+                    }
+                    return new ContactPersonDto(fmUser.getFullName(), fmUser.getPhone(), rel);
+                })
+                .toList();
+
         Integer age = patient.getDateOfBirth() != null
                 ? Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears()
                 : null;
@@ -450,6 +583,10 @@ public class CaregiverTaskService {
                 patient.getPatientCode(),
                 age,
                 patient.getAddress(),
+                patientPhone,
+                requesterName,
+                requesterPhone,
+                familyContacts,
                 allergies,
                 activeConditions,
                 task.getCaregiverTaskType().getId(),
@@ -466,7 +603,9 @@ public class CaregiverTaskService {
                 task.getPreferredEnd(),
                 meta.cleanNote(),
                 task.getStatus(),
+                meta.checkInRequestedAt(),
                 task.getCheckInTime(),
+                meta.checkOutRequestedAt(),
                 task.getCheckOutTime(),
                 task.getTaskResult(),
                 task.getObservations(),
@@ -687,11 +826,23 @@ public class CaregiverTaskService {
                 task.getPreferredEnd(),
                 meta.cleanNote(),
                 task.getStatus(),
+                meta.checkInRequestedAt(),
                 task.getCheckInTime(),
+                meta.checkOutRequestedAt(),
                 task.getCheckOutTime(),
                 task.getTaskResult(),
                 task.getObservations(),
                 task.getOptionalMeasurements());
+    }
+
+    private void verifyPatientAccess(Patient patient, CurrentActor actor) {
+        if (actor.isElderly()) {
+            if (!Objects.equals(patient.getUserId(), actor.userId())) {
+                throw new ApiException(ErrorCode.FORBIDDEN);
+            }
+        } else if (!familyLinkRepository.hasAcceptedFamilyLink(actor.userId(), patient.getPatientId())) {
+            throw new ApiException(ErrorCode.NOT_LINKED_PATIENT);
+        }
     }
 
     private static void ensureElderlyOrFamily(CurrentActor actor) {
