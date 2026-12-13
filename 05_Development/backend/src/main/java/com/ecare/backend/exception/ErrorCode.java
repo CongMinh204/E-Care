@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
  * The apps show their own translated text for each code; the message is for developers.
  */
 public enum ErrorCode {
+    CALL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Voice calls are unavailable"),
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Some fields are missing or invalid"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong phone number, email or password"),
     INVALID_OTP(HttpStatus.BAD_REQUEST, "The code is wrong or has expired"),

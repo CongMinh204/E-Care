@@ -1,6 +1,9 @@
 package com.ecare.backend.controller;
 
 import com.ecare.backend.entity.*;
+import com.jayway.jsonpath.JsonPath;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import com.ecare.backend.security.AuthenticatedUser;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,11 +18,16 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "spring.flyway.enabled=false",
+        "STRINGEE_API_KEY_SID=test",
+        "STRINGEE_API_KEY_SECRET=01234567890123456789012345678901",
         "spring.datasource.url=jdbc:h2:mem:doctor-patient-api;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
@@ -88,6 +98,61 @@ class DoctorPatientApiIntegrationTest {
         mvc.perform(post(path + "/resolve").with(authentication(actor))
                         .contentType("application/json").content("{\"note\":\"Overwrite\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    @Test
+    void onlyTheAssignedDoctorCanCallAndOnlyTheRecipientCanClaimOnce() throws Exception {
+        Doctor doctor = doctor();
+        Doctor other = doctor();
+        User elderly = user(UserRole.ELDERLY);
+        Patient patient = Patient.builder().userId(elderly.getUserId())
+                .responsibleDoctorId(doctor.getDoctorId()).patientCode("CALL-P001")
+                .dateOfBirth(LocalDate.of(1950, 1, 1)).gender("Other").status("Active").build();
+        entityManager.persist(patient);
+        String path = "/api/v1/doctor/patients/" + patient.getPatientId() + "/calls";
+        var receiver = elderlyAuth(elderly);
+        mvc.perform(post(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).with(authentication(receiver))).andExpect(status().isForbidden());
+        mvc.perform(post(path).with(authentication(auth(other)))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/calls/token").with(authentication(auth(doctor))))
+                .andExpect(status().isForbidden());
+        var login = mvc.perform(post("/api/v1/calls/token").with(authentication(receiver)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.token").isString())
+                .andReturn().getResponse().getContentAsString();
+        String destination = JsonPath.read(login, "$.payload.userId");
+        String jwt = JsonPath.read(login, "$.payload.token");
+        var parsed = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(
+                "01234567890123456789012345678901".getBytes(StandardCharsets.UTF_8)))
+                .build().parseSignedContent(jwt);
+        assertEquals("stringee-api;v=1", parsed.getHeader().get("cty"));
+        var claims = JsonPath.parse(new String(parsed.getPayload(), StandardCharsets.UTF_8));
+        assertEquals("test", claims.read("$.iss", String.class));
+        assertEquals(destination, claims.read("$.userId", String.class));
+        assertEquals(3600L, claims.read("$.exp", Long.class) - claims.read("$.iat", Long.class));
+        var outgoing = mvc.perform(post(path).with(authentication(auth(doctor))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.payload.to").value(destination))
+                .andReturn().getResponse().getContentAsString();
+        String caller = JsonPath.read(outgoing, "$.payload.userId");
+        assertNotEquals(destination, caller);
+        String claim = "/api/v1/calls/incoming/" + caller;
+        mvc.perform(post(claim).with(authentication(elderlyAuth(user(UserRole.ELDERLY)))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(claim).with(authentication(receiver)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.doctorName").value(doctor.getUser().getFullName()));
+        mvc.perform(post(claim).with(authentication(receiver))).andExpect(status().isForbidden());
+        mvc.perform(post(claim + "wrong").with(authentication(receiver))).andExpect(status().isForbidden());
+        var second = mvc.perform(post(path).with(authentication(auth(doctor))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        patient.setResponsibleDoctorId(other.getDoctorId());
+        String next = JsonPath.read(second, "$.payload.userId");
+        mvc.perform(post("/api/v1/calls/incoming/" + next).with(authentication(receiver)))
+                .andExpect(status().isForbidden());
+    }
+
+    private UsernamePasswordAuthenticationToken elderlyAuth(User user) {
+        var principal = new AuthenticatedUser(user.getUserId(), user.getFullName(), UserRole.ELDERLY);
+        return new UsernamePasswordAuthenticationToken(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_ELDERLY")));
     }
 
     private User user(UserRole role) {
