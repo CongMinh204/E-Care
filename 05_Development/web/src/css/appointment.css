@@ -281,6 +281,7 @@
 .appt-action.danger { color: var(--color-danger, #c62828); border-color: currentColor; background: #fff; }
 
 .appt-info.danger { background: #fdecea; color: #8a1c1c; }
+.appt-info.warning { background: #fff4e0; color: #7a4a00; margin-top: 10px; }
 
 .btn-primary.btn-danger { background: var(--color-danger, #c62828); border-color: var(--color-danger, #c62828); }
 
@@ -314,6 +315,12 @@
 .appt-action:disabled { opacity: 0.45; cursor: not-allowed; }
 .appt-verify { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: 14px; font-weight: 600; }
 .appt-verify input { width: 18px; height: 18px; }
+
+.appt-choice { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--color-border, #dde3ec); border-radius: 12px; padding: 12px 14px; margin: 0; }
+.appt-choice legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
+.appt-choice > label:not(.appt-choice-date) { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+.appt-choice input[type='radio'] { width: 16px; height: 16px; }
+.appt-required { color: #c62828; }
 
 .appt-queue-card { margin-bottom: 20px; }
 .appt-queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }

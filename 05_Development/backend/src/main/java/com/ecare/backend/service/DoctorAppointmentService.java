@@ -193,7 +193,9 @@ public class DoctorAppointmentService {
         if (appointment.getExamStartedAt() == null) {
             throw new ApiException(ErrorCode.EXAM_NOT_STARTED);
         }
-        LocalDate reexam = request.suggestedReexamDate();
+        // "No re-examination" clears the date; a draft may leave the choice open.
+        Boolean reexamNeeded = request.reexamNeeded();
+        LocalDate reexam = Boolean.FALSE.equals(reexamNeeded) ? null : request.suggestedReexamDate();
         if (reexam != null && !reexam.isAfter(appointment.getScheduledStart().toLocalDate())) {
             throw new ApiException(ErrorCode.REEXAM_DATE_NOT_AFTER_VISIT);
         }
@@ -201,6 +203,12 @@ public class DoctorAppointmentService {
         String conclusion = blankToNull(request.conclusion());
         if (request.complete() && (diagnosis == null || conclusion == null)) {
             throw new ApiException(ErrorCode.EXAM_INCOMPLETE);
+        }
+        if (request.complete() && reexamNeeded == null) {
+            throw new ApiException(ErrorCode.REEXAM_CHOICE_REQUIRED);
+        }
+        if (request.complete() && reexamNeeded && reexam == null) {
+            throw new ApiException(ErrorCode.REEXAM_DATE_REQUIRED);
         }
         appointment.setSymptoms(blankToNull(request.symptoms()));
         appointment.setFindings(blankToNull(request.findings()));
@@ -269,8 +277,9 @@ public class DoctorAppointmentService {
     }
 
     /**
-     * Saves the doctor's note on a completed appointment. The recommended frequency and re-examination date
-     * are only notes: the system books nothing, the patient books as usual.
+     * Saves the doctor's note on a completed appointment. The recommended frequency is a note and the
+     * re-examination date can be changed or cleared: the system books nothing, the patient books as usual and
+     * is reminded before the date (ReexamReminderScheduler).
      */
     @Transactional
     public DoctorAppointmentDetailResponse saveCareNote(AuthenticatedUser user, Integer appointmentId,

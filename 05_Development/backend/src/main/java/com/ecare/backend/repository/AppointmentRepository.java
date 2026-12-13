@@ -3,6 +3,7 @@ package com.ecare.backend.repository;
 import com.ecare.backend.dto.appointment.AppointmentRow;
 import com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto;
 import com.ecare.backend.entity.Appointment;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -166,6 +167,43 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
     int maxQueueNumber(@Param("doctorId") Integer doctorId,
                        @Param("from") LocalDateTime from,
                        @Param("to") LocalDateTime to);
+
+    /**
+     * The doctor's checked-in patients of [from, to) who wait to be called in (Booked, not in exam),
+     * in queue order.
+     */
+    @Query("select a from Appointment a where a.doctor.doctorId = :doctorId "
+            + "and a.scheduledStart >= :from and a.scheduledStart < :to "
+            + "and a.status = 'Booked' and a.checkInTime is not null and a.examStartedAt is null "
+            + "order by a.queueNumber asc, a.appointmentId asc")
+    List<Appointment> findWaiting(@Param("doctorId") Integer doctorId,
+                                  @Param("from") LocalDateTime from,
+                                  @Param("to") LocalDateTime to);
+
+    /**
+     * Moves every queue number from {@code number} up by one in the doctor's queue of [from, to), to make room
+     * for a patient placed at {@code number}.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Appointment a set a.queueNumber = a.queueNumber + 1 where a.doctor.doctorId = :doctorId "
+            + "and a.scheduledStart >= :from and a.scheduledStart < :to and a.queueNumber >= :number")
+    int shiftQueueFrom(@Param("doctorId") Integer doctorId,
+                       @Param("from") LocalDateTime from,
+                       @Param("to") LocalDateTime to,
+                       @Param("number") Integer number);
+
+    /** Completed visits whose suggested re-examination date is in [from, to], with patient and doctor loaded. */
+    @Query("select a from Appointment a join fetch a.patient join fetch a.doctor d join fetch d.user "
+            + "where a.status = 'Completed' and a.suggestedReexamDate between :from and :to")
+    List<Appointment> findReexamsDue(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /**
+     * Whether the patient has a booked or completed appointment starting after {@code after}: then the
+     * re-examination of a visit at {@code after} is booked or done, and no reminder is needed.
+     */
+    @Query("select count(a) > 0 from Appointment a where a.patient.patientId = :patientId "
+            + "and a.scheduledStart > :after and a.status in ('Booked', 'Completed')")
+    boolean hasVisitAfter(@Param("patientId") Integer patientId, @Param("after") LocalDateTime after);
 
     /** One appointment with its patient, doctor and the doctor's account loaded. */
     @Query("select a from Appointment a join fetch a.patient join fetch a.doctor d join fetch d.user "

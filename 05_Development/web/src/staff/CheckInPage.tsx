@@ -21,8 +21,10 @@ function codeOf(err: unknown): string {
   return err instanceof ApiError ? err.code : 'UNKNOWN'
 }
 
-/** Check-in opens this many minutes before the start (the back end checks it too). */
-const CHECK_IN_OPENS_MIN = 60
+/** Check-in is open the whole day of the appointment; the dialog warns about a patient this much early... */
+const EARLY_WARN_MIN = 60
+/** ...or this much late. The warning does not stop the check-in. */
+const LATE_WARN_MIN = 15
 /** A patient not arrived this many minutes after the start can be marked as not coming. */
 const NO_SHOW_AFTER_MIN = 30
 
@@ -53,17 +55,13 @@ function useNow(): Date {
   return now
 }
 
-/** "HH:mm" when check-in opens for the appointment. */
-function opensAt(row: AppointmentRow): string {
-  const open = new Date(new Date(row.start).getTime() - CHECK_IN_OPENS_MIN * 60000)
-  return `${String(open.getHours()).padStart(2, '0')}:${String(open.getMinutes()).padStart(2, '0')}`
-}
 
 /**
  * UC-65 Check In Patient (mock-up ST_CheckIn), one tab per step of the visit: not arrived, waiting, in exam,
  * done, no-show. The staff member verifies the patient's identity at the desk, then checks in today's booked
- * appointment; the back end saves check_in_time, gives the next number in the doctor's queue and notifies the
- * doctor. Search and paging are done by the back end; the search is sent once the user stops typing.
+ * appointment at any time of that day; the back end saves check_in_time, places the patient in the doctor's queue
+ * (on-time patients before early ones with a later appointment) and notifies the doctor. The dialog warns about
+ * a patient who is much early or late. Search and paging are done by the back end; the search is sent once the user stops typing.
  */
 export function CheckInPage() {
   const { t } = useI18n()
@@ -186,9 +184,6 @@ export function CheckInPage() {
     if (row.status !== 'Booked') return <span className="appt-muted">–</span>
     const late = minutesSince(row.start, now)
     if (late > 0) return <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
-    if (-late > CHECK_IN_OPENS_MIN) {
-      return <span className="appt-muted">{t('checkIn.opensAt').replace('{t}', opensAt(row))}</span>
-    }
     return <span className="appt-muted">{t('checkIn.dueIn').replace('{n}', String(-late))}</span>
   }
 
@@ -206,14 +201,11 @@ export function CheckInPage() {
         </div>
       )
     }
-    const tooEarly = -sinceStart > CHECK_IN_OPENS_MIN
     return (
       <div className="appt-row-actions">
         <button
           type="button"
           className="appt-action primary"
-          disabled={tooEarly}
-          title={tooEarly ? t('checkIn.opensAt').replace('{t}', opensAt(row)) : undefined}
           onClick={() => openDialog(row, 'checkIn')}
         >
           <Icon name="check" size={14} /> {t('checkIn.button')}
@@ -228,6 +220,21 @@ export function CheckInPage() {
         </button>
       </div>
     )
+  }
+
+  /** Warning shown before checking in a patient who is much early or late (null when on time). */
+  const arrivalWarning = (row: AppointmentRow): string | null => {
+    const sinceStart = minutesSince(row.start, now)
+    const key: MessageKey | null =
+      -sinceStart > EARLY_WARN_MIN ? 'checkIn.warnEarly' : sinceStart > LATE_WARN_MIN ? 'checkIn.warnLate' : null
+    if (!key) return null
+    const gap = Math.abs(sinceStart)
+    const hours = Math.floor(gap / 60)
+    const duration =
+      hours > 0
+        ? t('checkIn.hoursMinutes').replace('{h}', String(hours)).replace('{m}', String(gap % 60))
+        : t('checkIn.minutes').replace('{m}', String(gap))
+    return t(key).replace('{d}', duration).replace('{t}', timeOf(row.start))
   }
 
   const showQueue = stage === 'WAITING' || stage === 'IN_EXAM' || stage === 'COMPLETED'
@@ -407,6 +414,12 @@ export function CheckInPage() {
                 {t('role.doctorPrefix')} {selected.doctorName}
               </dd>
             </dl>
+            {mode === 'checkIn' && arrivalWarning(selected) && (
+              <div className="appt-info warning" role="alert">
+                <Icon name="alert" size={18} />
+                {arrivalWarning(selected)}
+              </div>
+            )}
             {mode === 'checkIn' && (
               <label className="appt-verify">
                 <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />

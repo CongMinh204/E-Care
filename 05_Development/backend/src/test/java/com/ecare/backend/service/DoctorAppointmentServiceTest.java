@@ -94,7 +94,7 @@ class DoctorAppointmentServiceTest {
 
     private static SaveExamRequest exam(String diagnosis, String conclusion, ExamVitals vitals, boolean complete) {
         return new SaveExamRequest(" Đau đầu 3 ngày ", vitals, "Tim đều", diagnosis, conclusion,
-                " Ăn nhạt ", null, complete, null);
+                " Ăn nhạt ", null, complete ? Boolean.FALSE : null, complete, null);
     }
 
     private void checkInAndCallIn() {
@@ -183,12 +183,49 @@ class DoctorAppointmentServiceTest {
     }
 
     @Test
+    void completingNeedsTheReexamChoice() {
+        checkInAndCallIn();
+        SaveExamRequest noChoice = new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, null, null, true,
+                null);
+
+        assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, noChoice, null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REEXAM_CHOICE_REQUIRED);
+        assertThat(appointment.getStatus()).isEqualTo("Booked");
+    }
+
+    @Test
+    void aReexamNeedsADate() {
+        checkInAndCallIn();
+        SaveExamRequest noDate = new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, null, true, true,
+                null);
+
+        assertThatThrownBy(() -> service.saveExam(doctorUser, APPOINTMENT_ID, noDate, null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.REEXAM_DATE_REQUIRED);
+    }
+
+    @Test
+    void completingWithAReexamKeepsTheDateAndNoReexamClearsIt() {
+        checkInAndCallIn();
+        LocalDate date = LocalDate.of(2027, 1, 14);
+        service.saveExam(doctorUser, APPOINTMENT_ID,
+                new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, date, true, false, null), null);
+        assertThat(appointment.getSuggestedReexamDate()).isEqualTo(date);
+
+        service.saveExam(doctorUser, APPOINTMENT_ID,
+                new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, date, false, true, null), null);
+        assertThat(appointment.getSuggestedReexamDate()).isNull();
+        assertThat(appointment.getStatus()).isEqualTo("Completed");
+    }
+
+    @Test
     void completingCreatesThePrescriptionOfTheVisit() {
         checkInAndCallIn();
         List<PrescriptionItemRequest> medicines = List.of(PrescriptionItemRequest.builder()
                 .medicineName("Amlodipin").dosage("5").unit("mg").frequencyPerDay(1).scheduleTimes("08:00")
                 .durationDays(30).build());
-        SaveExamRequest request = new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, null, true,
+        SaveExamRequest request = new SaveExamRequest(null, null, null, "THA", "Theo dõi", null, null, false, true,
                 medicines);
 
         service.saveExam(doctorUser, APPOINTMENT_ID, request, "1.1.1.1");
@@ -205,7 +242,7 @@ class DoctorAppointmentServiceTest {
                 .durationDays(30).build());
 
         service.saveExam(doctorUser, APPOINTMENT_ID,
-                new SaveExamRequest(null, null, null, "THA", null, null, null, false, medicines), null);
+                new SaveExamRequest(null, null, null, "THA", null, null, null, null, false, medicines), null);
 
         verify(prescriptionService, never()).createForVisit(any(), any(), any(), any(), any());
         assertThat(appointment.getStatus()).isEqualTo("Booked");

@@ -63,6 +63,7 @@ export function BookAppointmentScreen() {
   const [date, setDate] = useState<string | null>(null)
   const [start, setStart] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [doctorQuery, setDoctorQuery] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [booked, setBooked] = useState<Appointment | null>(null)
@@ -157,6 +158,11 @@ export function BookAppointmentScreen() {
   const atLimit = patient.upcomingCount >= patient.maxUpcoming
   const specialtyList = specialties?.key === `s|${attempt}` ? specialties : null
   const doctorList = doctors?.key === doctorsKey ? doctors : null
+  // Search by doctor name, accents and case ignored ("ha" finds "Hà"). The chosen doctor stays visible.
+  const needle = foldText(doctorQuery.trim())
+  const shownDoctors = (doctorList?.data ?? []).filter(
+    (d) => needle === '' || foldText(d.fullName).includes(needle) || d.doctorId === doctor?.doctorId,
+  )
   const slotList = slots?.key === slotsKey ? slots : null
 
   // Days the patient can still use: with a free slot and no other appointment of the patient that day.
@@ -172,6 +178,7 @@ export function BookAppointmentScreen() {
 
   const resetFrom = (from: 'method' | 'specialty' | 'doctor') => {
     if (from === 'method') setSpecialty(null)
+    if (from !== 'doctor') setDoctorQuery('')
     if (from !== 'doctor') setDoctor(null)
     setDate(null)
     setStart(null)
@@ -309,7 +316,32 @@ export function BookAppointmentScreen() {
                   <Text style={styles.muted}>{t('booking.noDoctors')}</Text>
                 ) : (
                   <View style={styles.list}>
-                    {doctorList.data.map((d) => (
+                    <View style={styles.search}>
+                      <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+                      <TextInput
+                        value={doctorQuery}
+                        onChangeText={setDoctorQuery}
+                        placeholder={t('booking.searchDoctor')}
+                        placeholderTextColor={colors.disabledText}
+                        autoCorrect={false}
+                        style={styles.searchInput}
+                        accessibilityLabel={t('booking.searchDoctor')}
+                      />
+                      {doctorQuery !== '' && (
+                        <Pressable
+                          onPress={() => setDoctorQuery('')}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('booking.searchClear')}
+                        >
+                          <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                        </Pressable>
+                      )}
+                    </View>
+                    {shownDoctors.length === 0 && (
+                      <Text style={styles.muted}>{t('booking.noDoctorMatch')}</Text>
+                    )}
+                    {shownDoctors.map((d) => (
                       <DoctorOption
                         key={d.doctorId}
                         doctor={d}
@@ -730,6 +762,17 @@ const styles = StyleSheet.create({
   muted: { color: colors.textMuted, fontSize: 13 },
   warn: { color: colors.danger, fontSize: 13, marginTop: 12, lineHeight: 18 },
   list: { gap: 8 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+  },
+  searchInput: { flex: 1, paddingVertical: 10, fontSize: 15, color: colors.text },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 8 },
   subTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginTop: 12, marginBottom: 8 },
   textOnPrimary: { color: colors.textOnPrimary },
@@ -878,3 +921,8 @@ const styles = StyleSheet.create({
   stepLabel: { fontSize: 11, color: colors.textMuted, textAlign: 'center' },
   stepLabelActive: { color: colors.text, fontWeight: '700' },
 })
+
+/** Lower case without Vietnamese accents, for searching names ("Hà" and "ha" match). */
+function foldText(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase()
+}

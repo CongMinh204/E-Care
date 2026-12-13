@@ -135,7 +135,7 @@ public class VisitResultPdfService {
         n = line(h, n, "Chẩn đoán", notBlank(a.getDiagnosis()) ? "<b>" + multiline(a.getDiagnosis()) + "</b>" : null);
         n = line(h, n, "Kết luận và hướng điều trị", notBlank(a.getConclusion()) ? multiline(a.getConclusion()) : null);
         n = line(h, n, "Lời dặn", notBlank(a.getAdvice()) ? multiline(a.getAdvice()) : null);
-        line(h, n, "Ngày tái khám đề nghị", a.getSuggestedReexamDate() != null ? date(a.getSuggestedReexamDate()) : null);
+        line(h, n, "Ngày tái khám đề nghị", a.getSuggestedReexamDate() != null ? date(a.getSuggestedReexamDate()) : "Không cần tái khám");
 
         // III. Prescription.
         h.append("<h2>III. ĐƠN THUỐC</h2>");

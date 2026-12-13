@@ -28,8 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * UC-65 Check In Patient (ST_CheckIn). The staff member checks the patient's identity at the desk, then checks in
- * today's booked appointment: the system saves {@code check_in_time}, gives the next number in the doctor's queue
- * and notifies the doctor. The status stays Booked ("checked in" is not a status). If the identity is not valid the
+ * today's booked appointment at any time of that day: the system saves {@code check_in_time}, places the patient in
+ * the doctor's queue (see {@link #queueTime}) and notifies the doctor. The web warns the staff member when the
+ * patient is much earlier or later than the appointment, but does not refuse. The status stays Booked ("checked in" is not a status). If the identity is not valid the
  * staff member does not check in. A patient who does not come can be marked NoShow.
  */
 @Service
@@ -38,8 +39,6 @@ public class CheckInService {
 
     static final String CHECK_IN_PATIENT = "CHECK_IN_PATIENT";
     static final String MARK_NO_SHOW = "MARK_NO_SHOW";
-    /** Check-in opens this long before the appointment starts. */
-    static final Duration CHECK_IN_OPENS = Duration.ofMinutes(60);
     /** A patient who has not arrived this long after the start can be marked as not coming. */
     static final Duration NO_SHOW_AFTER = Duration.ofMinutes(30);
     static final String NOTIFICATION_TYPE = "APPOINTMENT_CHECK_IN";
@@ -107,17 +106,23 @@ public class CheckInService {
         }
         // DATETIME2(0) keeps whole seconds.
         LocalDateTime now = LocalDateTime.now(AppointmentService.CLINIC_ZONE).truncatedTo(ChronoUnit.SECONDS);
-        if (now.isBefore(appointment.getScheduledStart().minus(CHECK_IN_OPENS))) {
-            throw new ApiException(ErrorCode.CHECK_IN_TOO_EARLY);
-        }
 
-        // The next number in the doctor's queue of the day. The doctor row is locked so that two check-ins
+        // The place in the doctor's queue of the day. The doctor row is locked so that two check-ins
         // for the same doctor do not get the same number.
         Integer doctorId = appointment.getDoctor().getDoctorId();
         doctorRepository.lockById(doctorId);
         LocalDate day = appointment.getScheduledStart().toLocalDate();
-        int queueNumber = appointmentRepository.maxQueueNumber(doctorId, day.atStartOfDay(),
-                day.plusDays(1).atStartOfDay()) + 1;
+        LocalDateTime dayStart = day.atStartOfDay();
+        LocalDateTime dayEnd = day.plusDays(1).atStartOfDay();
+        Integer before = firstLaterInQueue(appointmentRepository.findWaiting(doctorId, dayStart, dayEnd),
+                queueTime(now, appointment.getScheduledStart()));
+        int queueNumber;
+        if (before != null) {
+            appointmentRepository.shiftQueueFrom(doctorId, dayStart, dayEnd, before);
+            queueNumber = before;
+        } else {
+            queueNumber = appointmentRepository.maxQueueNumber(doctorId, dayStart, dayEnd) + 1;
+        }
         if (appointmentRepository.markCheckedIn(appointmentId, now, queueNumber) == 0) {
             // Another staff member checked in the same appointment a moment earlier.
             throw new ApiException(ErrorCode.ALREADY_CHECKED_IN);
@@ -134,6 +139,30 @@ public class CheckInService {
                 appointment.getStatus(), now, patient.getPatientId(), patient.getPatientCode(),
                 patientUser.getFullName(), patientUser.getPhone(), appointment.getDoctor().getDoctorId(),
                 doctorUser.getFullName(), appointment.getReason(), queueNumber, null);
+    }
+
+    /**
+     * The time a checked-in patient is placed in the queue by: the later of the arrival and the appointment start.
+     * A patient who is on time or late waits by arrival; a patient who comes early waits for the appointment time,
+     * so an early arrival does not go before a patient whose appointment is earlier. Equal times keep arrival order.
+     */
+    static LocalDateTime queueTime(LocalDateTime checkIn, LocalDateTime scheduledStart) {
+        return checkIn.isAfter(scheduledStart) ? checkIn : scheduledStart;
+    }
+
+    /**
+     * The queue number the new patient takes: the number of the first waiting patient (in queue order) whose queue
+     * time is later than {@code mine}, who moves back with everyone after. Null when the new patient goes last.
+     * A patient sent back by the doctor ("not present") keeps a place at the end and is not moved forward again.
+     */
+    static Integer firstLaterInQueue(List<Appointment> waiting, LocalDateTime mine) {
+        for (Appointment other : waiting) {
+            if (other.getQueueNumber() != null
+                    && queueTime(other.getCheckInTime(), other.getScheduledStart()).isAfter(mine)) {
+                return other.getQueueNumber();
+            }
+        }
+        return null;
     }
 
     /**

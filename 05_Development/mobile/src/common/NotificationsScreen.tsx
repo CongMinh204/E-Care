@@ -15,7 +15,7 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 /** Icon and colour by what the notification is about (its type prefix). */
 function kindOf(type: string): { icon: IconName; color: string; soft: string } {
   if (type.startsWith("MEDICATION")) return { icon: "medical-outline", color: colors.danger, soft: colors.dangerSoft };
-  if (type.startsWith("APPOINTMENT")) return { icon: "calendar-outline", color: colors.primary, soft: colors.primarySoft };
+  if (type.startsWith("APPOINTMENT") || type.startsWith("REEXAM")) return { icon: "calendar-outline", color: colors.primary, soft: colors.primarySoft };
   if (type.startsWith("CAREGIVER_TASK")) return { icon: "heart-outline", color: "#C2410C", soft: "#FFEDD5" };
   if (type.startsWith("NURSING_ORDER")) return { icon: "medkit-outline", color: colors.success, soft: colors.successSoft };
   if (type.startsWith("FAMILY_LINK")) return { icon: "people-outline", color: "#7C3AED", soft: "#EDE9FE" };

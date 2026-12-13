@@ -146,6 +146,8 @@ export interface ExamInput {
   conclusion: string
   advice: string
   suggestedReexamDate: string | null
+  /** Whether a re-examination is needed; must be chosen (true or false) to complete the visit. */
+  reexamNeeded: boolean | null
   complete: boolean
   /** The prescription of the visit; created only when `complete` is true. */
   medicines: MedicineInput[]

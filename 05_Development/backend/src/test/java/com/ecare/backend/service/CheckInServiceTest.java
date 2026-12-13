@@ -140,15 +140,64 @@ class CheckInServiceTest {
     }
 
     @Test
-    void checkInOpensAnHourBeforeTheStart() {
+    void anEarlyPatientCanCheckInAnyTimeOfTheDay() {
         // Stays on today's date even late in the evening.
-        LocalDateTime later = start.plusMinutes(61);
+        LocalDateTime later = start.plusHours(3);
         if (!later.toLocalDate().equals(today)) return;
         appointment.setScheduledStart(later);
 
-        assertThatThrownBy(() -> service.checkIn(staff, APPOINTMENT_ID, null))
-                .isInstanceOf(ApiException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.CHECK_IN_TOO_EARLY);
+        AppointmentRow row = service.checkIn(staff, APPOINTMENT_ID, null);
+
+        assertThat(row.queueNumber()).isEqualTo(5);
+    }
+
+    @Test
+    void anOnTimePatientGoesBeforeAnEarlyPatientWithALaterAppointment() {
+        // B came very early for a later appointment and waits as number 3; this patient is due now.
+        LocalDateTime later = start.plusHours(2);
+        if (!later.toLocalDate().equals(today)) return;
+        Appointment early = waiting(3, later.minusHours(3), later);
+        when(appointmentRepository.findWaiting(eq(1), any(), any())).thenReturn(List.of(early));
+
+        AppointmentRow row = service.checkIn(staff, APPOINTMENT_ID, null);
+
+        assertThat(row.queueNumber()).isEqualTo(3);
+        verify(appointmentRepository).shiftQueueFrom(eq(1), any(), any(), eq(3));
+        verify(appointmentRepository).markCheckedIn(eq(APPOINTMENT_ID), any(), eq(3));
+    }
+
+    @Test
+    void aPatientDueEarlierWhoCameEarlierStaysAhead() {
+        Appointment onTime = waiting(2, start.minusMinutes(20), start.minusMinutes(10));
+        when(appointmentRepository.findWaiting(eq(1), any(), any())).thenReturn(List.of(onTime));
+
+        AppointmentRow row = service.checkIn(staff, APPOINTMENT_ID, null);
+
+        assertThat(row.queueNumber()).isEqualTo(5);
+        verify(appointmentRepository, never()).shiftQueueFrom(any(), any(), any(), any());
+    }
+
+    @Test
+    void queueTimeIsTheLaterOfArrivalAndAppointment() {
+        LocalDateTime nine = today.atTime(9, 0);
+        assertThat(CheckInService.queueTime(nine.minusHours(2), nine)).isEqualTo(nine);
+        assertThat(CheckInService.queueTime(nine.plusMinutes(45), nine)).isEqualTo(nine.plusMinutes(45));
+    }
+
+    @Test
+    void equalQueueTimesKeepArrivalOrder() {
+        LocalDateTime nine = today.atTime(9, 0);
+        Appointment first = waiting(1, nine.minusMinutes(10), nine);
+        assertThat(CheckInService.firstLaterInQueue(List.of(first), nine)).isNull();
+        assertThat(CheckInService.firstLaterInQueue(List.of(first), nine.minusMinutes(1))).isEqualTo(1);
+    }
+
+    private static Appointment waiting(int queueNumber, LocalDateTime checkIn, LocalDateTime scheduledStart) {
+        Appointment a = new Appointment();
+        a.setQueueNumber(queueNumber);
+        a.setCheckInTime(checkIn);
+        a.setScheduledStart(scheduledStart);
+        return a;
     }
 
     @Test

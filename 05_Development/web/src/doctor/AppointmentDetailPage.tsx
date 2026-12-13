@@ -183,7 +183,14 @@ function ResultFacts({ appointment: a }: { appointment: DoctorAppointmentDetail 
     { label: 'exam.diagnosis', value: a.diagnosis },
     { label: 'exam.conclusion', value: a.conclusion },
     { label: 'exam.advice', value: a.advice },
-    { label: 'exam.reexam', value: a.suggestedReexamDate ? dateOf(a.suggestedReexamDate) : null },
+    {
+      label: 'exam.reexam',
+      value: a.suggestedReexamDate
+        ? dateOf(a.suggestedReexamDate)
+        : a.status === 'Completed'
+          ? t('exam.reexamNone')
+          : null,
+    },
   ]
   return (
     <div className="appt-facts">
@@ -352,6 +359,8 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
     advice: a.advice ?? '',
     reexam: a.suggestedReexamDate ?? '',
   }))
+  // Re-examination: must be chosen yes or no to complete the visit (a saved date means yes).
+  const [reexamNeeded, setReexamNeeded] = useState<boolean | null>(a.suggestedReexamDate ? true : null)
   const [vitals, setVitals] = useState<Record<VitalField, string>>(() => ({
     systolicBp: numText(a.vitals?.systolicBp),
     diastolicBp: numText(a.vitals?.diastolicBp),
@@ -409,6 +418,14 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
         setError(t('exam.required'))
         return
       }
+      if (reexamNeeded === null) {
+        setError(t('exam.reexamChoiceRequired'))
+        return
+      }
+      if (reexamNeeded && !form.reexam) {
+        setError(t('exam.reexamDateRequired'))
+        return
+      }
       const problem = medicineProblem(medicines)
       if (problem) {
         setError(t(problem))
@@ -428,7 +445,8 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
         diagnosis: form.diagnosis,
         conclusion: form.conclusion,
         advice: form.advice,
-        suggestedReexamDate: form.reexam || null,
+        suggestedReexamDate: reexamNeeded === false ? null : form.reexam || null,
+        reexamNeeded,
         vitals: {
           systolicBp: numOf(vitals.systolicBp),
           diastolicBp: numOf(vitals.diastolicBp),
@@ -581,10 +599,41 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
               onChange={set('advice')}
             />
           </label>
-          <label>
-            {t('exam.reexam')}
-            <input type="date" value={form.reexam} onChange={set('reexam')} />
-          </label>
+          <fieldset className="appt-choice">
+            <legend>
+              {t('exam.reexamQuestion')} <span className="appt-required">*</span>
+            </legend>
+            <label>
+              <input
+                type="radio"
+                name="reexam"
+                checked={reexamNeeded === true}
+                onChange={() => setReexamNeeded(true)}
+              />
+              {t('exam.reexamYes')}
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="reexam"
+                checked={reexamNeeded === false}
+                onChange={() => setReexamNeeded(false)}
+              />
+              {t('exam.reexamNo')}
+            </label>
+            {reexamNeeded && (
+              <label className="appt-choice-date">
+                {t('exam.reexam')}
+                <input
+                  type="date"
+                  value={form.reexam}
+                  min={nextDayOf(a.start)}
+                  onChange={set('reexam')}
+                />
+                <span className="appt-muted">{t('exam.reexamHint')}</span>
+              </label>
+            )}
+          </fieldset>
           <PrescriptionEditor
             appointmentId={a.appointmentId}
             medicines={medicines}
@@ -962,4 +1011,11 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
       </div>
     </>
   )
+}
+
+/** yyyy-MM-dd of the day after a visit (the earliest re-examination date). */
+function nextDayOf(dateTime: string): string {
+  const d = new Date(dateTime.slice(0, 10) + 'T00:00:00')
+  d.setDate(d.getDate() + 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
