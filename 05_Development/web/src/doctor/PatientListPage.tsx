@@ -8,6 +8,7 @@ import { PatientAlertsDialog } from './PatientAlertsDialog'
 import { PatientConditions } from './PatientConditions'
 import { formatClinicDate, formatNextAppointment, isClinicToday, patientGender, selectPatients } from './patientList'
 import type { PatientListFilters } from './patientList'
+import { PatientCallDialog } from './PatientCallOptions'
 import '../css/doctor.css'
 
 const PAGE_SIZE = 5
@@ -22,6 +23,8 @@ export function PatientListPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [callResults, setCallResults] = useState<Record<number, boolean>>({})
+  const [callPatient, setCallPatient] = useState<DoctorPatientSummary | null>(null)
   const [selectedPatient, setSelectedPatient] = useState<DoctorPatientSummary | null>(null)
 
   const exam = params.get('exam')
@@ -47,10 +50,15 @@ export function PatientListPage() {
         const data = await fetchDoctorPatients()
         if (!active) return
         setPatients(data)
+        setCallPatient(current => {
+          if (!current) return null
+          return data.find(p => p.patientId === current.patientId && p.phone === current.phone) ?? null
+        })
         setError('')
       } catch (err) {
         if (!active) return
         setPatients([])
+        setCallPatient(null)
         setError(errorMessage(t, err))
       } finally {
         pending = false
@@ -172,7 +180,12 @@ export function PatientListPage() {
                     <span className="dr-pl-code">{patient.patientCode}</span>
                     <span className="dr-pl-demographic">{patientGender(patient.gender)} · {patient.age ?? '—'} tuổi</span>
                   </td>
-                  <td><span className="dr-pl-phone">{patient.phone || 'Chưa ghi nhận'}</span></td>
+                  <td>
+                    <span className="dr-pl-phone">{patient.phone || 'Chưa ghi nhận'}</span>
+                    <button className="dr-call-trigger" type="button" onClick={() => setCallPatient(patient)}>
+                      <Icon name="phone" size={14} /> Gọi điện
+                    </button>
+                  </td>
                   <td><PatientConditions conditions={patient.activeConditions} patientId={patient.patientId} /></td>
                   <td>
                     {patient.lastCompletedAt ? (
@@ -229,6 +242,18 @@ export function PatientListPage() {
           </div>
         )}
       </div>
+      {callPatient && (
+        <PatientCallDialog
+          key={callPatient.patientId}
+          patient={callPatient}
+          close={() => setCallPatient(null)}
+          contacted={callResults[callPatient.patientId]}
+          onResult={contacted => {
+            setCallResults(previous => ({ ...previous, [callPatient.patientId]: contacted }))
+            setCallPatient(null)
+          }}
+        />
+      )}
       {selectedPatient && <PatientAlertsDialog key={selectedPatient.patientId} patient={selectedPatient}
         onClose={() => { setSelectedPatient(null); setRetry(value => value + 1) }} />}
     </div>

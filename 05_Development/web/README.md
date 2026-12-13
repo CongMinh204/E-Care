@@ -298,3 +298,29 @@ port 5181 with all application APIs intercepted, including writes.
 range/security checks and an actual create → list → update → stop API flow.
 That flow needs no M3 UI and proves past doses survive updates/stops; it never
 seeds or modifies the shared application database.
+
+### Doctor voice calls
+
+Open `/doctor/patients` as the assigned doctor. The SIM option creates a local QR containing
+only the validated dialer URI. Scanning a QR never marks a patient as contacted.
+
+For a foreground voice test, use a synthetic elderly account and its assigned
+doctor. Configure the same Stringee project for both clients. Set
+`STRINGEE_API_KEY_SID` and `STRINGEE_API_KEY_SECRET` only on the backend.
+Run Spring Boot from the backend directory if using its ignored local
+environment file. Use the app-to-app Answer URL with recording disabled.
+The sample Answer URL is for testing. Before production, enforce routing on
+the provider side with an authenticated callback as well.
+
+Use HTTPS or localhost on the web. Build the native app from the mobile
+directory with `npx expo run:android` or `npx expo run:ios`. Expo Go and mobile
+web skip incoming calls. Both devices must reach the same backend instance.
+Keep the elderly app open, allow microphone access and test answer, mute,
+hang-up, refusal and fallback to SIM. Background ringing is outside this flow.
+
+- `POST /api/v1/calls/token` issues a receiver token for the elderly account.
+- `POST /api/v1/doctor/patients/{patientId}/calls` creates a one-time invitation
+  and returns HTTP 201 with the caller token, caller ID and recipient ID.
+- `POST /api/v1/calls/incoming/{caller}` checks the signed-in recipient and
+  current assignment before returning the verified doctor's name. Invitations
+  expire after 60 seconds and are consumed once. No SQL call history is kept.

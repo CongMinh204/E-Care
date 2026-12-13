@@ -1,0 +1,96 @@
+.dr-call-trigger {
+  display: flex; align-items: center; gap: 5px; margin-top: 4px; padding: 4px 0;
+  color: var(--dr-blue); background: transparent; border: none; font: inherit; font-weight: 650; cursor: pointer;
+}
+.dr-call-trigger:hover { text-decoration: underline; }
+
+.patient-call-dialog {
+  --call-blue: #205ad3;
+  --call-line: #e2e8f0;
+  --call-sub: #596b85;
+  box-sizing: border-box;
+  width: min(480px, 94vw);
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  color: #152842;
+  background: white;
+  box-shadow: 0 12px 34px #10254521, 0 0 0 1px #10254512;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.patient-call-dialog::backdrop { background: #10254570; }
+.patient-call-dialog button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+.patient-call-dialog header button:enabled:hover, .call-result button:enabled:hover { background: #f3f6fb; }
+.patient-call-dialog button:focus-visible { outline: 3px solid #7ab0ff; outline-offset: 2px; }
+.patient-call-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 12px 24px;
+  border-bottom: 1px solid var(--call-line);
+}
+.patient-call-dialog h2 { margin: 0; font-size: 19px; letter-spacing: -.3px; }
+.patient-call-dialog header button { width: 44px; color: var(--call-sub); }
+.patient-call-dialog small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--call-sub); }
+.call-person { display: flex; align-items: center; gap: 13px; padding: 20px 24px; overflow-wrap: anywhere; }
+.call-person > span, .call-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--call-blue);
+  background: #e6efff;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 700;
+}
+.call-person strong { display: block; font-size: 17px; letter-spacing: -.2px; }
+.call-choices { display: grid; gap: 12px; padding: 0 24px 24px; }
+.call-choices button {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 16px 14px;
+  border: 1px solid #d8e2ef;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+  transition: background-color .15s, border-color .15s;
+}
+.call-choices button:enabled:hover { border-color: #86adfa; background: #f5f9ff; }
+.call-choices button:disabled { opacity: .65; cursor: not-allowed; }
+.call-choices button > svg { margin-left: auto; color: #657792; }
+.call-choices .call-icon { width: 44px; height: 44px; border-radius: 12px; background: #eaf1ff; }
+.call-icon.qr { color: #08775f; background: #e1f7f0; }
+.call-result { padding: 9px 18px; border-top: 1px solid var(--call-line); background: #f9fbfe; }
+.call-result button { width: 100%; gap: 7px; color: #455c78; font-size: 13px; }
+.call-panel { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 0 20px 24px; }
+.call-panel strong { font-size: 18px; user-select: all; }
+.call-panel .call-icon { width: 60px; height: 60px; }
+.call-panel footer { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.call-panel button { padding: 0 18px; background: #eef4ff; color: var(--call-blue); }
+.call-panel button:enabled:hover { filter: brightness(.94); }
+.call-panel button.copy, .call-panel button[aria-pressed=true] { background: var(--call-blue); color: white; }
+.call-panel button.end { background: #b93136; color: white; }
+@media (max-width: 420px) {
+  .call-choices { padding: 0 14px 16px; }
+  .call-person, .patient-call-dialog header, .call-result { padding-inline: 14px; }
+  .call-choices button { gap: 10px; padding: 13px 10px; }
+  .call-choices .call-icon { width: 38px; height: 38px; }
+  .call-choices small { font-size: 12px; }
+}
