@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { UserInfo } from '../types/auth'
+import type { Profile, UserInfo } from '../types/auth'
 
 export interface AuthValue {
   /** Logged-in user, or null. */
@@ -9,6 +9,8 @@ export interface AuthValue {
   /** Throws ApiError when the login is refused. */
   login: (identifier: string, password: string) => Promise<UserInfo>
   logout: () => Promise<void>
+  /** UC-05: saves the full name and updates the logged-in user. Throws ApiError when refused. */
+  updateProfile: (fullName: string, bio?: string) => Promise<Profile>
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)

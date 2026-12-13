@@ -10,4 +10,6 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Inte
     List<Prescription> findByPatientPatientIdOrderByStartDateDesc(Integer patientId);
 
     List<Prescription> findByAppointmentId(Integer appointmentId);
+
+    List<Prescription> findByAppointmentIdIn(java.util.Collection<Integer> appointmentIds);
 }

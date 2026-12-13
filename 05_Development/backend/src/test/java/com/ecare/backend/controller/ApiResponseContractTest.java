@@ -12,6 +12,8 @@ import com.ecare.backend.dto.patient.*;
 import com.ecare.backend.entity.Platform;
 import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.exception.GlobalExceptionHandler;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.service.*;
 import java.time.Instant;
@@ -20,6 +22,8 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,12 +39,13 @@ class ApiResponseContractTest {
     private static final CurrentActor ACTOR = new CurrentActor(4, "Doctor", "127.0.0.1");
     private final AuthService authService = mock(AuthService.class);
     private final PasswordResetService passwordResetService = mock(PasswordResetService.class);
+    private final ProfileService profileService = mock(ProfileService.class);
     private final PatientService patientService = mock(PatientService.class);
     private final MedicalRecordService medicalRecordService = mock(MedicalRecordService.class);
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final UserInfoResponse userInfo =
-            new UserInfoResponse(4, "Test Doctor", null, "0900000000", UserRole.DOCTOR);
+            new UserInfoResponse(4, "Test Doctor", null, "0900000000", "012345678901", UserRole.DOCTOR);
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =
@@ -53,7 +58,7 @@ class ApiResponseContractTest {
     void setUp() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(USER, null, List.of()));
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService),
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService, profileService),
                         new PatientController(patientService), new MedicalRecordController(medicalRecordService),
                         new CarePlanController(carePlanService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -113,7 +118,7 @@ class ApiResponseContractTest {
     @Test
     void patientProfileWrapsProfile() throws Exception {
         var profile = new PatientProfileResponse(1, 6, "TEST001", "Test Patient",
-                "0900000001", null, null, null, null, null, null, 9, "Test Doctor", "Active");
+                "0900000001", null, null, null, null, null, null, 9, "Test Doctor", "Active", 2);
         when(patientService.getPatientProfile(ACTOR, 1)).thenReturn(profile);
 
         assertSuccess(get("/api/v1/patients/1"), 200, "Request successful", profile);
@@ -130,7 +135,7 @@ class ApiResponseContractTest {
 
     @Test
     void updateMedicalRecordWrapsUpdatedRecord() throws Exception {
-        var request = new UpdateMedicalRecordRequest("O", null, null, null, null);
+        var request = new UpdateMedicalRecordRequest("O+", null, null, null, null);
         when(medicalRecordService.updateMedicalRecord(ACTOR, 1, request)).thenReturn(medicalRecord);
 
         assertSuccess(json(put("/api/v1/patients/1/medical-record"), request),
@@ -140,7 +145,7 @@ class ApiResponseContractTest {
 
     @Test
     void addConditionKeepsCreatedStatus() throws Exception {
-        var request = new CreateChronicConditionRequest("Test condition", null, "Normal", null);
+        var request = new CreateChronicConditionRequest("Test condition", LocalDate.of(2026, 12, 1), "Normal", null);
         when(medicalRecordService.addChronicCondition(ACTOR, 1, request)).thenReturn(condition);
 
         assertSuccess(json(post("/api/v1/patients/1/chronic-conditions"), request),
@@ -156,6 +161,32 @@ class ApiResponseContractTest {
         assertSuccess(json(put("/api/v1/chronic-conditions/3"), request),
                 200, "Updated successfully", condition);
         verify(medicalRecordService).updateChronicCondition(ACTOR, 3, request);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void duplicateChronicConditionReturnsSpecificConflictEnvelope(boolean update) throws Exception {
+        MockHttpServletRequestBuilder request;
+        if (update) {
+            var body = new UpdateChronicConditionRequest("Test condition", null, null, null, "Active");
+            when(medicalRecordService.updateChronicCondition(ACTOR, 3, body))
+                    .thenThrow(new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION));
+            request = json(put("/api/v1/chronic-conditions/3"), body);
+        } else {
+            var body = new CreateChronicConditionRequest("Test condition", LocalDate.of(2020, 1, 1), null, null);
+            when(medicalRecordService.addChronicCondition(ACTOR, 1, body))
+                    .thenThrow(new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION));
+            request = json(post("/api/v1/patients/1/chronic-conditions"), body);
+        }
+
+        mvc.perform(request)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("DUPLICATE_CHRONIC_CONDITION"))
+                .andExpect(jsonPath("$.message").value("An active chronic condition with this name already exists"))
+                .andExpect(jsonPath("$.payload").doesNotExist())
+                .andExpect(jsonPath("$.fieldErrors").doesNotExist())
+                .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 
     @Test

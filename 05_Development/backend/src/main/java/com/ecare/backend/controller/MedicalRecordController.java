@@ -29,12 +29,18 @@ public class MedicalRecordController {
 
     private final MedicalRecordService medicalRecordService;
 
+    /**
+     *  Lấy bệnh án của bệnh nhân gồm bệnh mãn tính và lịch sử khám 
+     * @param patientId
+     * @param httpRequest
+     * @return
+     */
     @GetMapping("/patients/{patientId}/medical-record")
     public ResponseEntity<ApiResponse<MedicalRecordResponse>> getMedicalRecord(
             @PathVariable Integer patientId,
             HttpServletRequest httpRequest) {
-        var record = medicalRecordService.getMedicalRecord(CurrentActor.fromRequest(httpRequest), patientId);
 
+        var record = medicalRecordService.getMedicalRecord(CurrentActor.fromRequest(httpRequest), patientId);
         return ResponseEntity.ok(
                 ApiResponse.<MedicalRecordResponse>builder()
                         .success(true)
@@ -43,7 +49,13 @@ public class MedicalRecordController {
                         .build()
         );
     }
-
+    /**
+     *  Cập nhật bệnh án 
+     * @param patientId
+     * @param body
+     * @param httpRequest
+     * @return
+     */
     @PutMapping("/patients/{patientId}/medical-record")
     public ResponseEntity<ApiResponse<MedicalRecordResponse>> updateMedicalRecord(
             @PathVariable Integer patientId,
@@ -66,6 +78,7 @@ public class MedicalRecordController {
             @PathVariable Integer patientId,
             @Valid @RequestBody CreateChronicConditionRequest body,
             HttpServletRequest httpRequest) {
+                
         var condition = medicalRecordService.addChronicCondition(
                 CurrentActor.fromRequest(httpRequest), patientId, body);
 

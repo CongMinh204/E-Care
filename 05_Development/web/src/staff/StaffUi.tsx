@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PatientRef } from '../api/staff/staffApi';
+import type { PatientTabKey } from '../doctor/doctorFormat';
 import { initials } from './staffFormat';
 import '../css/staff.css';
 
@@ -79,6 +80,55 @@ export function StatCard({ tone, icon, label, value, note }:
         <div className="st-stat__value">{value}</div>
         {note && <div className="st-stat__note">{note}</div>}
       </div>
+    </div>
+  );
+}
+
+// ---------- Patient detail tabs ----------
+const STAFF_PATIENT_TABS: { key: PatientTabKey; label: string }[] = [
+  { key: 'overview', label: 'Tổng quan' },
+  { key: 'record', label: 'Hồ sơ y tế' },
+  { key: 'plan', label: 'Kế hoạch và ngưỡng' },
+  { key: 'rx' as PatientTabKey, label: 'Đơn thuốc' },
+  { key: 'exam' as PatientTabKey, label: 'Kết quả khám' },
+  { key: 'notes', label: 'Ghi chú bác sĩ' },
+  { key: 'vitals', label: 'Chỉ số sinh tồn' },
+];
+
+type PatientTabsProps = {
+  active: PatientTabKey | string;
+  onChange?: (key: PatientTabKey) => void;
+};
+
+export function PatientTabs({ active, onChange }: PatientTabsProps) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Tab hồ sơ bệnh nhân"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 14,
+        borderBottom: '1px solid #e2e8f0',
+        paddingBottom: 8,
+      }}
+    >
+      {STAFF_PATIENT_TABS.map((item) => {
+        const isActive = active === item.key;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            className={`st-pill ${isActive ? 'st-pill--on' : ''}`}
+            onClick={() => onChange?.(item.key)}
+          >
+            {item.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

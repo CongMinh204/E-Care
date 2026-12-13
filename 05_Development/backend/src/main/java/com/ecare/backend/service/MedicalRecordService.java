@@ -36,7 +36,9 @@ public class MedicalRecordService {
     @Transactional(readOnly = true)
     public MedicalRecordResponse getMedicalRecord(CurrentActor actor, Integer patientId) {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
-        patientAccessService.requireCanViewPatient(actor, patient);
+
+        // Enforce UC-14 whitelist: only the responsible doctor or an accepted family member.
+        patientAccessService.requireCanViewMedicalRecord(actor, patient);
 
         MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medical record not found"));
@@ -44,7 +46,7 @@ public class MedicalRecordService {
         List<ChronicConditionResponse> conditions = chronicConditionRepository
                 .findByMedicalRecordMedicalRecordId(record.getMedicalRecordId())
                 .stream()
-                .map(this::toConditionResponse)
+                .map(condition -> this.toConditionResponse(condition))
                 .toList();
 
         List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
@@ -64,7 +66,10 @@ public class MedicalRecordService {
     @Transactional
     public MedicalRecordResponse updateMedicalRecord(CurrentActor actor, Integer patientId,
                                                      UpdateMedicalRecordRequest request) {
+
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
+
+        // Kiểm tra người thực hiện có phải bác sĩ phụ trách bệnh nhân này không; ném ngoại lệ nếu không đúng
         patientAccessService.requireResponsibleDoctor(actor, patient);
 
         MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
@@ -92,8 +97,9 @@ public class MedicalRecordService {
                 ? List.of()
                 : chronicConditionRepository.findByMedicalRecordMedicalRecordId(saved.getMedicalRecordId())
                         .stream()
-                        .map(this::toConditionResponse)
+                        .map(condition -> this.toConditionResponse(condition))
                         .toList();
+
         List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
 
         return toRecordResponse(saved, conditions, appointments);
@@ -113,9 +119,21 @@ public class MedicalRecordService {
                                 .build()
                 ));
 
+        String normalizedName = request.conditionName().trim();
+        if (record.getMedicalRecordId() != null) {
+            boolean duplicateActive = chronicConditionRepository
+                    .findByMedicalRecordMedicalRecordIdAndStatus(record.getMedicalRecordId(), "Active")
+                    .stream()
+                    .anyMatch(existing -> existing.getConditionName() != null
+                            && existing.getConditionName().trim().equalsIgnoreCase(normalizedName));
+            if (duplicateActive) {
+                throw new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION, "An active chronic condition with this name already exists");
+            }
+        }
+
         ChronicCondition condition = ChronicCondition.builder()
                 .medicalRecord(record)
-                .conditionName(request.conditionName().trim())
+                .conditionName(normalizedName)
                 .diagnosedDate(request.diagnosedDate())
                 .severity(request.severity())
                 .notes(request.notes())
@@ -140,6 +158,7 @@ public class MedicalRecordService {
     @Transactional
     public ChronicConditionResponse updateChronicCondition(CurrentActor actor, Integer conditionId,
                                                            UpdateChronicConditionRequest request) {
+                                                                
         ChronicCondition condition = chronicConditionRepository.findById(conditionId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Chronic condition not found"));
 
@@ -150,7 +169,21 @@ public class MedicalRecordService {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Status must be Active or Resolved");
         }
 
-        condition.setConditionName(request.conditionName().trim());
+        String normalizedName = request.conditionName().trim();
+        if ("Active".equals(request.status()) && condition.getMedicalRecord().getMedicalRecordId() != null) {
+            boolean duplicateActive = chronicConditionRepository
+                    .findByMedicalRecordMedicalRecordIdAndStatus(
+                            condition.getMedicalRecord().getMedicalRecordId(), "Active")
+                    .stream()
+                    .anyMatch(existing -> !existing.getConditionId().equals(condition.getConditionId())
+                            && existing.getConditionName() != null
+                            && existing.getConditionName().trim().equalsIgnoreCase(normalizedName));
+            if (duplicateActive) {
+                throw new ApiException(ErrorCode.DUPLICATE_CHRONIC_CONDITION, "An active chronic condition with this name already exists");
+            }
+        }
+
+        condition.setConditionName(normalizedName);
         condition.setDiagnosedDate(request.diagnosedDate());
         condition.setSeverity(request.severity());
         condition.setNotes(request.notes());

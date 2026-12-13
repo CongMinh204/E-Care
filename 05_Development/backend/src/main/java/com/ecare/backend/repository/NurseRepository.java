@@ -12,6 +12,8 @@ public interface NurseRepository extends JpaRepository<Nurse, Integer> {
 
     Optional<Nurse> findByUser_UserId(Integer userId);
 
+    boolean existsByLicenseNumberIgnoreCase(String licenseNumber);
+
     @Query("""
             select n from Nurse n
             join fetch n.user u

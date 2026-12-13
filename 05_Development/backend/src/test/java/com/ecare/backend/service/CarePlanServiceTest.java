@@ -8,6 +8,7 @@ import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.CarePlanRepository;
+import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.PatientRepository;
@@ -40,6 +41,8 @@ class CarePlanServiceTest {
     @Mock
     private FamilyLinkRepository familyLinkRepository;
     @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
     private AuditLogService auditLogService;
 
     private CarePlanService carePlanService;
@@ -47,7 +50,7 @@ class CarePlanServiceTest {
     @BeforeEach
     void setUp() {
         PatientAccessService accessService = new PatientAccessService(
-                patientRepository, doctorRepository, familyLinkRepository);
+                patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         carePlanService = new CarePlanService(
                 carePlanRepository, accessService, doctorRepository, auditLogService);
     }

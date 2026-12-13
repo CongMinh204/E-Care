@@ -16,6 +16,12 @@ public class AuditLogService {
     public static final String LOGIN = "LOGIN";
     public static final String LOGIN_FAILED = "LOGIN_FAILED";
     public static final String LOGOUT = "LOGOUT";
+    public static final String PROFILE_UPDATE = "PROFILE_UPDATE";
+    public static final String ACCOUNT_CREATE = "ACCOUNT_CREATE";
+    public static final String ACCOUNT_REGISTER = "ACCOUNT_REGISTER";
+    public static final String ACCOUNT_UPDATE = "ACCOUNT_UPDATE";
+    public static final String ACCOUNT_LOCK = "ACCOUNT_LOCK";
+    public static final String ACCOUNT_UNLOCK = "ACCOUNT_UNLOCK";
     public static final String PASSWORD_RESET_REQUEST = "PASSWORD_RESET_REQUEST";
     public static final String PASSWORD_RESET = "PASSWORD_RESET";
     public static final String PASSWORD_RESET_FAILED = "PASSWORD_RESET_FAILED";
@@ -23,12 +29,13 @@ public class AuditLogService {
     private final AuditLogRepository auditLogRepository;
 
     /**
-     * Saves one entry in its own transaction, so it is kept even when the caller fails afterwards
+     * Saves one entry in its own transaction, so it is kept even when the caller
+     * fails afterwards
      * (for example a failed login that ends with an error response).
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Integer actorUserId, String actionType, String targetEntity, Long targetId,
-                       String details, String ipAddress) {
+            String details, String ipAddress) {
         AuditLog entry = new AuditLog();
         entry.setActorUserId(actorUserId);
         entry.setActionType(actionType);

@@ -2,7 +2,7 @@
 // The address comes from EXPO_PUBLIC_API_URL (see .env.example). On a real phone use the
 // computer's LAN address (for example http://192.168.1.10:8080), not localhost.
 
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://172.20.10.4:8080').replace(/\/$/, '')
 
 /** Shared response envelope of the back end. */
 interface ApiResponse<T> {
@@ -41,6 +41,16 @@ let unauthorizedHandler: (() => void) | null = null
 /** Called when a logged-in request gets 401 (token expired or account locked). */
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
+}
+
+/** Full address of an API path, for downloads that do not go through fetch (for example a PDF file). */
+export function apiUrl(path: string): string {
+  return API_URL + path
+}
+
+/** The Authorization header of the logged-in user, for such downloads. */
+export function authHeaders(): Record<string, string> {
+  return currentToken ? { Authorization: `Bearer ${currentToken}` } : {}
 }
 
 interface RequestOptions {

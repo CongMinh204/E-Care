@@ -1,5 +1,5 @@
 import { errorMessage, useI18n } from '../i18n/context'
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { staffApi } from '../api/staff/staffApi';
 import type { AlertStatus, Severity, StaffAlert } from '../api/staff/staffApi';
 import { fmtWhen } from './staffFormat';
@@ -24,6 +24,7 @@ const STATUS: Record<AlertStatus, { tone: 'red' | 'blue' | 'green'; label: strin
 };
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
+const POLL_MS = 2_000;
 
 export default function AlertsPage() {
   const { t } = useI18n()
@@ -32,14 +33,52 @@ export default function AlertsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const aliveRef = useRef(true);
+  const inFlightRef = useRef(false);
+
+  const fetchAlerts = useCallback(
+    async (silent: boolean) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      try {
+        const d = await staffApi.listAlerts();
+        if (!aliveRef.current) return;
+        setList(d);
+        if (!silent) setError(null);
+      } catch (e) {
+        if (!aliveRef.current) return;
+        if (!silent) setError(errorMessage(t, e));
+      } finally {
+        inFlightRef.current = false;
+        if (aliveRef.current && !silent) setLoading(false);
+      }
+    },
+    [t],
+  );
+
   useEffect(() => {
-    let alive = true;
-    staffApi.listAlerts()
-      .then(d => { if (alive) setList(d); })
-      .catch(e => { if (alive) setError(errorMessage(t, e)); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, []);
+    aliveRef.current = true;
+    void fetchAlerts(false);
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchAlerts(true);
+      }
+    }, POLL_MS);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchAlerts(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      aliveRef.current = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [fetchAlerts]);
 
   const open = list.filter(a => a.status === 'OPEN').length;
   const acked = list.filter(a => a.status === 'ACKNOWLEDGED').length;

@@ -8,4 +8,6 @@ import java.util.List;
 public interface PrescriptionItemRepository extends JpaRepository<PrescriptionItem, Integer> {
 
     List<PrescriptionItem> findByPrescriptionPrescriptionId(Integer prescriptionId);
+
+    List<PrescriptionItem> findByPrescriptionPrescriptionIdIn(java.util.Collection<Integer> prescriptionIds);
 }
