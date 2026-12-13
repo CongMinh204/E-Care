@@ -64,10 +64,10 @@ export function ElderlyNavigator() {
       />
       <Stack.Screen name="RequestCareTask" component={RequestCareTaskScreen} options={{ title: 'Đặt dịch vụ chăm sóc' }} />
       <Stack.Screen name="FamilyLinks" component={FamilyLinksScreen} options={{ title: 'Người thân' }} />
-      <Stack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Health" component={HealthScreen} options={{ title: 'Chỉ số sức khỏe' }} />
+      <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ title: 'Lịch sử té ngã và SOS' }} />
+      <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ title: 'Triệu chứng và phản hồi' }} />
+      <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ title: 'Báo triệu chứng' }} />
     </Stack.Navigator>
   )
 }
