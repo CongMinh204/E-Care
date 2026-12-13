@@ -7,6 +7,7 @@ import { usePolling } from '../components/usePolling';
 import { useRecentHeartRate } from '../components/useRecentHeartRate';
 import { useI18n } from '../i18n/context';
 import { LogoutButton } from '../components/LogoutButton';
+import { NotificationBell } from '../components/NotificationBell';
 import { C } from '../components/vitalsTheme';
 import {
   MetricCard,
@@ -114,7 +115,10 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               {user?.fullName ?? d?.patient?.name ?? ''}
             </Text>
           </View>
-          <LogoutButton />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <NotificationBell />
+            <LogoutButton />
+          </View>
         </View>
       </SafeAreaView>
 
@@ -178,6 +182,24 @@ export default function ElderlyHomeScreen({ navigation }: any) {
         </View>
 
         <RecentHeartRateSection samples={samples1m} />
+
+        {/* Shortcuts from the M5 branch (symptom history, family links), in the same style as the top row. */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <QuickActionButton
+            icon="chatbubble-ellipses-outline"
+            iconColor={C.blue}
+            iconBg={C.blueSoft}
+            label="Triệu chứng"
+            onPress={() => navigation.navigate('SymptomHistory')}
+          />
+          <QuickActionButton
+            icon="people-outline"
+            iconColor={C.green}
+            iconBg={C.greenSoft}
+            label="Người thân"
+            onPress={() => navigation.navigate('FamilyLinks')}
+          />
+        </View>
       </ScrollView>
     </View>
   );

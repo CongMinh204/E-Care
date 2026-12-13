@@ -1,13 +1,38 @@
-import { useEffect, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchCaregiverTaskTypes } from '../api/common/catalogs'
-import { fetchMyAppointment, recordResult, saveCareNote } from '../api/doctor/appointments'
+import { openVisitResultPdf } from '../api/common/visitResult'
+import { ApiError } from '../api/client'
+import {
+  fetchMedicalRecord,
+  fetchMyAppointment,
+  patientNotPresent,
+  saveCareNote,
+  saveExam,
+  startExam,
+} from '../api/doctor/appointments'
 import { Icon } from '../components/Icon'
+import {
+  clearDraft,
+  loadDraft,
+  MedicineList,
+  medicineProblem,
+  PrescriptionEditor,
+  saveDraft,
+  toRequest,
+  type MedicineDraft,
+} from './ExamPrescription'
 import { ageOf, badgeKey, badgeOf, dateOf, initials, timeOf } from '../components/appointment'
 import '../css/appointment.css'
 import { errorText, useI18n } from '../i18n/context'
 import { vi, type MessageKey } from '../i18n/vi'
-import type { CaregiverTaskTypeOption, DoctorAppointmentDetail } from '../types/appointment'
+import type {
+  CaregiverTaskTypeOption,
+  DoctorAppointmentDetail,
+  ExamVitals,
+  MedicalRecordSummary,
+} from '../types/appointment'
 
 /** Vietnamese/English name of a caregiver service; a name without a translation is shown as stored. */
 function serviceName(t: (key: MessageKey) => string, name: string): string {
@@ -16,6 +41,20 @@ function serviceName(t: (key: MessageKey) => string, name: string): string {
 }
 
 type Tab = 'result' | 'note'
+
+/**
+ * An error message that scrolls itself into view each time it is shown (also when the same text is shown
+ * again), so the doctor does not have to scroll up to the top of a long form to see it.
+ */
+function useScrolledError(): [string | null, (text: string | null) => void, RefObject<HTMLDivElement | null>] {
+  const [shown, setShown] = useState<{ text: string } | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (shown) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [shown])
+  // A new object each time, so the effect runs again for a repeated message.
+  return [shown?.text ?? null, (text) => setShown(text === null ? null : { text }), ref]
+}
 
 /** Values allowed by CK_Patient_gender. */
 const GENDERS = ['Male', 'Female', 'Other']
@@ -57,7 +96,20 @@ export function AppointmentDetailPage() {
 
   const update = (detail: DoctorAppointmentDetail) => setLoaded({ id, detail, error: null })
 
-  const back = (
+  // Opened from a patient's "Exam results" tab: go back there instead of to the appointment list.
+  const fromPatient = searchParams.get('from') === 'patient'
+  const patientOfPage = loaded?.id === id ? loaded.detail?.patientId : undefined
+  const back = fromPatient ? (
+    <button
+      type="button"
+      className="appt-back"
+      onClick={() =>
+        patientOfPage ? navigate(`/doctor/patients/${patientOfPage}?tab=exam`) : navigate(-1)
+      }
+    >
+      ← {t('appt.backToResults')}
+    </button>
+  ) : (
     <button type="button" className="appt-back" onClick={() => navigate('/doctor/appointments')}>
       ← {t('appt.back')}
     </button>
@@ -89,23 +141,167 @@ export function AppointmentDetailPage() {
         </div>
       </div>
 
+      {!a.ownVisit && (
+        <div className="appt-info appt-readonly">
+          <Icon name="shield" size={18} />
+          {t('exam.readOnly').replace('{doctor}', a.doctorName)}
+        </div>
+      )}
+
       <div className="appt-tabs" role="tablist">
-        {(['result', 'note'] as Tab[]).map((name) => (
+        {(a.ownVisit ? (['result', 'note'] as Tab[]) : (['result'] as Tab[])).map((name) => (
           <button
             key={name}
             type="button"
             role="tab"
             aria-selected={tab === name}
             className={tab === name ? 'appt-tab active' : 'appt-tab'}
-            onClick={() => setSearchParams(name === 'note' ? { tab: 'note' } : {}, { replace: true })}
+            onClick={() =>
+              setSearchParams(
+                { ...(name === 'note' ? { tab: 'note' } : {}), ...(fromPatient ? { from: 'patient' } : {}) },
+                { replace: true },
+              )
+            }
           >
             {t(name === 'note' ? 'appt.tab.note' : 'appt.tab.result')}
           </button>
         ))}
       </div>
 
-      {tab === 'result' ? <ResultTab appointment={a} onSaved={update} /> : <NoteTab appointment={a} onSaved={update} />}
+      {tab === 'result' || !a.ownVisit ? <ResultTab appointment={a} onSaved={update} /> : <NoteTab appointment={a} onSaved={update} />}
     </>
+  )
+}
+
+/** The completed exam note of a visit: what the patient said, measurements, diagnosis, plan and medicines. */
+function ResultFacts({ appointment: a }: { appointment: DoctorAppointmentDetail }) {
+  const { t } = useI18n()
+  const sections: { label: MessageKey; value: string | null }[] = [
+    { label: 'exam.symptoms', value: a.symptoms },
+    { label: 'exam.vitals', value: vitalsText(t, a.vitals) },
+    { label: 'exam.findings', value: a.findings },
+    { label: 'exam.diagnosis', value: a.diagnosis },
+    { label: 'exam.conclusion', value: a.conclusion },
+    { label: 'exam.advice', value: a.advice },
+    {
+      label: 'exam.reexam',
+      value: a.suggestedReexamDate
+        ? dateOf(a.suggestedReexamDate)
+        : a.status === 'Completed'
+          ? t('exam.reexamNone')
+          : null,
+    },
+  ]
+  return (
+    <div className="appt-facts">
+      {sections
+        .filter((s) => s.value)
+        .map((s) => (
+          <div key={s.label}>
+            <div className="appt-fact-label">{t(s.label)}</div>
+            <p className="appt-text">{s.value}</p>
+          </div>
+        ))}
+      <div>
+        <div className="appt-fact-label">{t('rx.title')}</div>
+        {a.medicines.length ? (
+          <MedicineList medicines={a.medicines} />
+        ) : (
+          <p className="appt-text appt-muted">{t('rx.none')}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Opens the visit's "Kết quả khám bệnh" PDF in a new tab (to read, print or save). */
+function ResultPdfButton({ appointmentId }: { appointmentId: number }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  async function open() {
+    setBusy(true)
+    setError(null)
+    try {
+      await openVisitResultPdf(appointmentId)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <span className="appt-pdf">
+      <button type="button" className="appt-action" disabled={busy} onClick={() => void open()}>
+        <Icon name="file" /> {busy ? t('result.pdfOpening') : t('result.pdf')}
+      </button>
+      {error !== null && <span className="appt-error">{errorText(t, error)}</span>}
+    </span>
+  )
+}
+
+/** A previous visit's result in a dialog in the middle of the screen (from the patient summary). */
+function VisitResultDialog({ appointmentId, onClose }: { appointmentId: number; onClose: () => void }) {
+  const { t } = useI18n()
+  const [loaded, setLoaded] = useState<{ detail: DoctorAppointmentDetail | null; error: unknown } | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchMyAppointment(appointmentId)
+      .then((detail) => !cancelled && setLoaded({ detail, error: null }))
+      .catch((error: unknown) => !cancelled && setLoaded({ detail: null, error }))
+    return () => {
+      cancelled = true
+    }
+  }, [appointmentId])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const d = loaded?.detail
+  // Rendered on <body>, so a card around it cannot clip or move the fixed overlay.
+  return createPortal(
+    <div className="appt-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="appt-modal" role="dialog" aria-modal="true" aria-labelledby="visit-dialog-title">
+        <div className="appt-modal-head">
+          <div>
+            <h3 id="visit-dialog-title">{t('result.viewTitle')}</h3>
+            {d && (
+              <div className="appt-muted">
+                {dateOf(d.start)} · {timeOf(d.start)} - {timeOf(d.end)} · {t('role.doctorPrefix')} {d.doctorName}
+              </div>
+            )}
+          </div>
+          <div className="appt-modal-actions">
+            {d && <ResultPdfButton appointmentId={d.appointmentId} />}
+            <button type="button" className="appt-modal-close" aria-label={t('common.close')} onClick={onClose}>
+              ×
+            </button>
+          </div>
+        </div>
+        <div className="appt-modal-body">
+          {loaded === null && <div className="appt-muted">{t('common.loading')}</div>}
+          {loaded && !d && <div className="appt-error">{errorText(t, loaded.error)}</div>}
+          {d && (
+            <>
+              {d.reason && (
+                <div className="appt-modal-reason">
+                  <div className="appt-fact-label">{t('appt.reason')}</div>
+                  {d.reason}
+                </div>
+              )}
+              <ResultFacts appointment={d} />
+            </>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -114,40 +310,161 @@ interface TabProps {
   onSaved: (detail: DoctorAppointmentDetail) => void
 }
 
-/** UC-26 Record Appointment Result (DR_KetQuaKham). */
+/** A number input value: '' for an empty value. */
+function numText(value: number | null | undefined): string {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+/** The number typed in, or null when the field is empty or not a number. */
+function numOf(text: string): number | null {
+  const value = Number(text.replace(',', '.'))
+  return text.trim() === '' || Number.isNaN(value) ? null : value
+}
+
+type VitalField = 'systolicBp' | 'diastolicBp' | 'heartRate' | 'temperature' | 'spo2'
+const VITAL_FIELDS: { field: VitalField; label: MessageKey; unit: string; step?: string }[] = [
+  { field: 'systolicBp', label: 'exam.vital.systolic', unit: 'mmHg' },
+  { field: 'diastolicBp', label: 'exam.vital.diastolic', unit: 'mmHg' },
+  { field: 'heartRate', label: 'exam.vital.heartRate', unit: 'bpm' },
+  { field: 'temperature', label: 'exam.vital.temperature', unit: '°C', step: '0.1' },
+  { field: 'spo2', label: 'exam.vital.spo2', unit: '%', step: '0.1' },
+]
+
+/** "BP 150/95 mmHg · HR 88 · 36.8 °C · SpO2 97 %" for the read-only view. */
+function vitalsText(t: (key: MessageKey) => string, v: ExamVitals | null): string | null {
+  if (!v) return null
+  const parts = [
+    v.systolicBp !== null || v.diastolicBp !== null
+      ? `${t('exam.vital.bp')} ${v.systolicBp ?? '–'}/${v.diastolicBp ?? '–'} mmHg`
+      : null,
+    v.heartRate !== null ? `${t('exam.vital.heartRate')} ${v.heartRate} bpm` : null,
+    v.temperature !== null ? `${t('exam.vital.temperature')} ${v.temperature} °C` : null,
+    v.spo2 !== null ? `SpO2 ${v.spo2} %` : null,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
+}
+
+/**
+ * UC-26 Record Appointment Result as one exam page (DR_KetQuaKham): the visit and a short patient summary on
+ * the left, the exam note (SOAP) on the right. The doctor saves drafts while examining and completes the visit
+ * at the end; only then the patient and family see the result.
+ */
 function ResultTab({ appointment: a, onSaved }: TabProps) {
   const { t } = useI18n()
-  const [findings, setFindings] = useState('')
-  const [measurements, setMeasurements] = useState('')
-  const [conclusion, setConclusion] = useState('')
+  const [form, setForm] = useState(() => ({
+    symptoms: a.symptoms ?? '',
+    findings: a.findings ?? '',
+    diagnosis: a.diagnosis ?? '',
+    conclusion: a.conclusion ?? '',
+    advice: a.advice ?? '',
+    reexam: a.suggestedReexamDate ?? '',
+  }))
+  // Re-examination: must be chosen yes or no to complete the visit (a saved date means yes).
+  const [reexamNeeded, setReexamNeeded] = useState<boolean | null>(a.suggestedReexamDate ? true : null)
+  const [vitals, setVitals] = useState<Record<VitalField, string>>(() => ({
+    systolicBp: numText(a.vitals?.systolicBp),
+    diastolicBp: numText(a.vitals?.diastolicBp),
+    heartRate: numText(a.vitals?.heartRate),
+    temperature: numText(a.vitals?.temperature),
+    spo2: numText(a.vitals?.spo2),
+  }))
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const badge = badgeOf(a.status, a.checkInTime)
-  const canEnter = a.status === 'Booked' && a.checkInTime !== null
-
-  const reset = () => {
-    setFindings('')
-    setMeasurements('')
-    setConclusion('')
-    setError(null)
+  const [error, setError, errorRef] = useScrolledError()
+  const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [justCompleted, setJustCompleted] = useState(false)
+  const [skipped, setSkipped] = useState(false)
+  // Prescription rows: kept in this browser until the visit is completed.
+  const [medicines, setMedicinesState] = useState<MedicineDraft[]>(() => loadDraft(a.appointmentId))
+  const setMedicines = (next: MedicineDraft[]) => {
+    setMedicinesState(next)
+    saveDraft(a.appointmentId, next)
   }
+  const badge = badgeOf(a.status, a.checkInTime, a.examStartedAt)
 
-  const handleSave = async () => {
-    if (!findings.trim() || !conclusion.trim()) {
-      setError(t('result.required'))
-      return
-    }
-    if (!window.confirm(t('result.confirm'))) return
-    // The table has no column for measurements: they are kept in the findings text.
-    const fullFindings = measurements.trim()
-      ? `${findings.trim()}\n\n${t('result.measurementsLabel')}:\n${measurements.trim()}`
-      : findings.trim()
+  const set = (field: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((prev) => ({ ...prev, [field]: e.target.value }))
+
+  const callIn = async () => {
     setSaving(true)
     setError(null)
     try {
-      onSaved(await recordResult(a.appointmentId, fullFindings, conclusion.trim()))
-      setSaved(true)
+      onSaved(await startExam(a.appointmentId))
+    } catch (err) {
+      setError(errorText(t, err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** The called patient did not come in: the visit goes back to the end of the waiting queue. */
+  const notPresent = async () => {
+    if (!window.confirm(t('exam.notPresentConfirm'))) return
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await patientNotPresent(a.appointmentId))
+      setSkipped(true)
+      setSavedAt(null)
+    } catch (err) {
+      setError(errorText(t, err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const save = async (complete: boolean) => {
+    if (complete) {
+      if (!form.diagnosis.trim() || !form.conclusion.trim()) {
+        setError(t('exam.required'))
+        return
+      }
+      if (reexamNeeded === null) {
+        setError(t('exam.reexamChoiceRequired'))
+        return
+      }
+      if (reexamNeeded && !form.reexam) {
+        setError(t('exam.reexamDateRequired'))
+        return
+      }
+      const problem = medicineProblem(medicines)
+      if (problem) {
+        setError(t(problem))
+        return
+      }
+      const confirmText = medicines.length
+        ? `${t('exam.confirm')}\n${t('rx.confirm').replace('{n}', String(medicines.length))}`
+        : t('exam.confirm')
+      if (!window.confirm(confirmText)) return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      const updated = await saveExam(a.appointmentId, {
+        symptoms: form.symptoms,
+        findings: form.findings,
+        diagnosis: form.diagnosis,
+        conclusion: form.conclusion,
+        advice: form.advice,
+        suggestedReexamDate: reexamNeeded === false ? null : form.reexam || null,
+        reexamNeeded,
+        vitals: {
+          systolicBp: numOf(vitals.systolicBp),
+          diastolicBp: numOf(vitals.diastolicBp),
+          heartRate: numOf(vitals.heartRate),
+          temperature: numOf(vitals.temperature),
+          spo2: numOf(vitals.spo2),
+        },
+        complete,
+        medicines: complete ? medicines.map(toRequest) : [],
+      })
+      if (complete) {
+        clearDraft(a.appointmentId)
+        setMedicinesState([])
+      }
+      onSaved(updated)
+      const time = new Date()
+      setSavedAt(`${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`)
+      setJustCompleted(complete)
     } catch (err) {
       setError(errorText(t, err))
     } finally {
@@ -159,23 +476,20 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
   if (a.status === 'Completed') {
     right = (
       <div className="card">
-        {saved && <div className="appt-success">{t('result.saved')}</div>}
-        <h2 className="appt-card-title">{t('result.viewTitle')}</h2>
-        <div className="appt-facts">
-          <div>
-            <div className="appt-fact-label">{t('result.findings')}</div>
-            <p className="appt-text">{a.findings}</p>
-          </div>
-          <div>
-            <div className="appt-fact-label">{t('result.conclusion')}</div>
-            <p className="appt-text">{a.conclusion}</p>
-          </div>
-        </div>
+        {justCompleted && <div className="appt-success">{t('exam.completed')}</div>}
+        <h2 className="appt-card-title">
+          {t('result.viewTitle')}
+          <ResultPdfButton appointmentId={a.appointmentId} />
+        </h2>
+        <ResultFacts appointment={a} />
       </div>
     )
-  } else if (a.status === 'Cancelled') {
-    right = <div className="card appt-message">{t('result.cancelled')}</div>
-  } else if (!canEnter) {
+  } else if (a.status === 'Cancelled' || a.status === 'NoShow') {
+    right = <div className="card appt-message">{t(a.status === 'NoShow' ? 'exam.noShow' : 'result.cancelled')}</div>
+  } else if (!a.ownVisit) {
+    // Another doctor's visit that is not completed: its draft is not shown.
+    right = <div className="card appt-message">{t('exam.otherPending').replace('{doctor}', a.doctorName)}</div>
+  } else if (!a.checkInTime) {
     right = (
       <div className="card">
         <div className="appt-info">
@@ -184,45 +498,161 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
         </div>
       </div>
     )
+  } else if (!a.examStartedAt) {
+    right = (
+      <div className="card">
+        <h2 className="appt-card-title">{t('exam.waitingTitle').replace('{n}', String(a.queueNumber ?? '–'))}</h2>
+        {skipped && <div className="appt-success">{t('exam.notPresentDone')}</div>}
+        {error && (
+          <div ref={errorRef} className="appt-error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="appt-info">
+          <Icon name="clipboard" size={18} />
+          {t('exam.waitingText')}
+        </div>
+        <div className="appt-buttons">
+          <button type="button" className="btn-primary" disabled={saving} onClick={callIn}>
+            {t('queue.callIn')}
+          </button>
+        </div>
+      </div>
+    )
   } else {
     right = (
       <div className="card">
-        <h2 className="appt-card-title">{t('result.title')}</h2>
-        {error && <div className="appt-error">{error}</div>}
+        <h2 className="appt-card-title">
+          {t('exam.title')}
+          {savedAt && <span className="appt-muted appt-saved-at">{t('exam.draftSavedAt').replace('{t}', savedAt)}</span>}
+        </h2>
+        {error && (
+          <div ref={errorRef} className="appt-error" role="alert">
+            {error}
+          </div>
+        )}
         <div className="appt-form">
+          <div className="appt-soap-head">S · {t('exam.section.subjective')}</div>
           <label>
-            {t('result.findings')}
+            {t('exam.symptoms')}
             <textarea
-              value={findings}
-              placeholder={t('result.findingsPlaceholder')}
-              maxLength={6000}
-              onChange={(e) => setFindings(e.target.value)}
+              value={form.symptoms}
+              placeholder={t('exam.symptomsPlaceholder')}
+              maxLength={8000}
+              onChange={set('symptoms')}
             />
           </label>
+          <div className="appt-soap-head">O · {t('exam.section.objective')}</div>
+          <div className="appt-vitals">
+            {VITAL_FIELDS.map((v) => (
+              <label key={v.field}>
+                {t(v.label)}
+                <div className="appt-vital-input">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step={v.step ?? '1'}
+                    value={vitals[v.field]}
+                    onChange={(e) => setVitals((prev) => ({ ...prev, [v.field]: e.target.value }))}
+                  />
+                  <span>{v.unit}</span>
+                </div>
+              </label>
+            ))}
+          </div>
           <label>
-            {t('result.measurements')}
+            {t('exam.findings')}
             <textarea
-              value={measurements}
-              placeholder={t('result.measurementsPlaceholder')}
-              maxLength={1500}
-              onChange={(e) => setMeasurements(e.target.value)}
+              value={form.findings}
+              placeholder={t('exam.findingsPlaceholder')}
+              maxLength={8000}
+              onChange={set('findings')}
             />
           </label>
+          <div className="appt-soap-head">A · {t('exam.section.assessment')}</div>
           <label>
-            {t('result.conclusion')}
+            {t('exam.diagnosis')} *
+            <input
+              type="text"
+              value={form.diagnosis}
+              placeholder={t('exam.diagnosisPlaceholder')}
+              maxLength={1000}
+              onChange={set('diagnosis')}
+            />
+          </label>
+          <div className="appt-soap-head">P · {t('exam.section.plan')}</div>
+          <label>
+            {t('exam.conclusion')} *
             <textarea
-              value={conclusion}
-              placeholder={t('result.conclusionPlaceholder')}
+              value={form.conclusion}
+              placeholder={t('exam.conclusionPlaceholder')}
               maxLength={4000}
-              onChange={(e) => setConclusion(e.target.value)}
+              onChange={set('conclusion')}
             />
           </label>
+          <label>
+            {t('exam.advice')}
+            <textarea
+              value={form.advice}
+              placeholder={t('exam.advicePlaceholder')}
+              maxLength={4000}
+              onChange={set('advice')}
+            />
+          </label>
+          <fieldset className="appt-choice">
+            <legend>
+              {t('exam.reexamQuestion')} <span className="appt-required">*</span>
+            </legend>
+            <label>
+              <input
+                type="radio"
+                name="reexam"
+                checked={reexamNeeded === true}
+                onChange={() => setReexamNeeded(true)}
+              />
+              {t('exam.reexamYes')}
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="reexam"
+                checked={reexamNeeded === false}
+                onChange={() => setReexamNeeded(false)}
+              />
+              {t('exam.reexamNo')}
+            </label>
+            {reexamNeeded && (
+              <label className="appt-choice-date">
+                {t('exam.reexam')}
+                <input
+                  type="date"
+                  value={form.reexam}
+                  min={nextDayOf(a.start)}
+                  onChange={set('reexam')}
+                />
+                <span className="appt-muted">{t('exam.reexamHint')}</span>
+              </label>
+            )}
+          </fieldset>
+          <PrescriptionEditor
+            appointmentId={a.appointmentId}
+            medicines={medicines}
+            onChange={setMedicines}
+            disabled={saving}
+          />
+          <div className="appt-info">
+            <Icon name="shield" size={18} />
+            {t('exam.hint')}
+          </div>
           <div className="appt-buttons">
-            <button type="button" className="btn-secondary" disabled={saving} onClick={reset}>
-              {t('result.cancel')}
+            <button type="button" className="btn-secondary" disabled={saving} onClick={notPresent}>
+              {t('exam.notPresent')}
             </button>
-            <button type="button" className="btn-primary" disabled={saving} onClick={handleSave}>
-              {t(saving ? 'result.saving' : 'result.save')}
+            <button type="button" className="btn-secondary" disabled={saving} onClick={() => save(false)}>
+              {t(saving ? 'result.saving' : 'exam.saveDraft')}
+            </button>
+            <button type="button" className="btn-primary" disabled={saving} onClick={() => save(true)}>
+              {t('exam.complete')}
             </button>
           </div>
         </div>
@@ -232,37 +662,152 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
 
   return (
     <div className="appt-columns">
-      <div className="card">
-        <h2 className="appt-card-title">
-          {t('appt.visit.title')}
-          <span className={`appt-badge ${badge}`}>{t(badgeKey(badge))}</span>
-        </h2>
-        <div className="appt-facts">
-          <div>
-            <div className="appt-fact-label">{t('appt.visit.time')}</div>
-            {dateOf(a.start)} · {timeOf(a.start)} - {timeOf(a.end)}
-          </div>
-          <div>
-            <div className="appt-fact-label">{t('appt.visit.doctor')}</div>
-            {t('role.doctorPrefix')} {a.doctorName}
-          </div>
-          <div>
-            <div className="appt-fact-label">{t('appt.visit.checkIn')}</div>
-            {a.checkInTime ? (
-              <span className="appt-checkin-time">
-                {t('appt.visit.checkedInAt')} {timeOf(a.checkInTime)}
-              </span>
-            ) : (
-              <span className="appt-muted">{t('appt.notCheckedIn')}</span>
+      <div className="appt-side">
+        <div className="card">
+          <h2 className="appt-card-title">
+            {t('appt.visit.title')}
+            <span className={`appt-badge ${badge}`}>{t(badgeKey(badge))}</span>
+          </h2>
+          <div className="appt-facts">
+            {!a.ownVisit && (
+              <div>
+                <div className="appt-fact-label">{t('appt.visit.doctor')}</div>
+                {a.doctorName}
+              </div>
             )}
-          </div>
-          <div className="appt-info">
-            <Icon name="file" size={18} />
-            {t('appt.visit.hint')}
+            <div>
+              <div className="appt-fact-label">{t('appt.visit.time')}</div>
+              {dateOf(a.start)} · {timeOf(a.start)} - {timeOf(a.end)}
+            </div>
+            <div>
+              <div className="appt-fact-label">{t('appt.visit.checkIn')}</div>
+              {a.checkInTime ? (
+                <span className="appt-checkin-time">
+                  {t('appt.visit.checkedInAt')} {timeOf(a.checkInTime)}
+                  {a.queueNumber !== null && ` · ${t('checkIn.col.queue')} ${a.queueNumber}`}
+                </span>
+              ) : (
+                <span className="appt-muted">{t('appt.notCheckedIn')}</span>
+              )}
+            </div>
+            <div className="appt-reason-block">
+              <div className="appt-fact-label">{t('appt.reason')}</div>
+              {a.reason ?? <span className="appt-muted">{t('appt.noReason')}</span>}
+            </div>
           </div>
         </div>
+        <PatientSummary patientId={a.patientId} appointmentId={a.appointmentId} />
       </div>
       {right}
+    </div>
+  )
+}
+
+/** Short read-only summary of the medical record (UC-14) to look at while examining. */
+function PatientSummary({ patientId, appointmentId }: { patientId: number; appointmentId: number }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const [openVisit, setOpenVisit] = useState<number | null>(null)
+  const [loaded, setLoaded] = useState<{ id: number; record: MedicalRecordSummary | null; error: unknown } | null>(null)
+  const current = loaded?.id === patientId ? loaded : null
+
+  useEffect(() => {
+    let cancelled = false
+    fetchMedicalRecord(patientId)
+      .then((record) => {
+        if (!cancelled) setLoaded({ id: patientId, record, error: null })
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setLoaded({ id: patientId, record: null, error: err })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [patientId])
+
+  let body
+  if (current === null) {
+    body = <div className="appt-muted">{t('common.loading')}</div>
+  } else if (!current.record) {
+    const notFound = current.error instanceof ApiError && current.error.code === 'NOT_FOUND'
+    body = <div className="appt-muted">{notFound ? t('exam.summary.noRecord') : errorText(t, current.error)}</div>
+  } else {
+    const r = current.record
+    const conditions = r.chronicConditions.filter((c) => c.status === 'Active')
+    const visits = r.appointments
+      .filter((v) => v.status === 'Completed' && v.appointmentId !== appointmentId)
+      .slice(0, 3)
+    body = (
+      <div className="appt-facts">
+        <div>
+          <div className="appt-fact-label">{t('exam.summary.allergies')}</div>
+          {r.allergies ? <span className="appt-allergy">{r.allergies}</span> : <span className="appt-muted">{t('exam.summary.none')}</span>}
+        </div>
+        <div>
+          <div className="appt-fact-label">{t('exam.summary.conditions')}</div>
+          {conditions.length ? (
+            conditions.map((c) => (
+              <div key={c.conditionId}>
+                {c.conditionName}
+                {c.severity && <span className="appt-muted"> · {c.severity}</span>}
+              </div>
+            ))
+          ) : (
+            <span className="appt-muted">{t('exam.summary.none')}</span>
+          )}
+        </div>
+        {(r.bloodType || r.heightCm || r.weightKg) && (
+          <div>
+            <div className="appt-fact-label">{t('exam.summary.body')}</div>
+            {[r.bloodType && `${t('exam.summary.blood')} ${r.bloodType}`, r.heightCm && `${r.heightCm} cm`, r.weightKg && `${r.weightKg} kg`]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        )}
+        {r.pastDiagnoses && (
+          <div>
+            <div className="appt-fact-label">{t('exam.summary.history')}</div>
+            <p className="appt-text">{r.pastDiagnoses}</p>
+          </div>
+        )}
+        <div>
+          <div className="appt-fact-label">{t('exam.summary.visits')}</div>
+          {visits.length ? (
+            visits.map((v) => (
+              <button
+                key={v.appointmentId}
+                type="button"
+                className="appt-prev-visit"
+                title={t('exam.summary.openVisit')}
+                onClick={() => setOpenVisit(v.appointmentId)}
+              >
+                <div className="appt-muted">
+                  {dateOf(v.scheduledStart)} · {t('role.doctorPrefix')} {v.doctorName}
+                </div>
+                <div>{v.conclusion}</div>
+                <span className="appt-prev-more">{t('exam.summary.openVisit')} ›</span>
+              </button>
+            ))
+          ) : (
+            <span className="appt-muted">{t('exam.summary.none')}</span>
+          )}
+          <button
+            type="button"
+            className="appt-link"
+            onClick={() => navigate(`/doctor/patients/${patientId}?tab=exam`)}
+          >
+            {t('exam.summary.allResults')} ›
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="card">
+      <h2 className="appt-card-title">{t('exam.summary.title')}</h2>
+      {body}
+      {openVisit !== null && <VisitResultDialog appointmentId={openVisit} onClose={() => setOpenVisit(null)} />}
     </div>
   )
 }
@@ -287,7 +832,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
   const [typesError, setTypesError] = useState<unknown>(null)
   const [typesAttempt, setTypesAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError, errorRef] = useScrolledError()
   const [saved, setSaved] = useState(false)
   const completed = a.status === 'Completed'
 
@@ -379,7 +924,11 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
         </div>
       )}
       {saved && <div className="appt-success">{t('note.saved')}</div>}
-      {error && <div className="appt-error">{error}</div>}
+      {error && (
+          <div ref={errorRef} className="appt-error" role="alert">
+            {error}
+          </div>
+        )}
       <div className="appt-columns">
         <div className="card">
           <h2 className="appt-card-title">{t('note.title')}</h2>
@@ -462,4 +1011,11 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
       </div>
     </>
   )
+}
+
+/** yyyy-MM-dd of the day after a visit (the earliest re-examination date). */
+function nextDayOf(dateTime: string): string {
+  const d = new Date(dateTime.slice(0, 10) + 'T00:00:00')
+  d.setDate(d.getDate() + 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

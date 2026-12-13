@@ -13,6 +13,7 @@ import { usePolling } from "../components/usePolling";
 import { useRecentHeartRate, getHrStats } from "../components/useRecentHeartRate";
 import { useI18n } from "../i18n/context";
 import { LogoutButton } from "../components/LogoutButton";
+import { NotificationBell } from "../components/NotificationBell";
 import { C } from "../components/vitalsTheme";
 import { Card } from "../components/Card";
 import Badge from "../components/Badge";
@@ -391,29 +392,7 @@ export default function HomeScreen({ navigation }: any) {
               Theo dõi người thân của bạn
             </Text>
           </View>
-          <TouchableOpacity
-            onPress={() => navigation.navigate("Alerts")}
-            style={{
-              backgroundColor: "#3B74E0",
-              padding: 12,
-              borderRadius: 14,
-            }}
-          >
-            <Ionicons name="notifications-outline" size={22} color="#fff" />
-            {!!d?.openAlertCount && (
-              <View
-                style={{
-                  position: "absolute",
-                  top: 8,
-                  right: 8,
-                  width: 9,
-                  height: 9,
-                  borderRadius: 5,
-                  backgroundColor: "#FF5A4F",
-                }}
-              />
-            )}
-          </TouchableOpacity>
+          <NotificationBell />
           <LogoutButton />
         </View>
       </SafeAreaView>
@@ -535,6 +514,17 @@ export default function HomeScreen({ navigation }: any) {
               <Text style={{ color: C.sub, fontSize: 13 }}>
                 {t("home.appointmentsShortcutHint")}
               </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.sub} />
+          </Card>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => navigation.navigate('FamilyLinks')} activeOpacity={0.8}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Ionicons name="people-outline" size={24} color={C.blue} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }}>Liên kết người cao tuổi</Text>
+              <Text style={{ color: C.sub }}>Gửi yêu cầu, xác nhận hoặc hủy liên kết</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={C.sub} />
           </Card>

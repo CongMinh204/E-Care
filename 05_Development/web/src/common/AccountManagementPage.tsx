@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchAccount, listAccounts, createAccount, setAccountLocked, updateAccount } from '../api/common/accounts'
-import { normalizeSearch, useHeaderSearch } from '../app/header-search'
+import { normalizeSearch } from '../app/header-search'
 import { useAuth } from '../app/auth-context'
 import { errorMessage, useI18n } from '../i18n/context'
-import { Avatar, Chip, IconPlus } from '../staff/StaffUi'
+import { Avatar, Chip, IconPlus, IconSearch } from '../staff/StaffUi'
 import type { AccountInput, AccountStatus, AccountSummary, CreatedAccount } from '../types/account'
 import type { Role } from '../types/auth'
 import { AccountForm } from './AccountForm'
@@ -23,7 +23,8 @@ type Panel =
 export function AccountManagementPage() {
   const { user } = useAuth()
   const { t } = useI18n()
-  const { query } = useHeaderSearch()
+  // The web header has no search box on this branch, so the page has its own.
+  const [query, setQuery] = useState('')
   const managerRole = user?.role ?? 'STAFF'
   const roles = MANAGED_ROLES[managerRole] ?? []
 
@@ -105,6 +106,11 @@ export function AccountManagementPage() {
   return (
     <div className="st-page">
       <div className="st-toolbar">
+        <div className="st-search">
+          <IconSearch size={16} />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('account.search')} />
+        </div>
         {roles.length > 1 && (
           <div className="st-filters">
             <button type="button" className={roleFilter === 'ALL' ? 'st-pill st-pill--on' : 'st-pill'}

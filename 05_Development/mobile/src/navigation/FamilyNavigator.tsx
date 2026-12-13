@@ -1,11 +1,16 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { AppointmentDetailScreen } from '../elderly/AppointmentDetailScreen'
 import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
 import { BookAppointmentScreen } from '../elderly/BookAppointmentScreen'
+import { CareServicesScreen } from '../elderly/CareServicesScreen'
+import { FamilyLinksScreen } from '../elderly/FamilyLinksScreen'
+import { RequestCareTaskScreen } from '../elderly/RequestCareTaskScreen'
 import AlertsScreen from '../family/AlertsScreen'
 import HomeScreen from '../family/HomeScreen'
 import VitalsScreen from '../family/VitalsScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
+import { NotificationsScreen } from '../common/NotificationsScreen'
 import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
@@ -13,7 +18,10 @@ import { tabIcon } from './tabIcon'
 const Tab = createBottomTabNavigator()
 const Stack = createNativeStackNavigator()
 
-/** Tabs of the mock-up: Home, Vitals, Alerts, Services. Appointments open from the home screen. */
+/**
+ * Tabs: Home, Vitals, Appointments, Alerts, Services. Appointments has its own tab so that the family member
+ * finds it without scrolling the home screen (the home card opens the same tab).
+ */
 function FamilyTabs() {
   const { t } = useI18n()
   return (
@@ -29,14 +37,19 @@ function FamilyTabs() {
         options={{ title: t('tab.vitals'), headerShown: false, tabBarIcon: tabIcon('pulse-outline') }}
       />
       <Tab.Screen
+        name="Appointments"
+        component={AppointmentListScreen}
+        options={{ title: t('appointment.listTitle'), tabBarLabel: t('tab.appointments'), tabBarIcon: tabIcon('calendar-outline') }}
+      />
+      <Tab.Screen
         name="Alerts"
         component={AlertsScreen}
         options={{ title: t('tab.alerts'), headerShown: false, tabBarIcon: tabIcon('warning-outline') }}
       />
       <Tab.Screen
         name="Services"
-        component={ComingSoonScreen}
-        options={{ title: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
+        component={CareServicesScreen}
+        options={{ title: 'Dịch vụ chăm sóc', tabBarLabel: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
       />
     </Tab.Navigator>
   )
@@ -48,8 +61,15 @@ export function FamilyNavigator() {
   return (
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={FamilyTabs} options={{ headerShown: false }} />
-      <Stack.Screen name="Appointments" component={AppointmentListScreen} options={{ title: t('appointment.listTitle') }} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
+      <Stack.Screen
+        name="AppointmentDetail"
+        component={AppointmentDetailScreen}
+        options={{ title: t('appointment.detailTitle') }}
+      />
+      <Stack.Screen name="RequestCareTask" component={RequestCareTaskScreen} options={{ title: 'Đặt dịch vụ chăm sóc' }} />
+      <Stack.Screen name="FamilyLinks" component={FamilyLinksScreen} options={{ title: 'Liên kết người cao tuổi' }} />
     </Stack.Navigator>
   )
 }

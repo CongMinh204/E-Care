@@ -72,6 +72,7 @@ class ClinicalJpaQueriesTest {
     @Autowired private DoctorRepository doctorRepository;
     @Autowired private FamilyLinkRepository familyLinkRepository;
     @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private MedicationDoseRepository medicationDoseRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientAccessService patientAccessService;
     @Autowired private PatientService patientService;
@@ -122,10 +123,10 @@ class ClinicalJpaQueriesTest {
 
         CurrentActor actor = actor(family.getUser(), "Family Member");
         if (allowed) {
-            assertThatCode(() -> patientAccessService.requireCanViewPatient(actor, patient))
+            assertThatCode(() -> patientAccessService.requireCanViewPatientProfile(actor, patient))
                     .doesNotThrowAnyException();
         } else {
-            assertForbidden(() -> patientAccessService.requireCanViewPatient(actor, patient));
+            assertForbidden(() -> patientAccessService.requireCanViewPatientProfile(actor, patient));
         }
     }
 
@@ -191,13 +192,13 @@ class ClinicalJpaQueriesTest {
         User unrelated = user("Other elderly", UserRole.ELDERLY);
         User staff = user("Staff", UserRole.STAFF);
 
-        assertThatCode(() -> patientAccessService.requireCanViewPatient(actor(staff, "Staff"), patient))
+        assertThatCode(() -> patientAccessService.requireCanViewPatientProfile(actor(staff, "Staff"), patient))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> patientAccessService.requireCanViewPatient(actor(elderly, "Elderly"), patient))
+        assertThatCode(() -> patientAccessService.requireCanViewPatientProfile(actor(elderly, "Elderly"), patient))
                 .doesNotThrowAnyException();
         assertThat(patientAccessService.requireResponsibleDoctor(actor(doctor.getUser(), "Doctor"), patient))
                 .isEqualTo(doctor.getDoctorId());
-        assertForbidden(() -> patientAccessService.requireCanViewPatient(actor(unrelated, "Elderly"), patient));
+        assertForbidden(() -> patientAccessService.requireCanViewPatientProfile(actor(unrelated, "Elderly"), patient));
         assertForbidden(() -> patientAccessService.requireResponsibleDoctor(actor(staff, "Staff"), patient));
         assertForbidden(() -> patientAccessService.requireResponsibleDoctor(
                 actor(otherDoctor.getUser(), "Doctor"), patient));
@@ -457,6 +458,61 @@ class ClinicalJpaQueriesTest {
         } else {
             assertThat(reloaded.getNursingCareOrder()).isNull();
         }
+    }
+
+    @Test
+    void deleteFutureDosesPreservesHistoryBoundaryAndOtherPrescriptions() {
+        Doctor doctor = doctor("Test Doctor");
+        Patient patient = patient(doctor, "P001");
+        LocalDateTime cutoff = LocalDateTime.of(2026, 12, 9, 10, 0);
+        Appointment appointment = appointment(patient, doctor, cutoff);
+        Prescription prescription = entityManager.persist(Prescription.builder()
+                .patient(patient).doctorId(doctor.getDoctorId())
+                .appointmentId(appointment.getAppointmentId())
+                .startDate(cutoff.toLocalDate()).status("Active").build());
+        Prescription otherPrescription = entityManager.persist(Prescription.builder()
+                .patient(patient).doctorId(doctor.getDoctorId())
+                .appointmentId(appointment.getAppointmentId())
+                .startDate(cutoff.toLocalDate()).status("Active").build());
+        PrescriptionItem firstItem = medicationItem(prescription, "First medicine");
+        PrescriptionItem secondItem = medicationItem(prescription, "Second medicine");
+        PrescriptionItem otherItem = medicationItem(otherPrescription, "Other medicine");
+
+        medicationDose(firstItem, patient, "Pending", cutoff.plusHours(1));
+        medicationDose(secondItem, patient, "Pending", cutoff.plusHours(2));
+        MedicationDose past = medicationDose(firstItem, patient, "Pending", cutoff.minusMinutes(1));
+        MedicationDose atCutoff = medicationDose(firstItem, patient, "Pending", cutoff);
+        MedicationDose taken = medicationDose(firstItem, patient, "Taken", cutoff.plusHours(1));
+        MedicationDose missed = medicationDose(secondItem, patient, "Missed", cutoff.plusHours(1));
+        MedicationDose other = medicationDose(otherItem, patient, "Pending", cutoff.plusHours(1));
+        entityManager.flush();
+        entityManager.clear();
+
+        medicationDoseRepository.deleteFutureDoses(-1, "Pending", cutoff);
+        assertThat(medicationDoseRepository.count()).isEqualTo(7);
+
+        medicationDoseRepository.deleteFutureDoses(prescription.getPrescriptionId(), "Pending", cutoff);
+        entityManager.clear();
+
+        assertThat(medicationDoseRepository.findAll())
+                .extracting(MedicationDose::getDoseId)
+                .containsExactlyInAnyOrder(past.getDoseId(), atCutoff.getDoseId(),
+                        taken.getDoseId(), missed.getDoseId(), other.getDoseId());
+        assertThat(entityManager.find(Prescription.class, prescription.getPrescriptionId())).isNotNull();
+        assertThat(entityManager.find(PrescriptionItem.class, firstItem.getItemId())).isNotNull();
+        assertThat(entityManager.find(PrescriptionItem.class, secondItem.getItemId())).isNotNull();
+    }
+
+    private PrescriptionItem medicationItem(Prescription prescription, String name) {
+        return entityManager.persist(PrescriptionItem.builder()
+                .prescription(prescription).medicineName(name).dosage("1").unit("tablet")
+                .frequencyPerDay(1).scheduleTimes("10:00").durationDays(1).build());
+    }
+
+    private MedicationDose medicationDose(PrescriptionItem item, Patient patient,
+                                          String status, LocalDateTime scheduledAt) {
+        return entityManager.persist(MedicationDose.builder()
+                .prescriptionItem(item).patient(patient).status(status).scheduledAt(scheduledAt).build());
     }
 
     private User user(String name, UserRole role) {

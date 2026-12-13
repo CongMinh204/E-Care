@@ -6,6 +6,7 @@ import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.PatientRepository;
@@ -37,6 +38,8 @@ class PatientServiceTest {
     @Mock
     private FamilyLinkRepository familyLinkRepository;
     @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
     private UserRepository userRepository;
     @Mock
     private AuditLogService auditLogService;
@@ -46,9 +49,9 @@ class PatientServiceTest {
     @BeforeEach
     void setUp() {
         PatientAccessService accessService = new PatientAccessService(
-                patientRepository, doctorRepository, familyLinkRepository);
+                patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         patientService = new PatientService(
-                patientRepository, accessService, userRepository, doctorRepository, auditLogService);
+                patientRepository, accessService, userRepository, doctorRepository, familyLinkRepository, auditLogService);
     }
 
     @Test
@@ -104,12 +107,14 @@ class PatientServiceTest {
         when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
         when(userRepository.findById(101)).thenReturn(Optional.of(user));
         when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
+        when(familyLinkRepository.countAcceptedFamilyMembers(1)).thenReturn(2L);
 
         CurrentActor family = new CurrentActor(201, "Family Member", "10.0.0.5");
         PatientProfileResponse profile = patientService.getPatientProfile(family, 1);
 
         assertThat(profile.patientCode()).isEqualTo("PT-001");
         assertThat(profile.responsibleDoctorName()).isEqualTo("Dr. Minh");
+        assertThat(profile.linkedFamilyCount()).isEqualTo(2);
         verify(auditLogService).record(
                 eq(201), eq("VIEW_PATIENT_PROFILE"), eq("Patient"), eq(1L), eq("Viewed patient profile"), eq("10.0.0.5"));
     }
