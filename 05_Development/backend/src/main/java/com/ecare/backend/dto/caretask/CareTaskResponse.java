@@ -1,6 +1,7 @@
 package com.ecare.backend.dto.caretask;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record CareTaskResponse(
         Integer id,
@@ -11,6 +12,11 @@ public record CareTaskResponse(
         Integer caregiverTaskTypeId,
         String taskName,
         Integer estimatedDurationMin,
+        List<Integer> selectedServiceIds,
+        List<String> selectedServices,
+        Long hourlyRateTotal,
+        Double durationHours,
+        Long estimatedCost,
         Integer requestedByUserId,
         Integer assignedCaregiverId,
         String assignedCaregiverName,

@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useCallback, useEffect, useState } from 'react'
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,7 +18,7 @@ import {
   type CaregiverTaskDetail,
 } from '../api/caregiver/tasks'
 import { ApiError } from '../api/client'
-import { showNotice } from '../components/dialogs'
+import { confirmAction, showNotice } from '../components/dialogs'
 import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
@@ -25,6 +27,10 @@ import { errorKey, useI18n } from '../i18n/context'
 
 function pad2(n: number) {
   return String(n).padStart(2, '0')
+}
+
+function formatVnd(amount: number): string {
+  return `${Math.round(amount).toLocaleString('vi-VN')}đ`
 }
 
 function formatTimeOnly(iso: string | null): string {
@@ -111,11 +117,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
     }
   }
 
-  const handleCheckOut = async () => {
-    if (!taskResult.trim()) {
-      setFeedback({ ok: false, text: 'Vui lòng nhập kết quả đã làm trước khi check-out.' })
-      return
-    }
+  const executeCheckOut = async () => {
     setBusy(true)
     setFeedback(null)
     try {
@@ -134,6 +136,21 @@ export function CaregiverTaskDetailScreen({ route }: any) {
     }
   }
 
+  const handleCheckOut = () => {
+    if (!taskResult.trim()) {
+      setFeedback({ ok: false, text: 'Vui lòng nhập kết quả đã làm trước khi check-out.' })
+      return
+    }
+    confirmAction(
+      'Xác nhận Check-out & Hoàn thành',
+      'Sau khi check-out, công việc sẽ chốt hoàn thành và gửi báo cáo cho người cao tuổi & gia đình. Bạn chắc chắn muốn tiếp tục?',
+      () => {
+        void executeCheckOut()
+      },
+      'Check-out',
+    )
+  }
+
   if (loading && !detail) return <LoadingView />
   if (error || !detail) return <ErrorBox code={error ?? 'UNKNOWN'} onRetry={load} />
 
@@ -141,6 +158,11 @@ export function CaregiverTaskDetailScreen({ route }: any) {
   const isAssigned = detail.status === 'Assigned'
   const isInProgress = detail.status === 'In Progress'
   const isCompleted = detail.status === 'Completed'
+
+  const services =
+    detail.selectedServices && detail.selectedServices.length > 0
+      ? detail.selectedServices
+      : [detail.taskName]
 
   const healthNotes: string[] = []
   if (detail.activeChronicConditions.length > 0) {
@@ -151,120 +173,27 @@ export function CaregiverTaskDetailScreen({ route }: any) {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {/* Stepper */}
-      <View style={styles.stepper}>
-        {['1. Check-in', '2. Thực hiện', '3. Check-out'].map((label, idx) => {
-          const num = idx + 1
-          const active = num <= step
-          return (
-            <View key={label} style={[styles.stepItem, active && styles.stepItemActive]}>
-              <Text style={[styles.stepText, active && styles.stepTextActive]}>{label}</Text>
-            </View>
-          )
-        })}
-      </View>
-
-      {/* Patient & task info */}
-      <View style={styles.card}>
-        <Text style={styles.serviceTitle}>{detail.taskName}</Text>
-        <Text style={styles.patientLine}>
-          {detail.patientName}
-          {detail.patientAge != null ? ` (${detail.patientAge} tuổi)` : ''} · {detail.patientCode}
-        </Text>
-        <Text style={styles.meta}>{formatRange(detail.preferredStart, detail.preferredEnd)}</Text>
-        {detail.patientAddress && <Text style={styles.meta}>Địa chỉ: {detail.patientAddress}</Text>}
-      </View>
-
-      {/* Request note & health notes */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Ghi chú của người yêu cầu</Text>
-        <Text style={styles.bodyText}>{detail.requestNote || 'Không có ghi chú thêm.'}</Text>
-
-        <View style={styles.healthWarn}>
-          <View style={styles.healthWarnHeader}>
-            <Ionicons name="warning-outline" size={18} color="#92400e" />
-            <Text style={styles.healthWarnTitle}>Lưu ý sức khỏe</Text>
-          </View>
-          {healthNotes.length > 0 ? (
-            healthNotes.map((line, i) => (
-              <Text key={i} style={styles.healthWarnText}>
-                • {line}
-              </Text>
-            ))
-          ) : (
-            <Text style={styles.healthWarnText}>Chưa ghi nhận bệnh nền hay dị ứng đặc biệt.</Text>
-          )}
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Stepper */}
+        <View style={styles.stepper}>
+          {['1. Check-in', '2. Thực hiện', '3. Check-out'].map((label, idx) => {
+            const num = idx + 1
+            const active = num <= step
+            return (
+              <View key={label} style={[styles.stepItem, active && styles.stepItemActive]}>
+                <Text style={[styles.stepText, active && styles.stepTextActive]}>{label}</Text>
+              </View>
+            )
+          })}
         </View>
-      </View>
-
-      {/* Check-in banner / button (NO cancel/decline button per spec) */}
-      {isAssigned && (
-        <PrimaryButton
-          label={busy ? 'Đang check-in...' : 'Check-in bắt đầu công việc'}
-          busy={busy}
-          onPress={handleCheckIn}
-        />
-      )}
-
-      {isInProgress && (
-        <View style={styles.checkedInBar}>
-          <Ionicons name="checkmark-circle" size={20} color="#15803d" />
-          <Text style={styles.checkedInText}>
-            Đã check-in lúc {formatTimeOnly(detail.checkInTime)}
-          </Text>
-        </View>
-      )}
-
-      {isCompleted && (
-        <View style={styles.checkedInBar}>
-          <Ionicons name="checkmark-done-circle" size={20} color="#15803d" />
-          <Text style={styles.checkedInText}>
-            Hoàn thành · Check-in {formatTimeOnly(detail.checkInTime)} · Check-out{' '}
-            {formatTimeOnly(detail.checkOutTime)}
-          </Text>
-        </View>
-      )}
-
-      {/* Result form */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Kết quả thực hiện</Text>
-        {isAssigned && (
-          <Text style={styles.lockHint}>Vui lòng Check-in trước khi nhập kết quả thực hiện.</Text>
-        )}
-
-        <Text style={styles.label}>Kết quả đã làm *</Text>
-        <TextInput
-          style={[styles.textarea, !isInProgress && styles.inputDisabled]}
-          editable={isInProgress}
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
-          value={taskResult}
-          onChangeText={setTaskResult}
-          placeholder="Ghi rõ các công việc chăm sóc đã hoàn thành..."
-        />
-
-        <Text style={styles.label}>Quan sát về bệnh nhân</Text>
-        <TextInput
-          style={[styles.textarea, !isInProgress && styles.inputDisabled]}
-          editable={isInProgress}
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
-          value={observations}
-          onChangeText={setObservations}
-          placeholder="Tình trạng ăn uống, tinh thần, vận động..."
-        />
-
-        <Text style={styles.label}>Chỉ số đo thêm (tùy chọn)</Text>
-        <TextInput
-          style={[styles.input, !isInProgress && styles.inputDisabled]}
-          editable={isInProgress}
-          value={optionalMeasurements}
-          onChangeText={setOptionalMeasurements}
-          placeholder="Ví dụ: Uống đủ 1.5L nước, ăn hết suất"
-        />
 
         {feedback && (
           <View style={[styles.msgBox, feedback.ok ? styles.msgOk : styles.msgErr]}>
@@ -274,31 +203,156 @@ export function CaregiverTaskDetailScreen({ route }: any) {
           </View>
         )}
 
+        {/* Patient & task info */}
+        <View style={styles.card}>
+          <Text style={styles.serviceTitle}>{detail.taskName}</Text>
+          {services.length > 1 && (
+            <View style={styles.serviceChips}>
+              {services.map((name, idx) => (
+                <View key={`svc-${idx}`} style={styles.serviceChip}>
+                  <Text style={styles.serviceChipText}>{name}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text style={styles.patientLine}>
+            {detail.patientName}
+            {detail.patientAge != null ? ` (${detail.patientAge} tuổi)` : ''} · {detail.patientCode}
+          </Text>
+          <Text style={styles.meta}>
+            {formatRange(detail.preferredStart, detail.preferredEnd)}
+            {detail.durationHours ? ` (${detail.durationHours} giờ)` : ''}
+          </Text>
+          {detail.estimatedCost != null && detail.estimatedCost > 0 && (
+            <Text style={styles.costLine}>Tạm tính: {formatVnd(detail.estimatedCost)}</Text>
+          )}
+          {detail.patientAddress && <Text style={styles.meta}>Địa chỉ: {detail.patientAddress}</Text>}
+        </View>
+
+        {/* Request note & health notes */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Ghi chú của người yêu cầu</Text>
+          <Text style={styles.bodyText}>{detail.requestNote || 'Không có ghi chú thêm.'}</Text>
+
+          <View style={styles.healthWarn}>
+            <View style={styles.healthWarnHeader}>
+              <Ionicons name="warning-outline" size={18} color="#92400e" />
+              <Text style={styles.healthWarnTitle}>Lưu ý sức khỏe</Text>
+            </View>
+            {healthNotes.length > 0 ? (
+              healthNotes.map((line, i) => (
+                <Text key={i} style={styles.healthWarnText}>
+                  • {line}
+                </Text>
+              ))
+            ) : (
+              <Text style={styles.healthWarnText}>Chưa ghi nhận bệnh nền hay dị ứng đặc biệt.</Text>
+            )}
+          </View>
+        </View>
+
+        {/* Check-in banner / button (NO cancel/decline button per spec) */}
+        {isAssigned && (
+          <PrimaryButton
+            label={busy ? 'Đang check-in...' : 'Check-in bắt đầu công việc'}
+            busy={busy}
+            onPress={handleCheckIn}
+          />
+        )}
+
         {isInProgress && (
-          <View style={styles.actionStack}>
-            <Pressable
-              style={[styles.secondaryBtn, busy && styles.disabled]}
-              disabled={busy}
-              onPress={handleSaveResult}
-            >
-              <Text style={styles.secondaryBtnText}>Lưu kết quả</Text>
-            </Pressable>
-            <PrimaryButton
-              label={busy ? 'Đang xử lý...' : 'Check-out & Hoàn thành'}
-              busy={busy}
-              disabled={!taskResult.trim()}
-              onPress={handleCheckOut}
-            />
+          <View style={styles.checkedInBar}>
+            <Ionicons name="checkmark-circle" size={20} color="#15803d" />
+            <Text style={styles.checkedInText}>
+              Đã check-in lúc {formatTimeOnly(detail.checkInTime)}
+            </Text>
           </View>
         )}
-      </View>
-    </ScrollView>
+
+        {isCompleted && (
+          <View style={styles.checkedInBar}>
+            <Ionicons name="checkmark-done-circle" size={20} color="#15803d" />
+            <Text style={styles.checkedInText}>
+              Hoàn thành · Check-in {formatTimeOnly(detail.checkInTime)} · Check-out{' '}
+              {formatTimeOnly(detail.checkOutTime)}
+            </Text>
+          </View>
+        )}
+
+        {/* Result form */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Kết quả thực hiện</Text>
+          {isAssigned && (
+            <Text style={styles.lockHint}>Vui lòng Check-in trước khi nhập kết quả thực hiện.</Text>
+          )}
+
+          <Text style={styles.label}>Kết quả đã làm *</Text>
+          <TextInput
+            style={[styles.textarea, !isInProgress && styles.inputDisabled]}
+            editable={isInProgress}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+            value={taskResult}
+            onChangeText={setTaskResult}
+            placeholder="Ghi rõ các công việc chăm sóc đã hoàn thành..."
+          />
+
+          <Text style={styles.label}>Quan sát về bệnh nhân</Text>
+          <TextInput
+            style={[styles.textarea, !isInProgress && styles.inputDisabled]}
+            editable={isInProgress}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+            value={observations}
+            onChangeText={setObservations}
+            placeholder="Tình trạng ăn uống, tinh thần, vận động..."
+          />
+
+          <Text style={styles.label}>Chỉ số đo thêm (tùy chọn)</Text>
+          <TextInput
+            style={[styles.input, !isInProgress && styles.inputDisabled]}
+            editable={isInProgress}
+            value={optionalMeasurements}
+            onChangeText={setOptionalMeasurements}
+            placeholder="Ví dụ: Uống đủ 1.5L nước, ăn hết suất"
+          />
+
+          {feedback && (
+            <View style={[styles.msgBox, feedback.ok ? styles.msgOk : styles.msgErr]}>
+              <Text style={[styles.msgText, feedback.ok ? styles.msgTextOk : styles.msgTextErr]}>
+                {feedback.text}
+              </Text>
+            </View>
+          )}
+
+          {isInProgress && (
+            <View style={styles.actionStack}>
+              <Pressable
+                style={[styles.secondaryBtn, busy && styles.disabled]}
+                disabled={busy}
+                onPress={handleSaveResult}
+              >
+                <Text style={styles.secondaryBtnText}>Lưu kết quả</Text>
+              </Pressable>
+              <PrimaryButton
+                label={busy ? 'Đang xử lý...' : 'Check-out & Hoàn thành'}
+                busy={busy}
+                disabled={!taskResult.trim()}
+                onPress={handleCheckOut}
+              />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 16, gap: 14, paddingBottom: 36 },
+  content: { padding: 16, gap: 14, paddingBottom: 40 },
   stepper: { flexDirection: 'row', gap: 6 },
   stepItem: {
     flex: 1,
@@ -319,8 +373,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   serviceTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  serviceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  serviceChip: {
+    backgroundColor: '#eff6ff',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  serviceChipText: { fontSize: 12, color: '#1d4ed8', fontWeight: '600' },
   patientLine: { fontSize: 15, fontWeight: '600', color: colors.primary },
   meta: { fontSize: 13, color: colors.textMuted },
+  costLine: { fontSize: 14, fontWeight: '700', color: '#0f766e' },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   bodyText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   healthWarn: {
