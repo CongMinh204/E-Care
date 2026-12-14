@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,8 +20,8 @@ import Badge from "../components/Badge";
 const PURPLE = "#6B4FC8";
 const MAX_HISTORY_ITEMS = 30;
 const PREVIEW_LIMIT = 5;
+const MEASURE_DURATION_SEC = 30;
 
-/** "Trần Văn Hùng" -> "VH" (last two words). */
 const userInitials = (name: string) =>
   name
     .trim()
@@ -57,6 +57,8 @@ function MetricCard({
   m,
   color,
   measuring,
+  badgeLabel,
+  badgeStatus,
 }: {
   icon: any;
   title: string;
@@ -64,13 +66,16 @@ function MetricCard({
   m?: Metric;
   color: string;
   measuring: boolean;
+  badgeLabel?: string;
+  badgeStatus?: any;
 }) {
   const has = !!m && m.value > 0;
-  const badgeLabel = has
+  const resolvedLabel = has
     ? undefined
-    : measuring
-      ? "Đang đo chỉ số"
-      : "Chưa có dữ liệu";
+    : (badgeLabel ?? (measuring ? "Đang đo chỉ số" : "Chưa có dữ liệu"));
+  const resolvedStatus = has
+    ? (m?.status ?? "NONE")
+    : (badgeStatus ?? "NONE");
 
   return (
     <Card style={{ flex: 1, padding: 12 }}>
@@ -93,10 +98,7 @@ function MetricCard({
         </Text>
       </View>
       <View style={{ marginTop: 6 }}>
-        <Badge
-          status={has ? (m?.status ?? "NONE") : "NONE"}
-          label={badgeLabel}
-        />
+        <Badge status={resolvedStatus} label={resolvedLabel} />
       </View>
     </Card>
   );
@@ -354,7 +356,50 @@ export default function HomeScreen({ navigation }: any) {
   const { user } = useAuth();
   const { data: d, error } = usePolling(fetchDashboard, 3000);
   const updated = d?.updatedAt ? hhmm(d.updatedAt) : "--:--";
-  const isMeasuring = !!(d?.online && d?.fingerOn);
+
+  const hasHrData = !!(d?.heartRate && d.heartRate.value > 0);
+  const hasSpo2Data = !!(d?.spo2 && d.spo2.value > 0);
+  const fingerDetected = !!(d?.online && d?.fingerOn);
+
+  const [countdownStartMs, setCountdownStartMs] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(MEASURE_DURATION_SEC);
+
+  useEffect(() => {
+    if (fingerDetected) {
+      if (countdownStartMs === null) {
+        setCountdownStartMs(Date.now());
+        setSecondsLeft(MEASURE_DURATION_SEC);
+      }
+    } else {
+      setCountdownStartMs(null);
+      setSecondsLeft(MEASURE_DURATION_SEC);
+    }
+  }, [fingerDetected, countdownStartMs]);
+
+  useEffect(() => {
+    if (!fingerDetected || countdownStartMs === null) {
+      return;
+    }
+
+    const tick = () => {
+      const elapsedSec = Math.floor((Date.now() - countdownStartMs) / 1000);
+      setSecondsLeft(Math.max(0, MEASURE_DURATION_SEC - elapsedSec));
+    };
+
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [fingerDetected, countdownStartMs]);
+
+  const hrBadgeLabel =
+    !hasHrData && fingerDetected
+      ? `Đang đo chỉ số (${secondsLeft}s)`
+      : undefined;
+  const hrBadgeStatus = !hasHrData && fingerDetected ? "NORMAL" : undefined;
+
+  const spo2Measuring = fingerDetected && !hasSpo2Data;
+  const spo2BadgeLabel = spo2Measuring ? "Giữ tay ổn định" : undefined;
+  const spo2BadgeStatus = spo2Measuring ? "NORMAL" : undefined;
 
   const { samples1m } = useRecentHeartRate(d);
 
@@ -467,7 +512,9 @@ export default function HomeScreen({ navigation }: any) {
             unit="bpm"
             m={d?.heartRate}
             color={C.red}
-            measuring={isMeasuring}
+            measuring={fingerDetected}
+            badgeLabel={hrBadgeLabel}
+            badgeStatus={hrBadgeStatus}
           />
           <MetricCard
             icon="water-outline"
@@ -475,7 +522,9 @@ export default function HomeScreen({ navigation }: any) {
             unit="%"
             m={d?.spo2}
             color={C.green}
-            measuring={isMeasuring}
+            measuring={spo2Measuring}
+            badgeLabel={spo2BadgeLabel}
+            badgeStatus={spo2BadgeStatus}
           />
         </View>
 

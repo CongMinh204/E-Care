@@ -400,7 +400,7 @@ export default function HealthScreen() {
         if (!active) return;
         setHrHistory24h(Array.isArray(hrRes?.points) ? hrRes.points : []);
       } catch {
-        // Giữ dữ liệu hiện có nếu lỗi mạng tạm thời
+        // Giữ nguyên dữ liệu hiện có nếu lỗi mạng tạm thời
       }
     };
     void loadHistory();
@@ -452,12 +452,11 @@ export default function HealthScreen() {
       </SafeAreaView>
 
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
-        <Filter24hCard
-          samples24h={samples24h}
-          startHour={startHour}
-          endHour={endHour}
-          onChangeStartHour={setStartHour}
-          onChangeEndHour={setEndHour}
+        <HrChartCard
+          title="Biểu đồ nhịp tim 1 phút gần nhất"
+          samples={samples1m}
+          color={C.red}
+          showSeconds
         />
 
         <HrChartCard
@@ -468,11 +467,12 @@ export default function HealthScreen() {
           mapByTimeOfDay
         />
 
-        <HrChartCard
-          title="Biểu đồ nhịp tim 1 phút gần nhất"
-          samples={samples1m}
-          color={C.red}
-          showSeconds
+        <Filter24hCard
+          samples24h={samples24h}
+          startHour={startHour}
+          endHour={endHour}
+          onChangeStartHour={setStartHour}
+          onChangeEndHour={setEndHour}
         />
       </ScrollView>
     </View>

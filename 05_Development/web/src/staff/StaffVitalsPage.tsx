@@ -6,15 +6,14 @@ import type { PatientTabKey } from '../doctor/doctorFormat'
 import { errorMessage, useI18n } from '../i18n/context'
 import { Chip, PatientTabs } from './StaffUi'
 
+const RECENT_LIMIT = 8
+
 const HR_CFG = {
   label: 'nhịp tim',
   unit: 'bpm',
   min: 40,
   max: 140,
   ticks: [140, 120, 100, 80, 60, 40],
-  lowCardTitle: 'Nhịp tim thấp nhất',
-  highCardTitle: 'Nhịp tim cao nhất',
-  avgCardTitle: 'Nhịp tim trung bình',
 }
 
 type Props = {
@@ -31,7 +30,7 @@ const fmt1mTime = (t: number) => {
   return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
 }
 
-const readStoredRecent5 = (storageKey: string): VitalReading[] => {
+const readStoredRecent8 = (storageKey: string): VitalReading[] => {
   try {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return []
@@ -46,22 +45,36 @@ const readStoredRecent5 = (storageKey: string): VitalReading[] => {
           typeof item.spo2 === 'number',
       )
       .sort((a, b) => b.t - a.t)
-      .slice(0, 5)
+      .slice(0, RECENT_LIMIT)
   } catch {
     return []
   }
 }
 
+const stepBtnStyle = {
+  width: 24,
+  height: 24,
+  minHeight: 24,
+  padding: 0,
+  borderRadius: 7,
+  fontSize: 13,
+  fontWeight: 700,
+  lineHeight: 1,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const
+
 export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: Props) {
   const { t } = useI18n()
   const navigate = useNavigate()
-  const storageKey5 = `ecare_staff_recent_5_${patientId || 'default'}`
+  const storageKey8 = `ecare_staff_recent_8_${patientId || 'default'}`
 
   const [patient, setPatient] = useState<StaffPatient | null>(null)
   const [readings, setReadings] = useState<VitalReading[]>([])
   const [fromHour, setFromHour] = useState<number>(21)
   const [toHour, setToHour] = useState<number>(24)
-  const [persisted5, setPersisted5] = useState<VitalReading[]>(() => readStoredRecent5(storageKey5))
+  const [persisted8, setPersisted8] = useState<VitalReading[]>(() => readStoredRecent8(storageKey8))
   const [error, setError] = useState<string | null>(null)
   const [patientError, setPatientError] = useState<string | null>(null)
 
@@ -75,8 +88,8 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
   }, [])
 
   useEffect(() => {
-    setPersisted5(readStoredRecent5(storageKey5))
-  }, [storageKey5])
+    setPersisted8(readStoredRecent8(storageKey8))
+  }, [storageKey8])
 
   useEffect(() => {
     if (!patientId) return
@@ -117,7 +130,7 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
 
   useEffect(() => {
     if (!readings.length) return
-    setPersisted5((prev) => {
+    setPersisted8((prev) => {
       const mergedByTime = new Map<number, VitalReading>()
       for (const item of [...prev, ...readings]) {
         const existing = mergedByTime.get(item.t)
@@ -125,17 +138,17 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
           mergedByTime.set(item.t, item)
         }
       }
-      const top5Desc = Array.from(mergedByTime.values())
+      const top8Desc = Array.from(mergedByTime.values())
         .sort((a, b) => b.t - a.t)
-        .slice(0, 5)
+        .slice(0, RECENT_LIMIT)
       try {
-        localStorage.setItem(storageKey5, JSON.stringify(top5Desc))
+        localStorage.setItem(storageKey8, JSON.stringify(top8Desc))
       } catch {
         // Bỏ qua lỗi bộ nhớ trình duyệt
       }
-      return top5Desc
+      return top8Desc
     })
-  }, [readings, storageKey5])
+  }, [readings, storageKey8])
 
   const readings24h = useMemo(() => {
     const cutoff = Date.now() - 24 * 3600_000
@@ -195,8 +208,8 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
   }, [chartPoints])
 
   const visibleRecentRows = useMemo(
-    () => [...persisted5].sort((a, b) => b.t - a.t).slice(0, 5),
-    [persisted5],
+    () => [...persisted8].sort((a, b) => b.t - a.t).slice(0, RECENT_LIMIT),
+    [persisted8],
   )
 
   const recentSummary = useMemo(() => {
@@ -286,67 +299,12 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
           alignItems: 'stretch',
         }}
       >
+        {/* 4 cột trái: Nhịp tim lần đo gần nhất (8 bản ghi) */}
         <div
           className="st-card"
           style={{
-            gridColumn: 'span 2',
-            padding: '12px',
-            marginBottom: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-            <h3 style={{ margin: 0, fontSize: 14, lineHeight: 1.3 }}>Bộ lọc 24h qua</h3>
-            <span style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap' }}>{filterPoints.length} điểm</span>
-          </div>
-
-          <div style={{ background: '#f8fafc', borderRadius: 10, padding: '8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Từ giờ</span>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-              <button type="button" className="st-btn" style={{ padding: '2px 7px', fontSize: 12 }} onClick={() => stepFrom(-1)}>-</button>
-              <strong style={{ fontSize: 13 }}>{fmtHour(fromHour)}</strong>
-              <button type="button" className="st-btn" style={{ padding: '2px 7px', fontSize: 12 }} onClick={() => stepFrom(1)}>+</button>
-            </div>
-          </div>
-
-          <div style={{ background: '#f8fafc', borderRadius: 10, padding: '8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Đến giờ</span>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-              <button type="button" className="st-btn" style={{ padding: '2px 7px', fontSize: 12 }} onClick={() => stepTo(-1)}>-</button>
-              <strong style={{ fontSize: 13 }}>{fmtHour(toHour)}</strong>
-              <button type="button" className="st-btn" style={{ padding: '2px 7px', fontSize: 12 }} onClick={() => stepTo(1)}>+</button>
-            </div>
-          </div>
-
-          <div style={{ background: '#f8fafc', borderRadius: 10, padding: '8px' }}>
-            <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>{HR_CFG.lowCardTitle}</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#2563eb', marginTop: 2 }}>
-              {filterSummary.min !== null ? `${filterSummary.min} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
-            </div>
-          </div>
-
-          <div style={{ background: '#f8fafc', borderRadius: 10, padding: '8px' }}>
-            <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>{HR_CFG.highCardTitle}</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#dc2626', marginTop: 2 }}>
-              {filterSummary.max !== null ? `${filterSummary.max} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
-            </div>
-          </div>
-
-          <div style={{ background: '#f8fafc', borderRadius: 10, padding: '8px' }}>
-            <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>{HR_CFG.avgCardTitle}</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
-              {filterSummary.avg !== null ? `${filterSummary.avg} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="st-card"
-          style={{
-            gridColumn: 'span 10',
-            padding: '14px 18px',
+            gridColumn: 'span 4',
+            padding: '14px 16px',
             marginBottom: 0,
             display: 'flex',
             flexDirection: 'column',
@@ -354,86 +312,215 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
           }}
         >
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <h3 style={{ margin: 0 }}>Biểu đồ {HR_CFG.label} 24h qua</h3>
-              <span style={{ fontSize: 13, color: '#64748b' }}>{chartPoints.length} mẫu</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+              <span style={{ color: '#0f172a', fontWeight: 800, fontSize: 16 }}>
+                Nhịp tim lần đo gần nhất
+              </span>
+              <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>
+                {visibleRecentRows.length}/{RECENT_LIMIT}
+              </span>
             </div>
 
-            <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 12 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f172a', marginBottom: 10 }}>
               Thấp nhất:{' '}
               <span style={{ color: '#2563eb' }}>
-                {chartSummary.min !== null ? `${chartSummary.min} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                {recentSummary.min !== null ? `${recentSummary.min} bpm` : '-- bpm'}
               </span>{' '}
               Cao nhất:{' '}
               <span style={{ color: '#dc2626' }}>
-                {chartSummary.max !== null ? `${chartSummary.max} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                {recentSummary.max !== null ? `${recentSummary.max} bpm` : '-- bpm'}
               </span>{' '}
               Trung bình:{' '}
+              <span>{recentSummary.avg !== null ? `${recentSummary.avg} bpm` : '-- bpm'}</span>
+            </div>
+
+            <div className="st-table-wrap">
+              <table className="st-table">
+                <thead>
+                  <tr>
+                    <th>THỜI ĐIỂM</th>
+                    <th>NHỊP TIM</th>
+                    <th style={{ textAlign: 'right' }}>SPO₂</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRecentRows.map((r) => (
+                    <tr key={r.t}>
+                      <td>{fmt1mTime(r.t)}</td>
+                      <td style={{ fontWeight: 700 }} className={r.hr > 100 || r.hr < 60 ? 'st-bad' : undefined}>
+                        {r.hr} bpm
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.spo2 < 94 ? 'st-bad' : undefined}>
+                        {r.spo2} %
+                      </td>
+                    </tr>
+                  ))}
+                  {visibleRecentRows.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="st-empty">Chưa có lần đo nào.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* 8 cột phải: Bộ lọc 1 dòng phía trên + Biểu đồ nhịp tim 24h */}
+        <div
+          style={{
+            gridColumn: 'span 8',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+            minWidth: 0,
+          }}
+        >
+          <div
+            className="st-card"
+            style={{
+              padding: '9px 14px',
+              marginBottom: 0,
+              display: 'flex',
+              flexDirection: 'row',
+              flexWrap: 'nowrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              overflowX: 'auto',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <strong style={{ fontSize: 13.5, color: '#0f172a' }}>Bộ lọc 24h qua</strong>
+              <span style={{ fontSize: 12, color: '#64748b' }}>({filterPoints.length} điểm)</span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: '#f1f5f9',
+                  padding: '3px 7px',
+                  borderRadius: 8,
+                }}
+              >
+                <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Từ giờ</span>
+                <button type="button" className="st-btn" style={stepBtnStyle} onClick={() => stepFrom(-1)}>-</button>
+                <strong style={{ fontSize: 13, minWidth: 26, textAlign: 'center' }}>{fmtHour(fromHour)}</strong>
+                <button type="button" className="st-btn" style={stepBtnStyle} onClick={() => stepFrom(1)}>+</button>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: '#f1f5f9',
+                  padding: '3px 7px',
+                  borderRadius: 8,
+                }}
+              >
+                <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Đến giờ</span>
+                <button type="button" className="st-btn" style={stepBtnStyle} onClick={() => stepTo(-1)}>-</button>
+                <strong style={{ fontSize: 13, minWidth: 26, textAlign: 'center' }}>{fmtHour(toHour)}</strong>
+                <button type="button" className="st-btn" style={stepBtnStyle} onClick={() => stepTo(1)}>+</button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                fontSize: 12.5,
+                fontWeight: 700,
+                color: '#0f172a',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
               <span>
-                {chartSummary.avg !== null ? `${chartSummary.avg} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                Thấp nhất:{' '}
+                <span style={{ color: '#2563eb' }}>
+                  {filterSummary.min !== null ? `${filterSummary.min} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                </span>
+              </span>
+              <span>
+                Cao nhất:{' '}
+                <span style={{ color: '#dc2626' }}>
+                  {filterSummary.max !== null ? `${filterSummary.max} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                </span>
+              </span>
+              <span>
+                Trung bình:{' '}
+                <span>
+                  {filterSummary.avg !== null ? `${filterSummary.avg} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                </span>
               </span>
             </div>
           </div>
 
-          <VitalsChart
-            points={chartPoints}
-            yMin={HR_CFG.min}
-            yMax={HR_CFG.max}
-            yTicks={HR_CFG.ticks}
-            minPoint={chartSummary.minPoint}
-            maxPoint={chartSummary.maxPoint}
-            label={`Biểu đồ ${HR_CFG.label} 24h qua`}
-          />
-        </div>
-      </div>
+          <div
+            className="st-card"
+            style={{
+              padding: '14px 18px',
+              marginBottom: 0,
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <h3 style={{ margin: 0 }}>Biểu đồ {HR_CFG.label} 24h qua</h3>
+                <span style={{ fontSize: 13, color: '#64748b' }}>{chartPoints.length} mẫu</span>
+              </div>
 
-      <div className="st-card" style={{ padding: '14px 18px', marginBottom: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-          <span style={{ color: '#0f172a', fontWeight: 800, fontSize: 16 }}>Nhịp tim lần đo gần nhất</span>
-          <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>{visibleRecentRows.length}/5</span>
-        </div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 12 }}>
+                Thấp nhất:{' '}
+                <span style={{ color: '#2563eb' }}>
+                  {chartSummary.min !== null ? `${chartSummary.min} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                </span>{' '}
+                Cao nhất:{' '}
+                <span style={{ color: '#dc2626' }}>
+                  {chartSummary.max !== null ? `${chartSummary.max} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                </span>{' '}
+                Trung bình:{' '}
+                <span>
+                  {chartSummary.avg !== null ? `${chartSummary.avg} ${HR_CFG.unit}` : `-- ${HR_CFG.unit}`}
+                </span>
+              </div>
+            </div>
 
-        <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 10 }}>
-          Thấp nhất:{' '}
-          <span style={{ color: '#2563eb' }}>
-            {recentSummary.min !== null ? `${recentSummary.min} bpm` : '-- bpm'}
-          </span>{' '}
-          Cao nhất:{' '}
-          <span style={{ color: '#dc2626' }}>
-            {recentSummary.max !== null ? `${recentSummary.max} bpm` : '-- bpm'}
-          </span>{' '}
-          Trung bình:{' '}
-          <span>{recentSummary.avg !== null ? `${recentSummary.avg} bpm` : '-- bpm'}</span>
-        </div>
-
-        <div className="st-table-wrap">
-          <table className="st-table">
-            <thead>
-              <tr>
-                <th>THỜI ĐIỂM</th>
-                <th>NHỊP TIM</th>
-                <th style={{ textAlign: 'right' }}>SPO₂</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRecentRows.map((r) => (
-                <tr key={r.t}>
-                  <td>{fmt1mTime(r.t)}</td>
-                  <td style={{ fontWeight: 700 }} className={r.hr > 100 || r.hr < 60 ? 'st-bad' : undefined}>
-                    {r.hr} bpm
-                  </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }} className={r.spo2 < 94 ? 'st-bad' : undefined}>
-                    {r.spo2} %
-                  </td>
-                </tr>
-              ))}
-              {visibleRecentRows.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="st-empty">Chưa có lần đo nào.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+            <VitalsChart
+              points={chartPoints}
+              yMin={HR_CFG.min}
+              yMax={HR_CFG.max}
+              yTicks={HR_CFG.ticks}
+              minPoint={chartSummary.minPoint}
+              maxPoint={chartSummary.maxPoint}
+              label={`Biểu đồ ${HR_CFG.label} 24h qua`}
+            />
+          </div>
         </div>
       </div>
 
