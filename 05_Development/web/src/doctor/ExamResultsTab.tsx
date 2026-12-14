@@ -19,12 +19,12 @@ function formatIsoDate(isoDate: string | null): string | null {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate
 }
 
-function statusMeta(status: string): { label: string; tone: 'green' | 'blue' | 'grey' } {
+function statusMeta(status: string, checkInTime?: string | null): { label: string; tone: 'green' | 'blue' | 'grey' } {
   switch (status) {
     case 'Completed':
       return { label: 'Đã khám', tone: 'green' }
     case 'Booked':
-      return { label: 'Đã đặt', tone: 'blue' }
+      return { label: checkInTime ? 'Chờ khám' : 'Đã đặt', tone: 'blue' }
     case 'CheckedIn':
       return { label: 'Đã check-in', tone: 'blue' }
     case 'Cancelled':
@@ -93,7 +93,7 @@ export default function ExamResultsTab({ patientId }: Props) {
             </thead>
             <tbody>
               {visible.map((a) => {
-                const st = statusMeta(a.status)
+                const st = statusMeta(a.status, a.checkInTime)
                 return (
                   <tr key={a.appointmentId}>
                     <td className="dr-nowrap">{fmtDay(a.scheduledStart, true)}</td>

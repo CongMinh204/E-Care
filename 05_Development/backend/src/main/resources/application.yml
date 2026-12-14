@@ -37,6 +37,8 @@ spring:
     locations: classpath:db/migration
 
 ecare:
+  jitsi:
+    base-url: ${ECARE_JITSI_BASE_URL:https://meet.jit.si}
   mail:
     # Sender address shown in the email (for Gmail it must be the same as the username).
     from: ${ECARE_MAIL_FROM:}

@@ -7,7 +7,10 @@ import org.springframework.http.HttpStatus;
  * The apps show their own translated text for each code; the message is for developers.
  */
 public enum ErrorCode {
-    CALL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Voice calls are unavailable"),
+    VIDEO_CALL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Video calling is not configured"),
+    VIDEO_CALL_EXPIRED(HttpStatus.CONFLICT, "Video invitation expired or ended"),
+    VIDEO_CALL_BUSY(HttpStatus.CONFLICT, "A participant already has a pending video invitation"),
+    VIDEO_CALL_CAPACITY(HttpStatus.SERVICE_UNAVAILABLE, "Video invitation capacity reached"),
     REMINDER_BOOKING_CHANGED(HttpStatus.CONFLICT, "Appointment changed or no longer available"),
     REMINDER_DATE_PAST(HttpStatus.BAD_REQUEST, "Reminder date is in the past"),
     REVIEW_CHANGED(HttpStatus.CONFLICT, "Review changed or no longer belongs to today"),

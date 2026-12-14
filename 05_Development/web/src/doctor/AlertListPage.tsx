@@ -265,7 +265,7 @@ function AlertScreen({ patientId, requestedAlertId, databaseDrafts, onDatabaseDr
         <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
           const from = location.state?.from
           navigate(typeof from === 'string' && /^\/doctor\/patients(?:\?|$)/.test(from)
-            ? from : '/doctor/patients')
+            ? from : '/doctor/patients', { state: location.state?.listState })
         }}>← Danh sách bệnh nhân</button>
       </div>}
       {patientId && error && !sel && <div className="dr-msg dr-msg--err" role="alert">{error}</div>}

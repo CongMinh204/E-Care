@@ -23,6 +23,8 @@ export function WebLayout() {
   const { user, logout } = useAuth()
   const { t } = useI18n()
   const location = useLocation()
+  const isPatientList = location.pathname === '/doctor/patients'
+  const [patientTools, setPatientTools] = useState<HTMLDivElement | null>(null)
   const navigate = useNavigate()
   // The search text belongs to one screen: opening another screen starts with an empty box.
   const [search, setSearch] = useState({ path: location.pathname, query: '' })
@@ -101,15 +103,16 @@ export function WebLayout() {
         <header className="layout-header">
           <div className="layout-header-title">
             <h1>{t(titleKey)}</h1>
-            {subtitleKey && <div className="layout-subtitle">{t(subtitleKey)}</div>}
+            {subtitleKey && !isPatientList && <div className="layout-subtitle">{t(subtitleKey)}</div>}
           </div>
           <div className="layout-header-tools">
+            {isPatientList && <div className="ag-tools" ref={setPatientTools} />}
             <NotificationBell />
           </div>
         </header>
         <main className="layout-content">
           <HeaderSearchContext.Provider value={searchValue}>
-            <Outlet />
+            <Outlet context={{ patientTools }} />
           </HeaderSearchContext.Provider>
         </main>
       </div>

@@ -1,4 +1,3 @@
-import { IncomingCall } from '../elderly/IncomingCall'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
@@ -11,6 +10,7 @@ import HealthScreen from '../elderly/HealthScreen'
 import SymptomHistoryScreen from '../elderly/SymptomHistoryScreen'
 import SymptomReportScreen from '../elderly/SymptomReportScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
+import { IncomingVideoCall } from '../elderly/IncomingVideoCall'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
 
@@ -49,16 +49,16 @@ function ElderlyTabs() {
 export function ElderlyNavigator() {
   return (
     <>
-      <IncomingCall />
-      <Stack.Navigator screenOptions={stackOptions}>
-        <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
-        <Stack.Screen name="Prescriptions" component={PrescriptionScreen} options={{ title: 'Đơn thuốc' }} />
-        <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: 'Đặt lịch khám' }} />
-        <Stack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ headerShown: false }} />
-      </Stack.Navigator>
+    <IncomingVideoCall />
+    <Stack.Navigator screenOptions={stackOptions}>
+      <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Prescriptions" component={PrescriptionScreen} options={{ title: 'Đơn thuốc' }} />
+      <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: 'Đặt lịch khám' }} />
+      <Stack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ headerShown: false }} />
+    </Stack.Navigator>
     </>
   )
 }

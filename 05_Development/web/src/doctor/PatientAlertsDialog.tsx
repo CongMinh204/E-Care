@@ -97,7 +97,7 @@ export function PatientAlertsDialog({ patient, onClose }: Props) {
                 </div>
                 <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
                   onClick={() => navigate(`/doctor/alerts?patientId=${patient.patientId}&alertId=${alert.id}`,
-                    { state: { from: location.pathname + location.search } })}>Xem và xử lý →</button>
+                    { state: { from: location.pathname + location.search, listState: location.state } })}>Xem và xử lý →</button>
               </div>
             </div>
           ))}

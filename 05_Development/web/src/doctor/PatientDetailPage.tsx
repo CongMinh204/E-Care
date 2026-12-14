@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { fetchPatientProfile } from '../api/common/patients'
 import { ComingSoon } from '../components/ComingSoon'
 import { errorMessage, useI18n } from '../i18n/context'
@@ -20,7 +20,8 @@ export default function PatientDetailPage() {
   const { t } = useI18n()
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<PatientTabKey>('overview')
+  const { state } = useLocation()
+  const [tab, setTab] = useState<PatientTabKey>(state?.tab === 'record' ? 'record' : 'overview')
   const [profile, setProfile] = useState<PatientProfile | null>(null)
   const [loadedProfileId, setLoadedProfileId] = useState('')
   const [profileError, setProfileError] = useState('')
@@ -69,7 +70,7 @@ export default function PatientDetailPage() {
             <h2>{prefix}{currentProfile.fullName ?? currentProfile.patientCode}</h2>
             <p>{currentProfile.patientCode} · {patientGender(currentProfile.gender)}{age !== null && ` · ${age} tuổi`}</p>
           </div>
-          <button type="button" className="dr-btn dr-btn--soft" onClick={() => navigate('/doctor/patients')}>
+          <button type="button" className="dr-btn dr-btn--soft" onClick={() => navigate({ pathname: '/doctor/patients', search: state?.from }, { state: state?.listState })}>
             ← Danh sách
           </button>
         </div>

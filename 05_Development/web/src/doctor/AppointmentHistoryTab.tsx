@@ -12,12 +12,12 @@ interface Props {
 
 const PAGE_SIZE = 5
 
-function appointmentStatusMeta(status: string): { label: string; tone: 'green' | 'blue' | 'grey' } {
+function appointmentStatusMeta(status: string, checkInTime?: string | null): { label: string; tone: 'green' | 'blue' | 'grey' } {
   switch (status) {
     case 'Completed':
       return { label: 'Đã khám', tone: 'green' }
     case 'Booked':
-      return { label: 'Đã đặt', tone: 'blue' }
+      return { label: checkInTime ? 'Chờ khám' : 'Đã đặt', tone: 'blue' }
     case 'CheckedIn':
       return { label: 'Đã check-in', tone: 'blue' }
     case 'Cancelled':
@@ -81,7 +81,7 @@ export default function AppointmentHistoryTab({ patientId }: Props) {
           </thead>
           <tbody>
             {visibleAppointments.map((appointment) => {
-              const status = appointmentStatusMeta(appointment.status)
+              const status = appointmentStatusMeta(appointment.status, appointment.checkInTime)
               const summary = appointment.conclusion?.trim() || appointment.findings?.trim()
               return (
                 <tr key={appointment.appointmentId}>

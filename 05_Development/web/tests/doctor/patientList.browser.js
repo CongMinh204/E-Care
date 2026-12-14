@@ -9,7 +9,9 @@ async (browserPage) => {
   const checks = [];
   const errors = [];
   const requests = [];
-  let phase = '';
+  let releaseRecord;
+  let holdRecord = true;
+  let vitals = { spo2: 99 };
   page.on('pageerror', error => errors.push(error.message));
   const basic = {
     age: 70, gender: 'Other', activeConditions: [], hasBookedToday: false,
@@ -17,14 +19,14 @@ async (browserPage) => {
   };
   let patients = [
     { ...basic, patientId: 1, fullName: 'Nguyễn Văn An', patientCode: 'TEST-P001', phone: '0900009001',
-      activeConditions: ['Tăng huyết áp', 'Đái tháo đường'], lastCompletedAt: '2026-12-08T08:00:00',
-      hasCriticalAlert: true, hasWarningAlert: true, age: 74, gender: 'Male' },
+      activeConditions: ['Tăng huyết áp', 'Đái tháo đường'], lastCompletedAppointmentId: 18, lastCompletedAt: '2026-12-08T08:00:00',
+      hasOpenAlert: true, hasAcknowledgedAlert: true, hasCriticalAlert: true, hasWarningAlert: true, age: 74, gender: 'Male' },
     { ...basic, patientId: 2, fullName: 'Trần Thị Bình', patientCode: 'TEST-P002', phone: '0900009002',
       activeConditions: ['Rối loạn mỡ máu'], hasWarningAlert: true, age: 68, gender: 'Female' },
     { ...basic, patientId: 3, fullName: 'Lê Văn Cường', patientCode: 'TEST-P003', phone: '0900009003',
-      hasBookedToday: true, nextBookedAt: '2026-12-12T09:00:00', age: 77, gender: 'Male' },
+      hasBookedToday: true, waitingScheduledAt: '2026-12-12T09:00:00', nextBookedAt: '2026-12-12T09:00:00', age: 77, gender: 'Male' },
     { ...basic, patientId: 4, fullName: 'Phạm Thị Hòa', patientCode: 'TEST-P004', phone: '0900009004',
-      lastCompletedAt: '2026-12-02T09:00:00', gender: 'Female' },
+      lastCompletedAppointmentId: 24, lastCompletedAt: '2026-12-02T09:00:00', gender: 'Female' },
     { ...basic, patientId: 5, fullName: 'Đỗ Thị Mai', patientCode: 'TEST-P005', phone: '0900009005' },
     { ...basic, patientId: 6, fullName: 'Vũ Đức Phúc', patientCode: 'TEST-P006', phone: '0900009006' },
     ...Array.from({ length: 15 }, (_, index) => ({
@@ -44,19 +46,29 @@ async (browserPage) => {
       title: 'SpO₂ thấp của Bình', message: 'Another patient alert', severity: 'Warning',
       state: 'Open', triggeredAt: '2026-12-12T07:55:00' }],
   };
+  let failReview = true;
+  let failReminder = true;
+  const reminders = [];
   let listStatus = 200;
   let alertStatus = 200;
   let delayPatientOne;
   let deferPatientOne = false;
   let delayResolve;
   let deferResolve = false;
+  let videoStatus = 'PENDING';
+  let videoInvitations = 0;
   let watchCalls = 0;
   let watchAssigned = false;
   function check(condition, message) {
     if (!condition) throw new Error(message);
     checks.push(message);
   }
-  await context.addInitScript(() => localStorage.setItem('ecare.token', 'fake-local-test-token'));
+  await context.addInitScript(() => {
+    localStorage.setItem('ecare.token', 'fake-local-test-token');
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      value: async () => { throw new DOMException('Test permission denied', 'NotAllowedError'); }, writable: true, configurable: true,
+    });
+  });
   await context.route('**/api/v1/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -67,6 +79,49 @@ async (browserPage) => {
       payload = { userId: 4, fullName: 'Test doctor', role: 'DOCTOR', phone: '0900000000', email: null };
     } else if (path === '/api/v1/notifications') payload = { items: [], unreadCount: 0 };
     else if (path === '/api/v1/doctor/patients') { payload = patients; status = listStatus; }
+    else if (path.endsWith('/video-calls') && request.method() === 'POST') {
+      videoStatus = 'PENDING'; videoInvitations++; status = 201;
+      payload = { invitationId: 'jitsi-test', patientId: 1, doctorName: 'Test doctor', status: videoStatus,
+        invitationExpiresAt: new Date(Date.now() + 60000).toISOString(), roomExpiresAt: new Date(Date.now() + 7200000).toISOString(),
+        roomUrl: 'https://meet.jit.si/ecare-0123456789abcdef0123456789abcdef' };
+    } else if (path === '/api/v1/video-calls/jitsi-test') {
+      if (request.method() === 'DELETE') videoStatus = 'CANCELLED';
+      payload = { invitationId: 'jitsi-test', patientId: 1, doctorName: 'Test doctor', status: videoStatus,
+        invitationExpiresAt: new Date(Date.now() + 60000).toISOString(), roomExpiresAt: new Date(Date.now() + 7200000).toISOString(),
+        ...(['PENDING', 'ACCEPTED'].includes(videoStatus) ? { roomUrl: 'https://meet.jit.si/ecare-0123456789abcdef0123456789abcdef' } : {}) };
+    }
+    else if (path.endsWith('/appointment-reminders') && request.method() === 'POST') {
+      if (failReminder) {
+        failReminder = false;
+        status = 500;
+      } else {
+        reminders.push({ path, ...request.postDataJSON() });
+        status = 201;
+        payload = { notificationId: 51, content: 'Test notification' };
+      }
+    }
+    else if (path.startsWith('/api/v1/doctor/patients/1/review')) {
+      const patient = patients.find(p => p.patientId === 1);
+      const body = request.postDataJSON();
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+      if (failReview) {
+        status = 500;
+        failReview = false;
+      } else if (request.method() === 'DELETE') {
+        payload = { reviewId: patient.review.reviewId };
+        delete patient.review;
+      } else {
+        const review = patient.review ?? { reviewId: 71, version: -1, appointmentId: 18,
+          visitAt: patient.lastCompletedAt, pinnedAt: today + 'T10:00:00' };
+        if (!patient.review) status = 201;
+        if (request.method() === 'PUT') review.note = body.note;
+        if (path.endsWith('/complete')) review.completedAt = today + 'T11:00:00';
+        if (path.endsWith('/reopen')) delete review.completedAt;
+        review.version++;
+        patient.review = review;
+        payload = review;
+      }
+    }
     else if (/^\/api\/v1\/doctor\/patients\/\d+\/alerts/.test(path)) {
       const segments = path.split('/');
       const id = Number(segments[5]);
@@ -91,6 +146,14 @@ async (browserPage) => {
           payload = alert;
         }
       }
+    } else if (path.endsWith('/medical-record')) {
+      const patientId = Number(path.split('/')[4]);
+      if (patientId === 1 && holdRecord) await new Promise(resolve => { releaseRecord = resolve; });
+      if (patientId === 3) status = 404;
+      payload = { patientId, allergies: 'Allergy ' + patientId, chronicConditions: [], appointments: [] };
+    } else if (path.endsWith('/vitals/latest')) {
+      const patientId = Number(path.split('/')[4]);
+      payload = patientId === 2 ? { patientId, measuredAt: '2025-04-01T12:14:00', ...vitals } : null;
     } else if (path === '/api/v1/patients') {
       payload = patients.map(p => ({ ...p, dateOfBirth: '1954-05-14', status: 'Active' }));
     } else if (/^\/api\/v1\/patients\/\d+$/.test(path)) {
@@ -112,7 +175,7 @@ async (browserPage) => {
     } else status = 404;
     await route.fulfill({
       status,
-      json: status === 200 ? { success: true, message: 'Request successful', payload }
+      json: status < 300 ? { success: true, message: 'Request successful', payload }
         : { success: false, code: status === 403 ? 'FORBIDDEN' : path.includes('/watch/') ? 'DEVICE_NOT_ASSIGNED'
           : status === 404 ? 'ALERT_NOT_FOUND' : 'INTERNAL_ERROR', message: 'Test failure' },
     });
@@ -121,97 +184,178 @@ async (browserPage) => {
     await page.goto('http://127.0.0.1:5177/doctor/patients', { waitUntil: 'domcontentloaded', timeout: 15000 });
     await page.getByRole('heading', { name: 'Danh sách bệnh nhân', exact: true }).waitFor();
   }
-  async function resetFilters() {
-    await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
-    await page.waitForFunction(() => document.querySelectorAll('tbody tr').length === 20);
+  async function showAll() {
+    await page.locator('.layout-header .ag-tools button').click();
+    await page.waitForFunction(() => document.querySelectorAll('.ag-rows button').length === 5);
   }
   try {
     await openList();
     await page.getByRole('button', { name: 'Xem hồ sơ', exact: true }).first().waitFor();
-    check(JSON.stringify(await page.locator('table th').allTextContents())
-      === JSON.stringify(['Bệnh nhân', 'Số điện thoại', 'Bệnh mạn tính', 'Khám bệnh', 'Cảnh báo', 'Thao tác']),
-    'Shows the approved six columns rather than the old table');
-    check(await page.locator('main .dr-avatar').count() === 0, 'No patient avatars in the list');
-    check(watchCalls === 0, 'The patient list does not call the single-watch API');
-    check(JSON.stringify((await page.locator('.dr-pl-name').allTextContents()).slice(0, 3))
-      === JSON.stringify(['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Văn Cường']),
-    'Critical, Warning and today priorities are applied before pagination');
-    check(await page.locator('tbody tr').count() === 20, 'The first page has exactly 20 of 21 patients');
-    check(await page.getByText('Ổn định', { exact: true }).count() === 0, 'Missing alerts are never labeled stable');
-    check(await page.locator('.dr-pl-alert').evaluateAll(elements => elements.every(element =>
-      !/^\d/.test(element.textContent) && ['none', 'normal'].includes(getComputedStyle(element, '::before').content))),
-    'Alert labels have neither counts nor dot pseudo-elements');
-    check(await page.locator('.layout-header input').count() === 0, 'The existing owner-edited header remains without search');
-    await page.screenshot({ path: '/tmp/opencode/ecare-patient-list-desktop.png', fullPage: true });
+    const rows = page.locator('.ag-rows button');
+    check(await page.locator('.layout-header .layout-search input').isVisible(), 'Search stays in header');
+    check(await page.locator('.layout-header .ag-tools button').innerText() === 'Tất cả (21)', 'Real assigned count in header');
+    check(await page.locator('.ag-tasks section').nth(2).locator('h3').innerText() === 'Rà soát hôm nay', 'Review column retained');
+    check(await page.locator('.dr-pl-filters, [aria-label="Bộ lọc"], .ag-filter-button').count() === 0,
+      'No filter panel or filter toggle in the patient list');
+    check(await page.locator('.ag-body .link').filter({ hasText: 'Xem hồ sơ' }).count() === 1, 'Profile link beside medical record');
+    const action = name => page.getByRole('button', { name, exact: true });
+    check(await action('Gọi điện').isVisible() && await action('Gọi video').isVisible(), 'Video beside SIM call');
+    await action('Gọi video').click();
+    const video = page.getByRole('dialog', { name: /Gọi video/ });
+    const roomLink = video.getByRole('link', { name: 'Mở phòng Jitsi', exact: true });
+    await roomLink.waitFor();
+    check(videoInvitations === 1, 'StrictMode creates one Jitsi invitation');
+    check(await roomLink.getAttribute('target') === '_blank', 'Jitsi opens in a separate browser tab');
+    check((await roomLink.getAttribute('rel')).includes('noopener'), 'Jitsi link isolates its opener');
+    check(await video.getByRole('button', { name: 'Nghe máy' }).count() === 0, 'Doctor cannot simulate patient answer');
+    check(await video.locator('video').count() === 0, 'E-Care does not capture media');
+    videoStatus = 'ACCEPTED';
+    await video.getByText('Bệnh nhân đã bấm tham gia.', { exact: true }).waitFor();
+    check(await video.getByRole('button', { name: 'Hủy lời mời' }).count() === 0, 'Accepted room cannot be cancelled from E-Care');
+    await video.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+    check(!requests.some(r => r.path === '/api/v1/video-calls/jitsi-test' && r.method === 'DELETE'), 'Closing accepted invitation does not end the room');
+    await action('Ghim rà soát').click();
+    check(await page.locator('dialog input').count() === 0, 'Today only, no date or time fields');
+    const note = page.getByLabel('Ghi chú (không bắt buộc)');
+    await note.fill('Test follow-up');
+    const savePin = page.locator('dialog').getByRole('button', { name: 'Ghim rà soát' });
+    await savePin.click();
+    await page.locator('dialog [role=alert]').waitFor();
+    check(await note.inputValue() === 'Test follow-up', 'Failed save preserves draft');
+    await savePin.click();
+    await action('Cần rà soát 1').waitFor();
+    check(await action('Cần rà soát 1').isVisible(), 'Pin updates pending count');
+    await action('Nhắc tái khám').click();
+    await page.getByLabel('Nội dung nhắc').fill('Test reminder');
+    const date = await page.getByLabel('Ngày tái khám dự kiến').inputValue();
+    await action('Gửi lời nhắc').click();
+    await page.locator('dialog [role=alert]').waitFor();
+    check(await page.getByLabel('Nội dung nhắc').inputValue() === 'Test reminder', 'Failed reminder keeps the note');
+    await action('Gửi lời nhắc').click();
+    await page.getByText('Đã gửi lời nhắc qua E-Care.').waitFor();
+    check(reminders.length === 1 && reminders[0].path.endsWith('/1/appointment-reminders')
+      && reminders[0].date === date && reminders[0].bookedAt === null && reminders[0].note === 'Test reminder',
+      'Suggested date and note are sent to the patient without SMS');
+    await action('Đóng').last().click();
+    check(await rows.count() === 5, 'Five real patients on the first page');
+    check(watchCalls === 0, 'No single-watch fallback');
+    await page.getByText('Chưa có số đo', { exact: true }).waitFor();
+    check(!requests.some(r => r.path.endsWith('/medical-record') && !r.path.includes('/1/')), 'Only selected patient loaded');
+    await rows.nth(1).click();
+    await page.getByText('Allergy 2').waitFor();
+    await page.getByText('01/04/2025 · 12:14').waitFor();
+    const delayed = page.waitForResponse(r => r.url().endsWith('/1/medical-record'));
+    holdRecord = false;
+    releaseRecord();
+    await delayed;
+    check(await page.getByText('Allergy 2').isVisible(), 'Stale details ignored');
+    const readings = page.locator('.ag-reading');
+    check(await readings.first().locator('span').count() === 0, 'Missing heart rate has no status');
+    vitals = { heartRate: 135, spo2: 93 };
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await readings.first().getByText('135').waitFor();
+    check(await readings.first().locator('.red').count() === 1, 'High pulse is highlighted red');
+    check(await readings.last().locator('.orange').count() === 1, 'Low SpO2 is highlighted orange');
+    vitals = { heartRate: 120, spo2: 94 };
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await readings.last().getByText('94').waitFor();
+    check(await readings.locator('.green').count() === 2, 'Exact thresholds are not exceeded');
+    async function poll() {
+      const response = page.waitForResponse(r => r.url().endsWith('/doctor/patients'));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await response;
+    }
+    await action('Cần rà soát 1').click();
+    await action('Xem hồ sơ').click();
+    await action('← Danh sách').click();
+    await page.getByText('Test follow-up', { exact: true }).waitFor();
+    check(await action('Sửa ghim').isVisible(), 'Pin survives profile navigation');
+    const second = patients.find(p => p.patientId === 4);
+    second.review = { ...patients[0].review, reviewId: 72, appointmentId: 24,
+      visitAt: second.lastCompletedAt, note: 'Next chart', pinnedAt: patients[0].review.pinnedAt.slice(0, 11) + '11:30:00' };
+    await poll();
+    await action('Cần rà soát 2').waitFor();
+    await page.locator('.ag-footer').getByRole('button', { name: 'Đã rà soát' }).click();
+    await page.getByText('Next chart').waitFor();
+    check(await action('Cần rà soát 1').isVisible(), 'Completion selects the next patient');
+    delete second.review;
+    await poll();
+    await action('Cần rà soát 0').waitFor();
+    await action('Đã rà soát 1').click();
+    await action('Mở lại rà soát').click();
+    await action('Cần rà soát 1').click();
+    await action('Sửa ghim').click();
+    await note.fill('Edited note');
+    await action('Lưu thay đổi').click();
+    await page.getByText('Edited note').waitFor();
+    await page.reload();
+    await page.getByText('Edited note').waitFor();
+    check(await action('Cần rà soát 1').isVisible(), 'Edited pin survives reload');
+    await action('Bỏ ghim').click();
+    await action('Cần rà soát 0').waitFor();
+    check(await action('Cần rà soát 0').isVisible(), 'Review, reopen and remove update the list');
+    await showAll();
+    await rows.nth(1).click();
+    await page.getByText('Allergy 2').waitFor();
+    const beforeReorder = patients;
+    patients = patients.map(p => p.patientId > 3 ? { ...p, hasCriticalAlert: true } : p);
+    await poll();
+    await rows.filter({ hasText: 'Test patient' }).first().waitFor();
+    check(await page.getByText('Allergy 2').isVisible(), 'Poll keeps selected ID across pages');
+    patients = beforeReorder;
+    await poll();
+    await rows.filter({ hasText: 'Trần Thị Bình' }).waitFor();
+    const profile = page.getByRole('button', { name: 'Xem hồ sơ', exact: true });
+    await profile.hover();
+    check(await profile.evaluate(b => getComputedStyle(b).color !== getComputedStyle(b).backgroundColor),
+      'Profile button has readable hover text');
+    await profile.click();
+    await page.getByRole('button', { name: '← Danh sách', exact: true }).click();
+    await page.getByText('Allergy 2').waitFor();
+    await page.getByRole('button', { name: /^Chờ khám/ }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.ag-rows button').length === 1);
+    check(await rows.count() === 1 && (await rows.innerText()).includes('Cường'), 'Checked-in queue');
+    await page.getByText('Chưa có hồ sơ y tế.', { exact: true }).waitFor();
+    check(await action('Nhắc lịch khám').isVisible() && await action('Ghim rà soát').count() === 0,
+      'First visit allows appointment reminders but no chart review');
+    await action('Nhắc lịch khám').click();
+    check(await page.locator('dialog input[type=date]').count() === 0, 'Booked time is read only');
+    await action('Gửi lời nhắc').click();
+    await page.getByText('Đã gửi lời nhắc qua E-Care.').waitFor();
+    check(reminders.length === 2 && reminders[1].path.endsWith('/3/appointment-reminders')
+      && reminders[1].bookedAt === patients[2].nextBookedAt && reminders[1].date === patients[2].nextBookedAt.slice(0, 10),
+      'First visit reminder uses the booking');
+    await action('Đóng').last().click();
+    await page.getByRole('button', { name: 'Gọi điện' }).click();
+    await page.getByRole('dialog').waitFor();
+    patients = patients.filter(p => p.patientId !== 3);
+    await poll();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    check(await page.locator('.ag-panel').count() === 0, 'Reassignment closes calls and clears details');
+    patients = beforeReorder;
+    await poll();
+    await showAll();
+    await page.goto('http://127.0.0.1:5177/doctor/patients?live=1');
+    await rows.first().waitFor();
+    await page.reload();
+    await rows.first().waitFor();
+    check(await rows.count() === 5, 'Legacy query and reload use live layout');
     const search = page.getByRole('searchbox', { name: 'Tìm bệnh nhân' });
-    const exam = page.getByRole('combobox', { name: 'Tình trạng khám' });
-    const alertFilter = page.getByRole('combobox', { name: 'Cảnh báo chưa giải quyết' });
-    const today = page.getByRole('checkbox', { name: 'Có lịch hôm nay' });
     await page.getByRole('button', { name: 'Sau', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('.dr-pagination').textContent.includes('21–21'));
-    check(await page.locator('tbody tr').count() === 1, 'Page two contains the remaining patient');
+    await page.waitForFunction(() => document.querySelector('.dr-pagination').textContent.includes('6–10'));
+    check(await page.locator('.ag-rows button').count() === 5, 'Page two contains five patients');
     await search.fill('do thi');
-    await page.getByText('Đỗ Thị Mai', { exact: true }).waitFor();
-    check(await page.locator('tbody tr').count() === 1 && !new URL(page.url()).searchParams.has('page'),
+    await rows.getByText('Đỗ Thị Mai', { exact: true }).waitFor();
+    check(await page.locator('.ag-rows button').count() === 1 && !new URL(page.url()).searchParams.has('page'),
       'Unaccented search resets the second page before filtering');
     await search.fill('9001');
-    await page.getByText('Nguyễn Văn An', { exact: true }).waitFor();
-    check(await page.locator('tbody tr').count() === 1, 'Search matches phone numbers');
+    await rows.getByText('Nguyễn Văn An', { exact: true }).waitFor();
+    check(await page.locator('.ag-rows button').count() === 1, 'Search matches phone numbers');
     await search.fill('test-p003');
-    await page.getByText('Lê Văn Cường', { exact: true }).waitFor();
-    check(await page.locator('tbody tr').count() === 1, 'Search matches patient codes without case sensitivity');
-    await resetFilters();
-    const firstRow = page.locator('tbody tr').first();
-    const more = firstRow.getByRole('button', { name: /bệnh mạn tính khác/ });
-    await more.hover();
-    const tooltip = page.getByRole('tooltip');
-    await tooltip.waitFor();
-    check((await tooltip.innerText()).includes('Đái tháo đường'), 'Hovering +1 lists the remaining chronic condition');
-    check(await tooltip.evaluate(el => {
-      const bounds = el.getBoundingClientRect();
-      return bounds.left >= 0 && bounds.right <= window.innerWidth;
-    }), 'The tooltip is portaled outside the scrollable table and stays inside the viewport');
-    await tooltip.hover();
-    await page.waitForTimeout(350);
-    check(await tooltip.isVisible(), 'The condition tooltip remains open while its content is hovered');
-    await more.focus();
-    await page.keyboard.press('Escape');
-    await tooltip.waitFor({ state: 'hidden' });
-    check(true, 'The condition tooltip supports focus and Escape');
-    await more.click();
-    await tooltip.waitFor();
-    check(true, 'The condition tooltip also supports a click/tap');
-    await search.click();
-    await tooltip.waitFor({ state: 'hidden' });
-    for (let repeat = 0; repeat < 5; repeat++) {
-      phase = `repeat ${repeat}: hover`;
-      await more.hover();
-      await tooltip.waitFor();
-      await more.focus();
-      await page.keyboard.press('Escape');
-      await tooltip.waitFor({ state: 'hidden' });
-      phase = `repeat ${repeat}: click`;
-      await more.click();
-      await tooltip.waitFor();
-      await search.click();
-      await tooltip.waitFor({ state: 'hidden' });
-    }
-    check(true, 'Repeated hover, keyboard dismissal and click reopening keep the tooltip reliable');
-    check(await today.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(255, 255, 255)',
-      'The unchecked today checkbox has a white background');
-    await today.click();
-    await page.waitForFunction(() => document.querySelector('.dr-pl-today input').checked);
-    check(await today.evaluate(el => getComputedStyle(el).backgroundColor) === 'rgb(31, 95, 214)',
-      'The checked today checkbox has the project blue background');
-    await exam.selectOption('new');
-    await page.waitForFunction(() => document.querySelector('select[aria-label="Tình trạng khám"]').value === 'new');
-    check(await page.locator('tbody tr').count() === 1 && (await page.locator('tbody').innerText()).includes('Lê Văn Cường'),
-      'Never-examined and today filters can be combined');
-    await resetFilters();
-    await alertFilter.selectOption('warning');
-    await page.waitForFunction(() => document.querySelectorAll('tbody tr').length === 2);
-    check(await page.locator('tbody tr').count() === 2, 'The Warning filter includes a patient who also has Critical');
-    await resetFilters();
+    await rows.getByText('Lê Văn Cường', { exact: true }).waitFor();
+    check(await page.locator('.ag-rows button').count() === 1, 'Search matches patient codes without case sensitivity');
+    await showAll();
+    await page.getByText('Tăng huyết áp · Đái tháo đường').waitFor();
     const criticalBadge = page.getByRole('button', { name: 'Cảnh báo nghiêm trọng', exact: true });
     await criticalBadge.click();
     let modal = page.getByRole('dialog');
@@ -243,7 +387,6 @@ async (browserPage) => {
     check(await modal.locator('.dr-pl-event-state').evaluateAll(elements => elements.every(element =>
       getComputedStyle(element).color === 'rgb(82, 98, 119)' && getComputedStyle(element).cursor === 'default')),
     'Open and acknowledged are neutral labels, not blue links');
-    await page.screenshot({ path: '/tmp/opencode/ecare-patient-alert-popup.png', fullPage: false });
     await page.keyboard.press('Escape');
     await modal.waitFor({ state: 'hidden' });
     check(await criticalBadge.evaluate(el => el === document.activeElement), 'Closing the alert popup returns keyboard focus');
@@ -264,8 +407,8 @@ async (browserPage) => {
     await criticalBadge.click();
     await oldRequest;
     await page.keyboard.press('Escape');
-    await page.locator('tbody tr').filter({ hasText: 'Trần Thị Bình' })
-      .getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).click();
+    await rows.filter({ hasText: 'Trần Thị Bình' }).click();
+    await page.getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).click();
     modal = page.getByRole('dialog');
     await modal.getByText('SpO₂ thấp của Bình', { exact: true }).waitFor();
     const oldReturned = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/doctor/patients/1/alerts');
@@ -310,7 +453,7 @@ async (browserPage) => {
     await page.getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).waitFor();
     check(await page.getByRole('button', { name: 'Cảnh báo nghiêm trọng', exact: true }).count() === 0,
       'Resolving an alert removes its priority badge when the list reloads');
-    await resetFilters();
+    await showAll();
     for (const width of [1024, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
       check(await page.locator('.dr-patient-list').evaluate(el => {
@@ -319,11 +462,6 @@ async (browserPage) => {
       }), `The patient list stays inside a ${width}px viewport`);
       check(await search.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth),
         `The search control stays reachable at ${width}px`);
-      check(await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).evaluate(el => {
-        const bounds = el.getBoundingClientRect();
-        const card = el.closest('.dr-patient-list').getBoundingClientRect();
-        return bounds.right <= card.right && bounds.left >= card.left;
-      }), `Filter controls are not clipped at ${width}px`);
     }
     await page.getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).first().click();
     modal = page.getByRole('dialog');
@@ -335,7 +473,6 @@ async (browserPage) => {
     }), 'The alert popup fits a 360px screen');
     await page.keyboard.press('Tab');
     check(await modal.evaluate(el => el.contains(document.activeElement)), 'Native modal keeps keyboard focus inside');
-    await page.screenshot({ path: '/tmp/opencode/ecare-patient-popup-mobile.png', fullPage: false });
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1400, height: 1000 });
     listStatus = 500;
@@ -343,7 +480,7 @@ async (browserPage) => {
     await page.getByRole('alert').waitFor();
     check((await page.getByRole('alert').innerText()).includes('Không tải được danh sách'),
       'List failure is an explicit error, not a no-patients result');
-    check(await page.locator('tbody').getByText('Không có cảnh báo', { exact: true }).count() === 0,
+    check(await page.locator('.ag-rows').getByText('Không có cảnh báo', { exact: true }).count() === 0,
       'List failures do not create healthy-looking patient rows');
     listStatus = 200;
     await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
@@ -353,7 +490,7 @@ async (browserPage) => {
     await page.getByText('Không có bệnh nhân phù hợp.', { exact: true }).waitFor();
     check((await page.locator('.dr-pagination').innerText()).includes('0–0 / 0'),
       'An empty filter result has a truthful zero range');
-    await resetFilters();
+    await showAll();
     const originalPatients = patients;
     patients = [...patients, ...Array.from({ length: 100 }, (_, index) => ({
       ...basic, patientId: index + 100, fullName: `Extra patient ${index}`, patientCode: `EXTRA-${index}`,
@@ -367,7 +504,7 @@ async (browserPage) => {
         const bounds = button.getBoundingClientRect();
         return bounds.left >= card.left && bounds.right <= card.right;
       });
-    }), 'All pagination controls remain reachable at 360px with seven pages');
+    }), 'All pagination controls remain reachable at 360px with many pages');
     await page.setViewportSize({ width: 1400, height: 1000 });
     patients = [];
     await openList();
@@ -440,11 +577,9 @@ async (browserPage) => {
     check(errors.length === 0, 'No browser runtime errors');
     return { count: checks.length, checks, errors };
   } catch (error) {
-    return { failure: error.message, phase,
+    return { failure: error.message,
       checks, errors, url: page.url(),
-      checkbox: await page.getByRole('checkbox', { name: 'Có lịch hôm nay' }).isChecked().catch(() => null),
-      tooltipState: await page.locator('.dr-pl-condition-more').first().getAttribute('aria-expanded').catch(() => null),
-      text: await page.locator('main').innerText() };
+      text: await page.locator('body').innerText() };
   } finally {
     await context.close();
   }
