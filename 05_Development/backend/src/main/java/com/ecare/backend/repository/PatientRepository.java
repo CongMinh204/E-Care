@@ -5,6 +5,7 @@ import com.ecare.backend.dto.patient.PatientSummaryResponse;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,9 +27,13 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
 
     List<Patient> findByStatus(String status);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Patient p where p.patientId = :patientId")
     Optional<Patient> findByIdForUpdate(@Param("patientId") Integer patientId);
+
+    @Modifying
+    @Query("update Patient p set p.videoRoomName = :roomName where p.patientId = :patientId and p.videoRoomName is null")
+    void assignVideoRoomName(@Param("patientId") Integer patientId, @Param("roomName") String roomName);
 
     @Query("""
             select new com.ecare.backend.dto.patient.PatientSummaryResponse(

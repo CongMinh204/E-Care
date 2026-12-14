@@ -9,25 +9,44 @@ import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.security.SecureRandom;
 import static com.ecare.backend.dto.call.VideoInvitationStatus.*;
 
 @Service
 @RequiredArgsConstructor
 public class VideoCallService {
+    private static final SecureRandom ROOM_RANDOM = new SecureRandom();
+    private static final String ROOM_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
     private final PatientAccessService access;
     private final PatientRepository patients;
     private final UserRepository users;
     private final VideoInvitationRegistry registry;
     private final JitsiProperties jitsi;
     private final AuditLogService audit;
+    private final TransactionTemplate transactionTemplate;
 
     public VideoInvitationResponse start(CurrentActor actor, Integer patientId) {
-        var patient = access.findPatientOrThrow(patientId);
-        access.requireResponsibleDoctor(actor, patient);
         var doctor = activeUser(actor.userId(), UserRole.DOCTOR);
-        activeUser(patient.getUserId(), UserRole.ELDERLY);
+        // Commit the room before publishing an invitation in memory.
+        var patient = transactionTemplate.execute(status -> {
+            var target = patients.findByIdForUpdate(patientId)
+                    .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+            access.requireResponsibleDoctor(actor, target);
+            activeUser(target.getUserId(), UserRole.ELDERLY);
+            if (target.getVideoRoomName() == null) {
+                var room = new StringBuilder("ecare-");
+                for (int i = 0; i < 16; i++) {
+                    room.append(ROOM_ALPHABET.charAt(ROOM_RANDOM.nextInt(ROOM_ALPHABET.length())));
+                }
+                String roomName = room.toString();
+                patients.assignVideoRoomName(patientId, roomName);
+                target.setVideoRoomName(roomName);
+            }
+            return target;
+        });
         synchronized (registry) {
-            var invitation = registry.create(actor.userId(), patientId, patient.getUserId(), doctor.getFullName());
+            var invitation = registry.create(actor.userId(), patientId, patient.getUserId(), doctor.getFullName(), patient.getVideoRoomName());
             try {
                 audit.record(actor.userId(), "VIDEO_INVITATION_CREATE", "Patient", patientId.longValue(), invitation.id(), actor.ipAddress());
                 return response(invitation, actor);

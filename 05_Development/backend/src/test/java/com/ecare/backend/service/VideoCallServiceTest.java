@@ -8,6 +8,8 @@ import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,9 +21,10 @@ class VideoCallServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final Clock clock = mock(Clock.class);
+    private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final VideoInvitationRegistry registry = new VideoInvitationRegistry(clock);
     private final VideoCallService service = new VideoCallService(access, patients, users, registry,
-            new JitsiProperties("https://meet.jit.si"), audit);
+            new JitsiProperties("https://meet.jit.si"), audit, new TransactionTemplate(transactionManager));
     private final CurrentActor doctor = new CurrentActor(1, "Doctor", "127.0.0.1");
     private final CurrentActor elderly = new CurrentActor(2, "Elderly", "127.0.0.1");
     private final Patient patient = Patient.builder().patientId(10).userId(2).responsibleDoctorId(100).status("Active").build();
@@ -29,6 +32,7 @@ class VideoCallServiceTest {
     @BeforeEach void setup() {
         when(clock.instant()).thenReturn(Instant.parse("2026-12-14T10:00:00Z"));
         when(access.findPatientOrThrow(10)).thenReturn(patient);
+        when(patients.findByIdForUpdate(10)).thenReturn(Optional.of(patient));
         when(access.requireResponsibleDoctor(any(), eq(patient))).thenReturn(100);
         when(users.findById(1)).thenReturn(Optional.of(user(1, UserRole.DOCTOR)));
         when(users.findById(2)).thenReturn(Optional.of(user(2, UserRole.ELDERLY)));
@@ -37,7 +41,7 @@ class VideoCallServiceTest {
 
     @Test void invitationDisclosesRoomOnlyToDoctorAndAcceptingPatient() {
         var invitation = service.start(doctor, 10);
-        assertTrue(invitation.roomUrl().matches("https://meet[.]jit[.]si/ecare-[a-f0-9]{32}"));
+        assertTrue(invitation.roomUrl().matches("https://meet[.]jit[.]si/ecare-[a-z0-9]{16}"));
         assertEquals("Doctor", service.incoming(elderly).doctorName());
         assertNull(service.incoming(elderly).roomUrl());
         assertNull(service.get(elderly, invitation.invitationId()).roomUrl());
@@ -69,6 +73,35 @@ class VideoCallServiceTest {
         assertNull(registry.incoming(2));
         reset(audit);
         assertNotNull(service.start(doctor, 10));
+    }
+
+    @Test void firstCallSavesAShortRoomNameOnThePatient() {
+        var invitation = service.start(doctor, 10);
+        assertNotNull(patient.getVideoRoomName());
+        assertTrue(patient.getVideoRoomName().matches("ecare-[a-z0-9]{16}"));
+        assertEquals("https://meet.jit.si/" + patient.getVideoRoomName(), invitation.roomUrl());
+    }
+
+    @Test void laterInvitationsReuseTheSavedRoomButHaveNewIds() {
+        patient.setVideoRoomName("ecare-k7m2p9q4x8v3n6r5");
+        var first = service.start(doctor, 10);
+        service.cancel(doctor, first.invitationId());
+        var second = service.start(doctor, 10);
+        assertEquals("https://meet.jit.si/" + patient.getVideoRoomName(), first.roomUrl());
+        assertEquals(first.roomUrl(), second.roomUrl());
+        assertNotEquals(first.invitationId(), second.invitationId());
+    }
+
+    @Test void failedRoomWriteDoesNotPublishAnInvitation() {
+        doThrow(new IllegalStateException("database write failed")).when(patients).assignVideoRoomName(eq(10), anyString());
+        assertThrows(IllegalStateException.class, () -> service.start(doctor, 10));
+        assertNull(registry.incoming(2));
+    }
+
+    @Test void failedRoomCommitDoesNotPublishAnInvitation() {
+        doThrow(new IllegalStateException("database commit failed")).when(transactionManager).commit(any());
+        assertThrows(IllegalStateException.class, () -> service.start(doctor, 10));
+        assertNull(registry.incoming(2));
     }
 
     @Test void auditFailureAfterExpiryIsNotMaskedByCleanup() {

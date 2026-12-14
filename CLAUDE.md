@@ -82,6 +82,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - The data is shared: do not delete or overwrite other people's test data; use fake data only, never real patient data.
 - Base migrations: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`), `V4__seed_sample_accounts.sql` (one sample account per role, phones 0900000001–0900000007, emails `<role>@ecare.test`, shared sample password listed in `SETUP.md`; skipped when the phone exists), `V5__unique_user_email.sql` (unique index on `User.email`, empty allowed), `V6__add_reset_token_failed_attempts.sql` (adds `PasswordResetToken.failed_attempts`).
 - Canonical continuation aligned with `dev_dangpt`: `V7__add_user_cccd.sql`, `V8__add_appointment_reason.sql`, `V9__visit_queue_and_exam_note.sql`, `V10__add_medicine_catalog.sql`, `V11__link_prescription_items_to_medicine.sql`, then this branch's `V12__patient_review.sql`. The local Docker database was explicitly reset with owner approval on 2026-12-14 and migrated from V1 through V12. Existing databases with the earlier numbering need their own migration-history reconciliation; do not rename applied scripts or reset a shared database based on this local setup.
+- `V13__add_patient_video_room_name.sql` adds nullable `Patient.video_room_name` with a filtered unique index; the local Docker database is now at V13. The first authorized video-call request assigns `ecare-` plus 16 random lowercase letters/digits under the patient row lock. Later invitations reuse that saved room. Room allocation uses `PatientRepository.assignVideoRoomName`; ordinary entity updates cannot overwrite the column, so a concurrent profile save preserves it.
 - Test a migration that is not merged yet only on a private local database (see `SETUP.md` section 5). `EcareBackendApplicationTests` (starts the app and runs Flyway) runs only with `ECARE_DB_TESTS=true`.
 - Physical schema: 31 tables: `User`, `Staff`, `Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Patient`, `FamilyLink`, `PasswordResetToken`, `WorkSchedule`, `MedicalRecord`, `ChronicCondition`, `CarePlan`, `Appointment`, `Prescription`, `PrescriptionItem`, `MedicationDose`, `AlertThreshold`, `CaregiverTaskType`, `CaregiverTask`, `NursingCareOrder`, `Device`, `VitalReading`, `FallEvent`, `Symptom`, `SymptomReport`, `SymptomReportItem`, `Alert`, `Notification`, `AuditLog`, `SystemSetting` (plus `flyway_schema_history`).
 
@@ -230,7 +231,9 @@ VITE_API_URL=http://localhost:8080
 ```
 
 Web and Mobile must reach **the same backend instance**, not merely databases with
-the same data: video invitations are kept in that instance's memory. Keep backend
+the same data: video invitations are kept in that instance's memory. The patient
+room name persists in SQL; restarting the backend clears invitations but keeps
+the saved room name. Keep backend
 `ECARE_JITSI_BASE_URL` and Mobile `EXPO_PUBLIC_JITSI_BASE_URL` aligned; both default to
 `https://meet.jit.si`. A custom host must be an HTTPS origin without credentials,
 path, query, fragment or trailing slash.

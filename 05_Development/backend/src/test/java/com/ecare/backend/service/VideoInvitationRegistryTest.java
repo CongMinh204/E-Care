@@ -16,24 +16,24 @@ class VideoInvitationRegistryTest {
     VideoInvitationRegistryTest() { when(clock.instant()).thenReturn(now); }
 
     @Test void pendingExpiresAtSixtySecondsAndIsRetainedForStatus() {
-        var invitation = registry.create(1, 10, 2, "Doctor");
+        var invitation = create(1, 10, 2, "Doctor");
         when(clock.instant()).thenReturn(now.plusSeconds(60));
         assertNull(registry.incoming(2));
         assertEquals(VideoInvitationStatus.EXPIRED, registry.require(invitation.id(), 1).status());
         assertEquals(ErrorCode.VIDEO_CALL_EXPIRED, assertThrows(ApiException.class,
                 () -> registry.accept(invitation.id(), 2, () -> {})).getErrorCode());
-        assertNotNull(registry.create(1, 10, 2, "Doctor"));
+        assertNotNull(create(1, 10, 2, "Doctor"));
     }
 
     @Test void acceptedRoomIsReopenableButDoesNotReserveAnActiveCall() {
-        var invitation = registry.create(1, 10, 2, "Doctor");
+        var invitation = create(1, 10, 2, "Doctor");
         var audit = mock(Runnable.class);
         var accepted = registry.accept(invitation.id(), 2, audit);
         assertEquals(VideoInvitationStatus.ACCEPTED, accepted.status());
         assertEquals(accepted, registry.accept(invitation.id(), 2, audit));
         verify(audit, times(1)).run();
         assertNull(registry.incoming(2));
-        assertNotNull(registry.create(1, 10, 2, "Doctor"));
+        assertNotNull(create(1, 10, 2, "Doctor"));
         when(clock.instant()).thenReturn(now.plusSeconds(7199));
         assertEquals(VideoInvitationStatus.ACCEPTED, registry.require(invitation.id(), 2).status());
         when(clock.instant()).thenReturn(now.plusSeconds(7200));
@@ -42,18 +42,17 @@ class VideoInvitationRegistryTest {
                 () -> registry.require(invitation.id(), 2)).getErrorCode());
     }
 
-    @Test void onlyOnePendingInvitationPerParticipantAndRoomsAreOpaque() {
-        var invitation = registry.create(1, 10, 2, "Doctor");
-        assertTrue(invitation.roomName().matches("ecare-[a-f0-9]{32}"));
-        assertNotEquals(invitation.id().replace("-", ""), invitation.roomName().substring(6));
+    @Test void onlyOnePendingInvitationPerParticipantAndKeepsTheSuppliedRoom() {
+        var invitation = create(1, 10, 2, "Doctor");
+        assertEquals("ecare-test-room-10", invitation.roomName());
         assertEquals(ErrorCode.VIDEO_CALL_BUSY, assertThrows(ApiException.class,
-                () -> registry.create(3, 10, 2, "Other doctor")).getErrorCode());
-        assertThrows(ApiException.class, () -> registry.create(1, 20, 4, "Doctor"));
-        assertNotNull(registry.create(3, 20, 4, "Other doctor"));
+                () -> create(3, 10, 2, "Other doctor")).getErrorCode());
+        assertThrows(ApiException.class, () -> create(1, 20, 4, "Doctor"));
+        assertNotNull(create(3, 20, 4, "Other doctor"));
     }
 
     @Test void onlyPatientAcceptsOrDeclinesAndOnlyDoctorCancels() {
-        var invitation = registry.create(1, 10, 2, "Doctor");
+        var invitation = create(1, 10, 2, "Doctor");
         assertEquals(ErrorCode.FORBIDDEN, assertThrows(ApiException.class,
                 () -> registry.accept(invitation.id(), 1, () -> {})).getErrorCode());
         assertThrows(ApiException.class, () -> registry.decline(invitation.id(), 1));
@@ -65,23 +64,23 @@ class VideoInvitationRegistryTest {
     }
 
     @Test void declinedIsIdempotentButAcceptedCannotBeCancelled() {
-        var first = registry.create(1, 10, 2, "Doctor");
+        var first = create(1, 10, 2, "Doctor");
         assertEquals(VideoInvitationStatus.DECLINED, registry.decline(first.id(), 2).status());
         assertEquals(VideoInvitationStatus.DECLINED, registry.decline(first.id(), 2).status());
-        var second = registry.create(1, 10, 2, "Doctor");
+        var second = create(1, 10, 2, "Doctor");
         registry.accept(second.id(), 2, () -> {});
         assertThrows(ApiException.class, () -> registry.cancel(second.id(), 1));
     }
 
     @Test void auditFailureDoesNotPublishAcceptance() {
-        var invitation = registry.create(1, 10, 2, "Doctor");
+        var invitation = create(1, 10, 2, "Doctor");
         assertThrows(IllegalStateException.class, () -> registry.accept(invitation.id(), 2,
                 () -> { throw new IllegalStateException("audit failed"); }));
         assertEquals(VideoInvitationStatus.PENDING, registry.require(invitation.id(), 2).status());
     }
 
     @Test void acceptAndCancelHaveOneWinner() throws Exception {
-        var invitation = registry.create(1, 10, 2, "Doctor");
+        var invitation = create(1, 10, 2, "Doctor");
         var start = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var accept = executor.submit(() -> { start.await(); return attempt(() -> registry.accept(invitation.id(), 2, () -> {})); });
@@ -92,12 +91,16 @@ class VideoInvitationRegistryTest {
     }
 
     @Test void capacityIsBoundedAndPruningReleasesIt() {
-        for (int i = 1; i <= 1000; i++) registry.create(i, i, i + 10000, "Doctor");
+        for (int i = 1; i <= 1000; i++) create(i, i, i + 10000, "Doctor");
         assertEquals(ErrorCode.VIDEO_CALL_CAPACITY, assertThrows(ApiException.class,
-                () -> registry.create(2000, 2000, 12000, "Doctor")).getErrorCode());
+                () -> create(2000, 2000, 12000, "Doctor")).getErrorCode());
         when(clock.instant()).thenReturn(now.plusSeconds(7200));
         registry.prune();
-        assertNotNull(registry.create(2000, 2000, 12000, "Doctor"));
+        assertNotNull(create(2000, 2000, 12000, "Doctor"));
+    }
+
+    private VideoInvitationRegistry.Invitation create(Integer doctorId, Integer patientId, Integer userId, String name) {
+        return registry.create(doctorId, patientId, userId, name, "ecare-test-room-" + patientId);
     }
 
     private boolean attempt(Runnable operation) {

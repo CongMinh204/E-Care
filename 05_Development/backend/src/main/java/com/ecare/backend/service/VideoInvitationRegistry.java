@@ -26,7 +26,7 @@ public class VideoInvitationRegistry {
         @Override public String toString() { return "Invitation[redacted]"; }
     }
 
-    public synchronized Invitation create(Integer doctorUserId, Integer patientId, Integer patientUserId, String doctorName) {
+    public synchronized Invitation create(Integer doctorUserId, Integer patientId, Integer patientUserId, String doctorName, String roomName) {
         prune();
         if (invitations.size() >= 1000) throw new ApiException(ErrorCode.VIDEO_CALL_CAPACITY);
         for (var invitation : invitations.values()) {
@@ -35,7 +35,7 @@ public class VideoInvitationRegistry {
         }
         var now = clock.instant();
         var invitation = new Invitation(UUID.randomUUID().toString(), doctorUserId, patientId, patientUserId,
-                doctorName, "ecare-" + UUID.randomUUID().toString().replace("-", ""),
+                doctorName, roomName,
                 now.plusSeconds(60), now.plusSeconds(7200), PENDING);
         invitations.put(invitation.id(), invitation);
         return invitation;
