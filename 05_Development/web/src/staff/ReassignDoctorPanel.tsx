@@ -5,8 +5,9 @@ import {
   type AssignableDoctor,
   type DoctorPatientRow,
 } from '../api/staff/doctorReports'
+import { Icon } from '../components/Icon'
 import { errorMessage, useI18n } from '../i18n/context'
-import { Avatar } from './StaffUi'
+import { initials } from './staffFormat'
 
 interface Props {
   fromDoctorName: string
@@ -17,7 +18,7 @@ interface Props {
   onDone: (moved: number) => void
 }
 
-/** ST_DoiBacSi: side panel to pick the new responsible doctor for the chosen patients. */
+/** ST_DoiBacSi: dialog to pick the new responsible doctor for the chosen patients. */
 export default function ReassignDoctorPanel({ fromDoctorName, currentDoctorId, patients, onCancel, onDone }: Props) {
   const { t } = useI18n()
   const [doctors, setDoctors] = useState<AssignableDoctor[]>([])
@@ -45,52 +46,79 @@ export default function ReassignDoctorPanel({ fromDoctorName, currentDoctorId, p
   }
 
   return (
-    <aside className="st-card st-panel">
-      <h3 style={{ margin: 0 }}>Đổi bác sĩ phụ trách</h3>
-      <p className="st-muted" style={{ margin: 0 }}>Mỗi bệnh nhân chỉ có một bác sĩ phụ trách tại một thời điểm.</p>
-
-      <div>
-        <strong>BỆNH NHÂN ĐƯỢC CHUYỂN ({patients.length})</strong>
-        <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
-          {patients.map((p) => (
-            <li key={p.patientId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
-              <Avatar name={p.fullName} />
-              <span>{p.fullName}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="st-muted">Hiện do BS. {fromDoctorName} phụ trách.</div>
-      </div>
-
-      <div>
-        <strong>CHỌN BÁC SĨ MỚI</strong>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          {doctors.map((d) => (
-            <label key={d.doctorId} className="st-check st-card" style={{ padding: 10 }}>
-              <input type="radio" name="new-doctor" checked={newDoctorId === d.doctorId}
-                onChange={() => setNewDoctorId(d.doctorId)} />
-              <span>
-                <strong>BS. {d.doctorName}</strong>
-                <small className="st-muted" style={{ display: 'block' }}>
-                  {d.specialty} · đang quản lý {d.managedPatients} bệnh nhân
-                </small>
-              </span>
-            </label>
-          ))}
-          {doctors.length === 0 && !error && <div className="st-muted">Chưa có bác sĩ nào khác đang hoạt động.</div>}
+    <div className="st-dialog-backdrop" role="presentation" onClick={() => !saving && onCancel()}>
+      <div
+        className="st-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reassign-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="st-dialog-head">
+          <div>
+            <h3 id="reassign-title">Đổi bác sĩ phụ trách</h3>
+            <p>Mỗi bệnh nhân chỉ có một bác sĩ phụ trách tại một thời điểm.</p>
+          </div>
+          <button type="button" className="st-dialog-close" aria-label="Đóng" disabled={saving} onClick={onCancel}>
+            <Icon name="close" size={18} />
+          </button>
         </div>
-        <div className="st-muted" style={{ marginTop: 6 }}>Chỉ hiện bác sĩ đang hoạt động. Bác sĩ bị khóa không được chọn.</div>
-      </div>
 
-      {error && <div className="st-msg st-msg--err">{error}</div>}
+        <div>
+          <div className="st-dialog-label">BỆNH NHÂN ĐƯỢC CHUYỂN ({patients.length})</div>
+          <div className="st-dialog-tags">
+            {patients.map((p) => (
+              <span key={p.patientId} className="st-dialog-tag">{p.fullName}</span>
+            ))}
+          </div>
+          <div className="st-dialog-note">
+            Hiện do <b>BS. {fromDoctorName}</b> phụ trách.
+          </div>
+        </div>
 
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="st-btn st-btn--ghost" onClick={onCancel} disabled={saving}>Hủy</button>
-        <button type="button" className="st-btn" onClick={() => void confirm()}
-          disabled={saving || newDoctorId === null}>
-          {saving ? 'Đang chuyển...' : 'Xác nhận chuyển'}
-        </button>
+        <div>
+          <div className="st-dialog-label">CHỌN BÁC SĨ MỚI</div>
+          <div className="st-dialog-doctors" role="radiogroup">
+            {doctors.map((d) => {
+              const on = newDoctorId === d.doctorId
+              return (
+                <button
+                  key={d.doctorId}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={on ? 'st-doctor-option on' : 'st-doctor-option'}
+                  onClick={() => setNewDoctorId(d.doctorId)}
+                >
+                  <span className="st-doctor-avatar">{initials(d.doctorName)}</span>
+                  <span className="st-doctor-text">
+                    <span className="st-doctor-name">BS. {d.doctorName}</span>
+                    <span className="st-doctor-sub">
+                      {d.specialty} · đang quản lý {d.managedPatients} bệnh nhân
+                    </span>
+                  </span>
+                  <span className="st-doctor-radio">{on && <Icon name="tick" size={14} />}</span>
+                </button>
+              )
+            })}
+            {doctors.length === 0 && !error && (
+              <div className="st-dialog-note">Chưa có bác sĩ nào khác đang hoạt động.</div>
+            )}
+          </div>
+          <div className="st-dialog-note">Chỉ hiện bác sĩ đang hoạt động. Bác sĩ bị khóa không được chọn.</div>
+        </div>
+
+        {error && <div className="st-msg st-msg--err">{error}</div>}
+
+        <div className="st-dialog-actions">
+          <button type="button" className="st-dialog-cancel" onClick={onCancel} disabled={saving}>Hủy</button>
+          <button type="button" className="st-dialog-ok" onClick={() => void confirm()}
+            disabled={saving || newDoctorId === null}>
+            <Icon name="tick" size={18} />
+            {saving ? 'Đang chuyển...' : 'Xác nhận chuyển'}
+          </button>
+        </div>
       </div>
-    </aside>
+    </div>
   )
 }

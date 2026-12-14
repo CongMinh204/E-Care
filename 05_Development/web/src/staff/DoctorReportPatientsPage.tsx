@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useOutletContext, useParams } from 'react-router-dom'
 import {
   fetchDoctorPatients,
   type DoctorPatientRow,
   type DoctorPatientsResponse,
 } from '../api/staff/doctorReports'
+import type { HeaderContext } from '../app/layouts/WebLayout'
 import { errorMessage, useI18n } from '../i18n/context'
 import ReassignDoctorPanel from './ReassignDoctorPanel'
 import { Avatar, Chip, IconSearch } from './StaffUi'
@@ -36,6 +37,7 @@ export default function DoctorReportPatientsPage() {
   const { t } = useI18n()
   const { doctorId } = useParams()
   const id = Number(doctorId)
+  const { setHeaderTitle } = useOutletContext<HeaderContext>()
 
   const [data, setData] = useState<DoctorPatientsResponse | null>(null)
   const [keyword, setKeyword] = useState('')
@@ -63,6 +65,12 @@ export default function DoctorReportPatientsPage() {
     return () => clearTimeout(timer)
   }, [keyword, load])
 
+  // The header says whose patients these are.
+  const doctorName = data?.doctor.doctorName
+  useEffect(() => {
+    if (doctorName) setHeaderTitle(`Bệnh nhân của BS. ${doctorName}`)
+  }, [doctorName, setHeaderTitle])
+
   const toggle = (patientId: number) =>
     setSelected((cur) => (cur.includes(patientId) ? cur.filter((x) => x !== patientId) : [...cur, patientId]))
 
@@ -88,8 +96,6 @@ export default function DoctorReportPatientsPage() {
 
   return (
     <div className="st-page">
-      <div><Link to="/staff/doctor-reports" className="st-link">← Quay lại báo cáo bác sĩ</Link></div>
-
       {error && <div className="st-msg st-msg--err">{error}</div>}
       {notice && <div className="st-msg st-msg--ok">{notice}</div>}
 
@@ -118,7 +124,7 @@ export default function DoctorReportPatientsPage() {
             phụ trách.
           </p>
 
-          <div className={panelOpen ? 'st-split' : undefined}>
+          <div>
             <div className="st-card st-table-wrap">
               <div className="st-toolbar" style={{ padding: 14 }}>
                 <label className="st-search" style={{ flex: 1 }}>

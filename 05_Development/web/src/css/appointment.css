@@ -415,3 +415,166 @@ button.appt-prev-visit:hover { background: var(--color-primary-soft); }
 .appt-pdf { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
 .appt-pdf .appt-error { margin: 0; }
 .appt-modal-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+
+/* Check-in page (mock-up ST_CheckIn): stat cards, tabs, toolbar, table, pills, buttons */
+.ci-page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.ci-page .pagination { margin-top: 0; }
+.ci-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+.ci-stat {
+  flex: 1; min-width: 200px; display: flex; align-items: center; gap: 14px; padding: 18px;
+  background: #fff; border: 1px solid #e3e8f0; border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(16, 38, 74, 0.06), 0 6px 16px rgba(16, 38, 74, 0.05);
+}
+.ci-stat-icon {
+  width: 52px; height: 52px; border-radius: 14px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.ci-stat-icon.purple { background: #eee9fd; color: #5b3bd0; }
+.ci-stat-icon.green { background: #dff4e8; color: #17794a; }
+.ci-stat-icon.amber { background: #fff0d9; color: #a85a00; }
+.ci-stat-label { font-size: 13px; color: #566680; font-weight: 600; }
+.ci-stat-value { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.ci-stat-sub { font-size: 13px; font-weight: 600; }
+.ci-stat-sub.purple { color: #5b3bd0; }
+
+.ci-tabs { margin-bottom: 0; }
+.ci-flash { margin-bottom: 0; }
+
+.ci-toolbar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.ci-search { position: relative; width: 360px; max-width: 100%; color: #566680; }
+.ci-search svg { position: absolute; left: 14px; top: 12px; pointer-events: none; }
+.ci-search input,
+.ci-select select {
+  height: 44px; width: 100%; box-sizing: border-box; border: 1px solid #c5cedb; border-radius: 12px;
+  font-family: inherit; font-size: 15px; color: #1b2b44; background: #fff;
+}
+.ci-search input { padding: 0 14px 0 44px; }
+.ci-select { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.ci-select select { padding: 0 12px; min-width: 220px; font-weight: 400; }
+
+.ci-table-box { border: 1px solid #e3e8f0; border-radius: 12px; overflow-x: auto; background: #fff; }
+.ci-table-box.pending { opacity: 0.55; transition: opacity 0.15s; }
+.ci-message { padding: 24px 16px; }
+.ci-table { width: 100%; border-collapse: collapse; }
+.ci-table th {
+  text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: #566680; background: #f7f9fc; border-bottom: 1px solid #e3e8f0; white-space: nowrap;
+}
+.ci-table td { padding: 13px 16px; font-size: 14.5px; border-bottom: 1px solid #e3e8f0; vertical-align: middle; }
+.ci-table tr:last-child td { border-bottom: none; }
+/* A checked-in patient with no responsible doctor: the row is highlighted until Staff assign one. */
+.ci-table tr.ci-needs-doctor td { background: #fffaf0; }
+
+.ci-person { display: flex; align-items: center; gap: 12px; }
+.ci-person-name { font-weight: 600; }
+.ci-person-sub { font-size: 13px; color: #566680; white-space: nowrap; }
+.ci-avatar {
+  width: 38px; height: 38px; border-radius: 50%; flex: none; font-weight: 700; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+}
+.ci-avatar.teal { background: #ddf3ef; color: #0b7f70; }
+.ci-avatar.blue { background: #e8f0fd; color: #1f5fd6; }
+.ci-avatar.amber { background: #fff0d9; color: #a85a00; }
+.ci-avatar.purple { background: #eee9fd; color: #5b3bd0; }
+
+.ci-cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; white-space: nowrap; }
+.ci-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.ci-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.ci-pill.blue { background: #e8f0fd; color: #1f5fd6; }
+.ci-pill.green { background: #dff4e8; color: #17794a; }
+.ci-pill.purple { background: #eee9fd; color: #5b3bd0; }
+.ci-pill.amber { background: #fff0d9; color: #a85a00; }
+.ci-pill.red { background: #fdecea; color: #b42318; }
+.ci-pill.gray { background: #eef1f6; color: #566680; }
+
+.ci-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ci-checkin-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px;
+  border: 0; border-radius: 12px; background: #1f5fd6; color: #fff; font-family: inherit; font-size: 14.5px;
+  font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: 0 4px 10px rgba(31, 95, 214, 0.28);
+}
+.ci-checkin-btn:hover { background: #1a52bb; }
+.ci-btn {
+  height: 42px; padding: 0 14px; border: 1px solid #c5cedb; border-radius: 12px; background: #fff; color: #1b2b44;
+  font-family: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.ci-cell-stack .ci-btn { height: 34px; border-radius: 10px; font-size: 13px; }
+.ci-btn.danger { color: #b42318; border-color: #f1c4bf; }
+.ci-btn:hover { background: #f7f9fc; }
+.ci-note { font-size: 13px; color: #566680; line-height: 1.4; }
+
+/* Responsible doctor cell of the check-in list (mock-up ST_CheckIn) */
+.appt-responsible { display: flex; align-items: center; gap: 10px; }
+.appt-resp-name { font-weight: 600; }
+.appt-resp-change {
+  background: none; border: 0; padding: 0; color: #1f5fd6; font-family: inherit; font-weight: 600;
+  font-size: 13px; cursor: pointer;
+}
+.appt-resp-change:hover { text-decoration: underline; }
+.appt-resp-none { color: var(--color-muted); }
+.appt-hint { font-size: 12px; color: var(--color-muted); }
+.appt-resp-edit { display: flex; flex-direction: column; gap: 8px; min-width: 230px; }
+.appt-resp-pill {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; background: #fff0d9; color: #a85a00;
+  font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+}
+.appt-resp-pill i { width: 7px; height: 7px; border-radius: 50%; background: #a85a00; flex: none; }
+.appt-resp-controls { display: flex; align-items: center; gap: 8px; }
+.appt-resp-select { position: relative; flex: 1; min-width: 150px; }
+.appt-resp-select select {
+  appearance: none; -webkit-appearance: none; width: 100%; height: 38px; box-sizing: border-box;
+  border: 1.5px solid var(--color-primary); border-radius: 10px; padding: 0 34px 0 12px; font-size: 14px;
+  font-family: inherit; background: #fff; color: var(--color-text);
+}
+.appt-resp-select svg { position: absolute; right: 10px; top: 11px; color: var(--color-muted); pointer-events: none; }
+.appt-resp-save {
+  display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 10px; border: 0;
+  background: var(--color-primary); color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer;
+}
+.appt-resp-save:disabled { opacity: 0.45; cursor: not-allowed; }
+.appt-resp-cancel {
+  height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--color-input-border); background: #fff;
+  color: var(--color-text); font-weight: 600; font-size: 14px; cursor: pointer;
+}
+
+/*
+ * Doctor lists of the check-in page: the open list is a white card like the rest of the app.
+ * Only browsers that support "base-select" (Chrome, Edge) draw it; the others keep their own list.
+ */
+@supports (appearance: base-select) {
+  .ci-select select,
+  .appt-resp-select select {
+    appearance: base-select; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    white-space: nowrap; cursor: pointer;
+    /* A long name is cut before the arrow (at the inner edge, not under the right padding). */
+    overflow: clip; overflow-clip-margin: content-box;
+  }
+  .ci-select select:focus-visible { outline: none; border-color: #1f5fd6; box-shadow: 0 0 0 3px #e8f0fd; }
+  .ci-select select::picker-icon { color: #566680; transition: rotate 0.15s; }
+  .ci-select select:open::picker-icon { rotate: 180deg; }
+  /* The responsible-doctor list already draws its own arrow. */
+  .appt-resp-select select::picker-icon { display: none; }
+
+  .ci-select select::picker(select),
+  .appt-resp-select select::picker(select) {
+    appearance: base-select; margin-top: 6px; padding: 6px; border: 1px solid #e3e8f0; border-radius: 12px;
+    background: #fff; box-shadow: 0 10px 30px rgba(16, 38, 74, 0.14);
+  }
+  .ci-select option,
+  .appt-resp-select option {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
+    font-size: 14.5px; font-weight: 500; color: #1b2b44; cursor: pointer;
+  }
+  .ci-select option:hover,
+  .ci-select option:focus-visible,
+  .appt-resp-select option:hover,
+  .appt-resp-select option:focus-visible { background: #f3f6fb; outline: none; }
+  .ci-select option:checked,
+  .appt-resp-select option:checked { background: #e8f0fd; color: #1f5fd6; font-weight: 600; }
+  /* Tick of the chosen doctor on the right. */
+  .ci-select option::checkmark,
+  .appt-resp-select option::checkmark { order: 1; margin-left: auto; }
+}
