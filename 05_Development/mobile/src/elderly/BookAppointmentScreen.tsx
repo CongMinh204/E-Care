@@ -167,7 +167,7 @@ export function BookAppointmentScreen() {
 
   // Days the patient can still use: with a free slot and no other appointment of the patient that day.
   const openDays = (slotList?.data ?? []).filter(
-    (d) => d.slots.some((s) => s.available) && !patient.bookedDates.includes(d.date),
+    (d) => d.slots.some((s) => s.available) && !patient.bookedDates.includes(d.date), //some se tra ve true neu 1 dieu kien dung
   )
   const chosenDay = openDays.find((d) => d.date === date) ?? openDays[0] ?? null
   const daySlots = chosenDay?.slots ?? []
