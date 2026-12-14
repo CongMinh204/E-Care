@@ -1,5 +1,5 @@
 import { ApiError } from '../api/client'
-import type { MedicineOption, PrescriptionItem, PrescriptionItemRequest, UpdatePrescriptionRequest } from '../types/clinical'
+import type { MedicineOption, PrescriptionItem, PrescriptionItemRequest, CreatePrescriptionRequest } from '../types/clinical'
 import { getPrescriptionEndDate } from './prescriptionView'
 
 export function currentPrescriptionItems(items: PrescriptionItem[]): PrescriptionItem[] {
@@ -46,21 +46,21 @@ export class PrescriptionItemDraftError extends Error {
   }
 }
 
-export function buildPrescriptionUpdate(
-  header: Omit<UpdatePrescriptionRequest, 'items'>,
+export function buildPrescriptionCreate(
+  header: { patientId: number; diagnosis: string; startDate: string; notes?: string | null },
   items: PrescriptionItemDraft[],
-  medicines: MedicineOption[],
-): UpdatePrescriptionRequest {
+): CreatePrescriptionRequest {
+  if (!header.diagnosis.trim()) throw new Error('Vui lòng nhập chẩn đoán.')
   if (!header.startDate) throw new Error('Vui lòng chọn ngày bắt đầu.')
   if (items.length === 0) throw new Error('Đơn thuốc phải có ít nhất một thuốc.')
   const seen = new Set<number>()
   const requests = items.map(item => {
     let field: keyof PrescriptionItemDraft = 'medicineId'
     try {
-      const medicine = medicines.find(row => row.medicineId === item.medicineId)
-      if (!medicine) throw new Error(`Vui lòng chọn lại thuốc "${item.medicineName || 'chưa chọn'}" từ danh mục.`)
-      if (seen.has(medicine.medicineId)) throw new ApiError(409, 'DUPLICATE_MEDICINE')
-      seen.add(medicine.medicineId)
+      const medicine = { medicineId: item.medicineId, displayName: item.medicineName }
+      if (!Number.isInteger(item.medicineId) || !item.medicineId || item.medicineId < 1) throw new Error(`Vui lòng chọn lại thuốc "${item.medicineName || 'chưa chọn'}" từ danh mục.`)
+      if (seen.has(item.medicineId!)) throw new ApiError(409, 'DUPLICATE_MEDICINE')
+      seen.add(item.medicineId!)
       field = 'dosage'
       if (!item.dosage.trim()) throw new Error('Vui lòng nhập liều mỗi lần.')
       field = 'unit'
@@ -79,8 +79,7 @@ export function buildPrescriptionUpdate(
         throw new Error('Số ngày dùng phải là số nguyên từ 1 đến 90.')
       }
       return {
-        ...(item.itemId ? { itemId: item.itemId } : {}),
-        medicineId: medicine.medicineId, medicineName: item.itemId ? item.medicineName : medicine.displayName,
+        medicineId: item.medicineId!, medicineName: medicine.displayName,
         dosage: item.dosage.trim(), unit: item.unit.trim(), frequencyPerDay: times.length,
         scheduleTimes: times.join(','), durationDays: days, instructions: item.instructions.trim(),
       }
@@ -89,7 +88,7 @@ export function buildPrescriptionUpdate(
     }
   })
   return {
-    diagnosis: header.diagnosis ?? null, startDate: header.startDate,
+    patientId: header.patientId, diagnosis: header.diagnosis.trim(), startDate: header.startDate,
     endDate: getPrescriptionEndDate(header.startDate, requests.map(item => item.durationDays)),
     notes: header.notes?.trim() || null, items: requests,
   }

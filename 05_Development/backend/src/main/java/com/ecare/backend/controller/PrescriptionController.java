@@ -3,7 +3,6 @@ package com.ecare.backend.controller;
 import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.service.CurrentActor;
 import com.ecare.backend.service.PrescriptionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,7 +14,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -76,23 +74,6 @@ public class PrescriptionController {
                                 ApiResponse.<PrescriptionResponse>builder()
                                                 .success(true)
                                                 .message("Request successful")
-                                                .payload(prescription)
-                                                .build());
-        }
-
-        @PutMapping("/prescriptions/{prescriptionId}")
-        public ResponseEntity<ApiResponse<PrescriptionResponse>> updatePrescription(
-                        @PathVariable Integer prescriptionId,
-                        @Valid @RequestBody UpdatePrescriptionRequest body,
-                        HttpServletRequest httpRequest) {
-
-                var prescription = prescriptionService.updatePrescription(
-                                CurrentActor.fromRequest(httpRequest), prescriptionId, body);
-
-                return ResponseEntity.ok(
-                                ApiResponse.<PrescriptionResponse>builder()
-                                                .success(true)
-                                                .message("Updated successfully")
                                                 .payload(prescription)
                                                 .build());
         }

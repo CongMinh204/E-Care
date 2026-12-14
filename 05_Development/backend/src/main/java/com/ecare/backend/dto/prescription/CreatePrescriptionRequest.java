@@ -21,7 +21,6 @@ public class CreatePrescriptionRequest {
     @NotNull
     private Integer patientId;
 
-    @NotNull
     private Integer appointmentId;
 
     @Size(max = 2000)

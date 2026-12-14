@@ -246,86 +246,57 @@ draft and contact-error/retry regressions with the same API isolation.
 
 ## Doctor prescription tab
 
-The patient-detail prescription tab has three full-width sections: medication
-adherence, every Active prescription, and read-only Completed/Cancelled history.
-It has no create-prescription form. `POST /api/v1/prescriptions` and
-`GET /api/v1/medicines` remain available for the appointment module; removing the
-tab form does not remove those endpoints or the prescription-generation rules.
-M3's create UI is a separate delivery dependency.
+The tab has patient-wide adherence statistics above a two-column workspace.
+Active prescriptions and collapsible read-only history are on the left. An inline
+new-prescription form is on the right. Narrow screens stack the two columns.
+The form automatically uses the clinic day at submission as its start date and
+has no date picker. It starts empty, independently expands each medicine and retains every
+field when a row is collapsed. Invalid rows expand and focus their rejected field.
 
-The default range is 30 inclusive calendar days in `Asia/Ho_Chi_Minh`; the
-7-day option includes today and the preceding six days. Every counter uses the
-same scheduled-dose date window, ending at 23:59:59 today, not all future Pending
-doses. The ratio remains `Taken / (Taken + Missed) * 100`; the UI displays
-“Chưa có dữ liệu” when the denominator is zero instead of interpreting that as
-zero adherence. Existing API clients still receive the numeric rate field.
+The shared `MedicineSearchInput` is also used by the examination flow. Both use
+`GET /api/v1/medicines?q=...`, debounce input and ignore stale responses. Typing
+clears the catalog identity. Arrow keys, Enter, mouse and Escape are supported.
+Compact suggestions in the new form show one name/strength line; the examination
+keeps its existing route/description presentation. Catalog errors differ from an
+empty search. The backend revalidates active catalog identities and stores names.
 
-`GET /api/v1/patients/{patientId}/medication-adherence?allTime=true&to=...`
-finds the patient's earliest dose at or before `to` and returns the complete
-window. Empty/future-only data returns a zero-count window on `to`'s calendar
-day. Combining `allTime=true` with `from` returns HTTP 400 `VALIDATION_ERROR`.
-Omitting the new flag preserves the old endpoint defaults and from/to contract.
+`POST /api/v1/prescriptions` accepts a missing or null `appointmentId` and returns
+201 with the created prescription. Standalone creation requires the responsible
+doctor. The new form omits `appointmentId` and all old item/prescription IDs.
+Supplying an appointment retains existing appointment ownership, state and
+prescriber checks. Standalone prescriptions never enter older visit results/PDFs.
+Migration V14 makes the existing appointment association nullable and preserves its
+foreign key and old data. Responses omit null appointment IDs, and UI links never
+point to absent IDs. Creation still accepts an optional endDate and validates each
+inclusive item window. The form derives endDate from its longest medicine course.
 
-Edit opens a native dialog, fetches the exact prescription and active medicine
-catalog, and sends `PUT /api/v1/prescriptions/{id}`. It retains original textual
-dosages, units and arbitrary HH:mm times. Legacy identities are never guessed;
-the doctor must explicitly select a catalog entry. Only current items are sent.
-Existing medicines start collapsed with live name, dosage/unit, time and duration
-summaries. Each expands independently without losing its draft; newly added or
-invalid items expand automatically. Remove actions live inside the expanded item.
-The entire prescription still has one Save action.
+Issued prescriptions are immutable. PUT `/api/v1/prescriptions/{id}` returns 405
+with `HTTP_ERROR` and the framework Allow header. `startDateEditable` remains in
+read responses as false for compatibility. Existing item versions remain stored.
 
-Diagnosis, existing catalog medicine names/IDs and existing units are read-only.
-The server exposes `startDateEditable`: true only for an Active course whose start
-date is still future in `Asia/Ho_Chi_Minh` and has no Taken/Missed dose on any
-version. The update endpoint rechecks it; a missing flag locks the UI conservatively.
-It derives endDate from `startDate + max(current durationDays) - 1`, ignoring
-stale client endDate values. Create-prescription optional endDate behavior is unchanged.
-Retained lines send their current `itemId`; foreign/retired IDs and changed
-identity/name/unit return HTTP 409 `PRESCRIPTION_ITEM_LOCKED`. Legacy reconciliation
-can select an explicit active catalog ID without changing its original unit.
-Older requests without itemId match existing current catalog IDs for these checks.
-Changed diagnoses and locked dates return HTTP 409 `PRESCRIPTION_DIAGNOSIS_LOCKED`
-and `PRESCRIPTION_START_DATE_LOCKED`.
-Edits/stops, intake confirmation and missed-dose transitions serialize on the same
-Prescription row lock before checking eligibility or changing doses. Confirmation
-loads its dose after acquiring the lock; the missed-dose job conditionally checks
-Pending again after the batch's initial read. Existing intake permissions and
-missed-dose timing rules are unchanged.
+Stopping requires confirmation and uses PATCH `/api/v1/prescriptions/{id}/stop`.
+It removes future Pending doses under the prescription row lock and retains past
+Pending/Taken/Missed rows. Stopping and creating in this tab are separate actions.
+A failed create leaves a previously stopped course stopped. Stop and statistics
+refreshes preserve the new draft; only acknowledged creation or explicit reset
+clears it. Requests are not automatically resubmitted. If the list refresh fails
+after creation, use its read retry instead of creating the same course again.
+The previously approved visit-completion replacement exception is unchanged.
 
-Instructions use a fixed-height textarea with internal scrolling and no resize
-handle. The redundant locked-name/unit helper sentence is omitted. New/legacy
-medicine selectors use a keyboard-accessible bounded popup (about six rows),
-including arrow/Home/End navigation, type-ahead and Escape without closing the dialog.
-The popup opens upward when necessary and closes on surrounding scroll/resize.
-Local/API item validation expands and focuses the actual rejected field.
-Failed writes retain their draft; in-flight writes freeze inputs and prevent
-repeated submission. Successful writes refresh the current adherence range.
-The discard decision blocks editing/saving until the doctor chooses to
-continue or discard; an in-flight save cannot be discarded.
+The default adherence period is 30 inclusive clinic days. Seven days includes
+today and the preceding six days. All-time uses `allTime=true` without `from`.
+The rate uses Taken / (Taken + Missed); no completed doses displays an unavailable
+rate. Counts remain patient-wide and retain the chosen range after mutations.
+History sorts by start date; medicine displays show duration in days. Old valid
+appointment links remain available. Patient navigation unmounts the old draft,
+ignores delayed responses and clears patient-specific status messages.
 
-Stop requires confirmation and sends
-`PATCH /api/v1/prescriptions/{id}/stop`. It moves only that prescription to
-Cancelled history. The backend preserves Taken/Missed/past doses and retired
-item versions; this UI does not change those rules or auto-complete courses.
-Each medicine's final day is inclusive (`startDate + durationDays - 1`), not the
-whole prescription's optional endDate. Retired versions show their stored
-duration/schedule but no fabricated original start/end dates.
-An Active course with retired items also provides a read-only detail link so
-its previous medicine versions remain accessible before it is stopped.
-
-History sorts by treatment start date, not an invented creation timestamp.
-Appointment links use the real `appointmentId`; missing appointment metadata
-shows the ID without guessing the visit date from treatment start.
-Statistics, list, appointment metadata and dialog/catalog errors have independent
-retry states. Patient changes invalidate old dialog and data responses.
-
-`tests/doctor/prescriptionTab.browser.js` runs against a temporary dev server on
-port 5181 with all application APIs intercepted, including writes.
-`MedicationAdherenceIntegrationTest` uses an isolated H2 database for all-time
-range/security checks and an actual create → list → update → stop API flow.
-That flow needs no M3 UI and proves past doses survive updates/stops; it never
-seeds or modifies the shared application database.
+Verification uses JUnit/H2, Vitest, `prescriptionTab.browser.js` against port 5177
+and the real examination fixture `medicineSearch.browser.js`. Application API
+requests are intercepted in browser tests. `PrescriptionStandaloneMigrationTest`
+is opt-in via `ECARE_LOCAL_STANDALONE_TEST_URL` and accepts only a local disposable
+`ecare_rx_standalone_test_*` database. It checks V13 to V14 with linked history,
+doses and FK preservation. Never use the application/shared database for this test.
 
 ### Doctor calls via SIM
 

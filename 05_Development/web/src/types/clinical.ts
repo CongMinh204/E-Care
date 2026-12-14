@@ -154,15 +154,7 @@ export interface PrescriptionItemRequest {
 
 export interface CreatePrescriptionRequest {
   patientId: number
-  appointmentId: number
-  diagnosis?: string | null
-  startDate: string
-  endDate?: string | null
-  notes?: string | null
-  items: PrescriptionItemRequest[]
-}
-
-export interface UpdatePrescriptionRequest {
+  appointmentId?: number | null
   diagnosis?: string | null
   startDate: string
   endDate?: string | null
@@ -188,7 +180,7 @@ export interface Prescription {
   patientId: number
   doctorId: number
   doctorName: string | null
-  appointmentId: number
+  appointmentId?: number | null
   diagnosis: string | null
   startDate: string
   startDateEditable?: boolean

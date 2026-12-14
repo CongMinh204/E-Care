@@ -4,7 +4,6 @@ import type {
   MedicationAdherence,
   MedicineOption,
   Prescription,
-  UpdatePrescriptionRequest,
 } from '../../types/clinical'
 
 export function fetchPrescriptions(patientId: string) {
@@ -17,10 +16,6 @@ export function fetchPrescription(prescriptionId: number) {
 
 export function createPrescription(body: CreatePrescriptionRequest) {
   return apiRequest<Prescription>('/api/v1/prescriptions', { method: 'POST', body })
-}
-
-export function updatePrescription(prescriptionId: number, body: UpdatePrescriptionRequest) {
-  return apiRequest<Prescription>(`/api/v1/prescriptions/${prescriptionId}`, { method: 'PUT', body })
 }
 
 export function stopPrescription(prescriptionId: number) {

@@ -91,7 +91,15 @@ export default function PatientDetailPage() {
             setProfileRetry((retry) => retry + 1)
           }} />
       )}
-      {tab === 'rx' && <PrescriptionTab patientId={id} />}
+      {tab === 'rx' && <>
+        {profileError && <div className="dr-card dr-section" role="alert">
+          <p>Không tải được thông tin bệnh nhân. {profileError}</p>
+          <button className="dr-btn dr-btn--soft" onClick={() => {
+            setLoadedProfileId(''); setProfileError(''); setProfileRetry(retry => retry + 1)
+          }}>Thử lại thông tin bệnh nhân</button>
+        </div>}
+        <PrescriptionTab patientId={id} profile={currentProfile} />
+      </>}
       {tab === 'history' && <AppointmentHistoryTab key={id} patientId={id} />}
       {tab === 'exam' && <ExamResultsTab patientId={id} />}
     </div>
