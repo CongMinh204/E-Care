@@ -11,10 +11,10 @@ async (browserPage) => {
   let profileFailed = false;
   const alerts = [
     { alertId: 101, patientId: 1, patientCode: 'TEST-P001', patientName: 'Test Patient',
-      title: 'Critical database alert', message: 'Critical details', severity: 'Critical', state: 'Open',
+      title: 'Critical database alert', message: 'Critical details', severity: 'CRITICAL', state: 'OPEN',
       triggeredAt: '2026-12-12T08:00:00' },
     { alertId: 102, patientId: 1, patientCode: 'TEST-P001', patientName: 'Test Patient',
-      title: 'Warning database alert', message: 'Warning details', severity: 'Warning', state: 'Open',
+      title: 'Warning database alert', message: 'Warning details', severity: 'WARNING', state: 'OPEN',
       triggeredAt: '2026-12-12T07:00:00' },
   ];
   await context.addInitScript(() => localStorage.setItem('ecare.token', 'fake-local-test-token'));
@@ -31,11 +31,11 @@ async (browserPage) => {
       }
       payload = { patientId: 1, patientCode: 'TEST-P001', fullName: 'Test Patient', phone: '0900009001' };
     } else if (path === '/api/v1/doctor/patients/1/alerts') {
-      payload = alerts.filter(alert => alert.state !== 'Resolved');
+      payload = alerts.filter(alert => alert.state !== 'RESOLVED');
     } else if (path.startsWith('/api/v1/doctor/patients/1/alerts/')) {
       const alert = alerts.find(alert => alert.alertId === Number(path.split('/')[7]));
       if (path.endsWith('/resolve')) {
-        alert.state = 'Resolved';
+        alert.state = 'RESOLVED';
         alert.resolutionNote = route.request().postDataJSON().note;
       }
       payload = alert;
@@ -81,7 +81,7 @@ async (browserPage) => {
     }
 
     try {
-      alerts[0].state = 'Open';
+      alerts[0].state = 'OPEN';
       delete alerts[0].resolutionNote;
       await openAlert(101);
       await page.getByLabel('Ghi chú xử lý').fill('Draft for alert A');

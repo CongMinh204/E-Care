@@ -6,7 +6,7 @@ import {
 const fetchMock = vi.fn<typeof fetch>()
 const alert = {
   alertId: 101, patientId: 7, patientCode: 'TEST-007', patientName: 'Test Patient',
-  title: 'SpO₂ thấp', message: 'Saved alert details', severity: 'Warning', state: 'Acknowledged',
+  title: 'SpO₂ thấp', message: 'Saved alert details', severity: 'WARNING', state: 'ACKNOWLEDGED',
   triggeredAt: '2026-12-12T00:30:00',
 }
 
@@ -37,7 +37,7 @@ describe('patient-list database API', () => {
 
   it('reads a selected resolved alert directly instead of falling back to another open alert', async () => {
     fetchMock.mockResolvedValue(Response.json({ success: true, payload: {
-      ...alert, severity: 'Critical', state: 'Resolved', resolutionNote: 'Saved note',
+      ...alert, severity: 'CRITICAL', state: 'RESOLVED', resolutionNote: 'Saved note',
     } }))
     expect(await fetchPatientAlert('7', 101)).toMatchObject({
       id: 101, severity: 'CRITICAL', status: 'RESOLVED', note: 'Saved note',
@@ -54,7 +54,7 @@ describe('patient-list database API', () => {
   })
 
   it('resolves a database alert with a trimmed note and uses the returned DTO', async () => {
-    fetchMock.mockResolvedValue(Response.json({ success: true, payload: { ...alert, state: 'Resolved' } }))
+    fetchMock.mockResolvedValue(Response.json({ success: true, payload: { ...alert, state: 'RESOLVED' } }))
     expect(await resolvePatientAlert('7', 101, '  Follow up  ')).toMatchObject({ id: 101, status: 'RESOLVED' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, request] = fetchMock.mock.calls[0]

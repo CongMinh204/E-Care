@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.repository.AlertRepository;
 import com.ecare.backend.repository.DeviceRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.UserRepository;
@@ -28,6 +29,8 @@ class WatchServiceTest {
                 mock(UserRepository.class),
                 mock(PatientAccessService.class),
                 mock(AuditLogService.class),
+                mock(AlertRepository.class),
+                mock(DoctorPatientAlertService.class),
                 "");
         CurrentActor doctor = new CurrentActor(1, "Doctor", "127.0.0.1");
 

@@ -1,12 +1,16 @@
 package com.ecare.backend.integration;
 
+import com.ecare.backend.dto.live.LiveAlert;
 import com.ecare.backend.dto.live.LiveVitals;
 import com.ecare.backend.entity.*;
 import com.ecare.backend.repository.AlertRepository;
 import com.ecare.backend.repository.DeviceRepository;
 import com.ecare.backend.repository.VitalReadingRepository;
 import com.ecare.backend.service.CurrentActor;
+import com.ecare.backend.exception.ApiException;
+import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.service.LiveStore;
+import com.ecare.backend.service.WatchAlertWriter;
 import com.ecare.backend.service.WatchIngestionService;
 import com.ecare.backend.service.WatchService;
 import jakarta.persistence.EntityManager;
@@ -27,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Integration coverage for develop's asynchronous database-backed watch flow. */
 @SpringBootTest(properties = {
@@ -50,8 +55,10 @@ class WatchAlertPersistenceIntegrationTest {
     @Autowired private LiveStore store;
     @Autowired private WatchIngestionService ingestion;
     @Autowired private WatchService watch;
+    @Autowired private WatchAlertWriter alertWriter;
     private Integer patientId;
     private Integer doctorUserId;
+    private Integer deviceId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -80,6 +87,7 @@ class WatchAlertPersistenceIntegrationTest {
             device.setStatus("Active");
             device.setAssignedAt(LocalDateTime.now());
             entityManager.persist(device);
+            deviceId = device.getId();
         });
         ReflectionTestUtils.setField(store, "latestVitals", null);
         ReflectionTestUtils.setField(store, "lastRecentDbPersistAt", 0L);
@@ -106,7 +114,7 @@ class WatchAlertPersistenceIntegrationTest {
             assertThat(reading.getPatient().getPatientId()).isEqualTo(patientId);
             assertThat(reading.getDevice().getId()).isNotNull();
         });
-        LiveStore restarted = new LiveStore(readings, devices, alerts, "TEST-WATCH");
+        LiveStore restarted = new LiveStore(readings, devices, alerts, alertWriter, "TEST-WATCH");
         try {
             assertThat(restarted.history()).extracting(LiveStore.Sample::bpm).containsExactly(72, 75);
             assertThat(watch.history(actor(), "hr").points()).hasSize(2);
@@ -124,23 +132,83 @@ class WatchAlertPersistenceIntegrationTest {
         for (int index = 5; index < 10; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
         drainWriter(store);
 
+        // Stored with the codes the CK_Alert_* constraints accept (V17); raised once, not on every sample.
         assertThat(alerts.findAll()).singleElement().satisfies(alert -> {
-            assertThat(alert.getAlertType()).isEqualTo("HEART_RATE_HIGH");
-            assertThat(alert.getSeverity()).isEqualTo("CRITICAL");
-            assertThat(alert.getState()).isEqualTo("OPEN");
+            assertThat(alert.getAlertType()).isEqualTo(AlertCodes.TYPE_VITAL_SIGN);
+            assertThat(alert.getVitalType()).isEqualTo(AlertCodes.VITAL_HEART_RATE);
+            assertThat(alert.getSeverity()).isEqualTo(AlertCodes.SEVERITY_CRITICAL);
+            assertThat(alert.getState()).isEqualTo(AlertCodes.STATE_OPEN);
+            assertThat(alert.getOccurrenceCount()).isEqualTo(1);
         });
-        assertThat(watch.alerts(actor())).hasSize(1);
+        assertThat(watch.alerts(actor())).singleElement().satisfies(alert -> {
+            assertThat(alert.type).isEqualTo("HEART_RATE");
+            assertThat(alert.status).isEqualTo("OPEN");
+        });
         assertThat(watch.dashboard(actor()).openAlertCount()).isEqualTo(1);
     }
 
     @Test
-    void sosOffResolvesTheOpenSosAsInDevelop() throws Exception {
+    void repeatedSosUpdatesTheOpenAlertInsteadOfAddingOne() throws Exception {
+        ingestion.onEvent("SOS_ON");
         ingestion.onEvent("SOS_ON");
         drainWriter(store);
-        assertThat(alerts.findAll()).singleElement().extracting(Alert::getState).isEqualTo("OPEN");
+        assertThat(alerts.findAll()).singleElement().satisfies(alert -> {
+            assertThat(alert.getAlertType()).isEqualTo(AlertCodes.TYPE_SOS);
+            assertThat(alert.getOccurrenceCount()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void sosOffClosesOnlyTheSosAlertWithANote() throws Exception {
+        ingestion.onEvent("SOS_ON");
+        long now = System.currentTimeMillis();
+        for (int index = 0; index < 6; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
+        drainWriter(store);
         ingestion.onEvent("SOS_OFF");
         drainWriter(store);
-        assertThat(alerts.findAll()).singleElement().extracting(Alert::getState).isEqualTo("RESOLVED");
+
+        assertThat(alerts.findAll()).hasSize(2).allSatisfy(alert -> {
+            if (AlertCodes.TYPE_SOS.equals(alert.getAlertType())) {
+                assertThat(alert.getState()).isEqualTo(AlertCodes.STATE_RESOLVED);
+                assertThat(alert.getResolutionNote()).isEqualTo("Bệnh nhân tắt trên đồng hồ");
+            } else {
+                assertThat(alert.getState()).isEqualTo(AlertCodes.STATE_OPEN);
+            }
+        });
+    }
+
+    @Test
+    void anAlertOfAnotherPatientCannotBeAcknowledgedOrResolvedThroughTheWatch() {
+        Long otherAlertId = new TransactionTemplate(transactionManager).execute(status -> {
+            Patient other = Patient.builder().userId(user(UserRole.ELDERLY).getUserId())
+                    .patientCode("OTHER-" + doctorUserId).dateOfBirth(LocalDate.of(1950, 1, 1))
+                    .gender("Other").status("Active").build();
+            entityManager.persist(other);
+            return alertWriter.raise(other.getPatientId(), AlertCodes.TYPE_SOS, null,
+                    AlertCodes.SEVERITY_CRITICAL, "SOS", "Other patient").getId();
+        });
+
+        assertThatThrownBy(() -> watch.acknowledge(actor(), otherAlertId))
+                .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.ALERT_NOT_FOUND);
+        assertThatThrownBy(() -> watch.resolve(actor(), otherAlertId, "x"))
+                .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.ALERT_NOT_FOUND);
+        assertThat(alerts.findById(otherAlertId).orElseThrow().getState()).isEqualTo(AlertCodes.STATE_OPEN);
+    }
+
+    @Test
+    void anInactiveDeviceShowsNoDataAndRaisesNoAlert() throws Exception {
+        long now = System.currentTimeMillis();
+        ingestion.onData(sample(now, 72, 97, true));
+        drainWriter(store);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                devices.findById(deviceId).orElseThrow().setStatus("Inactive"));
+
+        ingestion.onEvent("SOS_ON");
+        drainWriter(store);
+        assertThat(alerts.findAll()).isEmpty();
+        assertThat(store.history()).isEmpty();
+        assertThatThrownBy(() -> watch.alerts(actor()))
+                .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.DEVICE_NOT_ASSIGNED);
     }
 
     @Test
@@ -149,10 +217,10 @@ class WatchAlertPersistenceIntegrationTest {
         drainWriter(store);
         long id = alerts.findAll().getFirst().getId();
         watch.acknowledge(actor(), id);
-        assertThat(alerts.findById(id).orElseThrow().getState()).isEqualTo("ACKNOWLEDGED");
+        assertThat(alerts.findById(id).orElseThrow().getState()).isEqualTo(AlertCodes.STATE_ACKNOWLEDGED);
         watch.resolve(actor(), id, "Checked the patient");
         assertThat(alerts.findById(id).orElseThrow()).satisfies(alert -> {
-            assertThat(alert.getState()).isEqualTo("RESOLVED");
+            assertThat(alert.getState()).isEqualTo(AlertCodes.STATE_RESOLVED);
             assertThat(alert.getResolutionNote()).isEqualTo("Checked the patient");
         });
     }

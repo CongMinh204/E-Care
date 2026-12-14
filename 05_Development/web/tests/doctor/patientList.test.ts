@@ -7,7 +7,7 @@ const patient = (patientId: number, values: Partial<DoctorPatientSummary> = {}):
   gender: 'Other', age: 70, activeConditions: [], hasBookedToday: false,
   hasCriticalAlert: false, hasWarningAlert: false, hasOpenAlert: false, hasAcknowledgedAlert: false, ...values,
 })
-const defaults = { query: '', exam: 'all', alert: 'all', today: false } as const
+const defaults = { query: '', exam: 'all', today: false } as const
 
 describe('doctor patient selection', () => {
   const people = [
@@ -24,12 +24,12 @@ describe('doctor patient selection', () => {
   })
 
   it('keeps never-examined patients with no record and treats today as an independent filter', () => {
-    expect(selectPatients(people, { ...defaults, exam: 'new' }).map(p => p.patientId)).toEqual([3, 2])
+    expect(selectPatients(people, { ...defaults, exam: 'new' }).map(p => p.patientId)).toEqual([2, 3])
     expect(selectPatients(people, { ...defaults, exam: 'done' }).map(p => p.patientId)).toEqual([1])
     expect(selectPatients(people, { ...defaults, exam: 'new', today: true }).map(p => p.patientId)).toEqual([2])
   })
 
-  it('orders highest severity then today then name/code, without mutating the input', () => {
+  it('orders today then name/code and ignores alert severity, without mutating the input', () => {
     const input = [
       patient(1, { fullName: 'C', hasBookedToday: true }),
       patient(2, { fullName: 'B', hasCriticalAlert: true, hasWarningAlert: true }),
@@ -38,25 +38,15 @@ describe('doctor patient selection', () => {
       patient(5, { fullName: 'Same', patientCode: 'B' }),
       patient(6, { fullName: 'Same', patientCode: 'A' }),
     ]
-    expect(selectPatients(input, defaults).map(p => p.patientId)).toEqual([3, 2, 4, 1, 6, 5])
+    expect(selectPatients(input, defaults).map(p => p.patientId)).toEqual([1, 3, 4, 2, 6, 5])
     expect(input.map(p => p.patientId)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
-  it.each([
-    ['critical', [1]], ['warning', [1, 2]], ['any', [1, 2]], ['none', [3]],
-  ] as const)('filters %s alerts by actual severity flags', (alert, expected) => {
-    const input = [
-      patient(1, { hasCriticalAlert: true, hasWarningAlert: true }),
-      patient(2, { hasWarningAlert: true }), patient(3),
-    ]
-    expect(selectPatients(input, { ...defaults, alert }).map(p => p.patientId)).toEqual(expected)
-  })
-
   it('combines all filters before pagination and supports empty lists', () => {
-    expect(selectPatients(people, { query: 'mai', exam: 'new', alert: 'none', today: true })
+    expect(selectPatients(people, { query: 'mai', exam: 'new', today: true })
       .map(p => p.patientId)).toEqual([2])
     expect(selectPatients([], defaults)).toEqual([])
-    expect(selectPatients(people, { ...defaults, query: 'mai', alert: 'any' })).toEqual([])
+    expect(selectPatients(people, { ...defaults, query: 'mai', exam: 'done' })).toEqual([])
   })
 
   it('filters by male and female checkboxes without excluding genders when both are unchecked', () => {
@@ -89,7 +79,7 @@ describe('patient display fields', () => {
   })
 })
 
-it('groups by alert state and check-in independently of severity and booking', () => {
+it('groups by check-in and completed visits, with no alert groups', () => {
   const rows = [
     patient(1, { hasBookedToday: true, hasOpenAlert: true, hasAcknowledgedAlert: true }),
     patient(2, { waitingScheduledAt: '2026-12-13T09:00:00', lastCompletedAt: '2026-12-12T07:00:00' }),
@@ -98,8 +88,8 @@ it('groups by alert state and check-in independently of severity and booking', (
     patient(5, { lastCompletedAt: '2026-12-12T09:00:00' }),
   ]
   const groups = groupPatients(rows)
-  expect(groups.alerts).toEqual([rows[0]])
-  expect(groups.watching).toEqual([rows[0]])
+  expect(groups).not.toHaveProperty('alerts')
+  expect(groups).not.toHaveProperty('watching')
   expect(groups.arrived.map(p => p.patientId)).toEqual([3, 2])
   expect(groups.examined.map(p => p.patientId)).toEqual([5, 4])
   expect(groups.all).toEqual(rows)

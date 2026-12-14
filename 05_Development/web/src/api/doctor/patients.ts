@@ -28,17 +28,11 @@ interface PatientAlertDto {
   patientName?: string | null
   title: string
   message?: string | null
-  severity: 'Critical' | 'Warning'
-  state: 'Open' | 'Acknowledged' | 'Resolved'
+  // Upper-case codes stored in the Alert table (V17), the same as the app's own values.
+  severity: Severity
+  state: AlertStatus
   triggeredAt: string
   resolutionNote?: string | null
-}
-
-const SEVERITY: Record<PatientAlertDto['severity'], Severity> = {
-  Critical: 'CRITICAL', Warning: 'WARNING',
-}
-const STATE: Record<PatientAlertDto['state'], AlertStatus> = {
-  Open: 'OPEN', Acknowledged: 'ACKNOWLEDGED', Resolved: 'RESOLVED',
 }
 
 function toDoctorAlert(alert: PatientAlertDto): DoctorAlert {
@@ -47,8 +41,8 @@ function toDoctorAlert(alert: PatientAlertDto): DoctorAlert {
     patient: { id: String(alert.patientId), code: alert.patientCode, name: alert.patientName ?? alert.patientCode },
     title: alert.title,
     at: alert.triggeredAt,
-    severity: SEVERITY[alert.severity],
-    status: STATE[alert.state],
+    severity: alert.severity,
+    status: alert.state,
     facts: [{ kind: 'reading', label: 'Chi tiết', value: alert.message ?? 'Chưa ghi nhận' }],
     note: alert.resolutionNote ?? '',
   }

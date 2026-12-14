@@ -36,15 +36,15 @@ async (browserPage) => {
   const alerts = {
     1: [
       { alertId: 101, patientId: 1, patientCode: 'TEST-P001', patientName: 'Nguyễn Văn An',
-        title: 'Nhịp tim cao bất thường', message: 'Saved high heart rate alert', severity: 'Critical',
-        state: 'Open', triggeredAt: '2026-12-12T00:30:00' },
+        title: 'Nhịp tim cao bất thường', message: 'Saved high heart rate alert', severity: 'CRITICAL',
+        state: 'OPEN', triggeredAt: '2026-12-12T00:30:00' },
       { alertId: 102, patientId: 1, patientCode: 'TEST-P001', patientName: 'Nguyễn Văn An',
-        title: 'SpO₂ thấp', message: 'Saved low oxygen alert', severity: 'Warning',
-        state: 'Acknowledged', triggeredAt: '2026-12-11T08:05:00' },
+        title: 'SpO₂ thấp', message: 'Saved low oxygen alert', severity: 'WARNING',
+        state: 'ACKNOWLEDGED', triggeredAt: '2026-12-11T08:05:00' },
     ],
     2: [{ alertId: 201, patientId: 2, patientCode: 'TEST-P002', patientName: 'Trần Thị Bình',
-      title: 'SpO₂ thấp của Bình', message: 'Another patient alert', severity: 'Warning',
-      state: 'Open', triggeredAt: '2026-12-12T07:55:00' }],
+      title: 'SpO₂ thấp của Bình', message: 'Another patient alert', severity: 'WARNING',
+      state: 'OPEN', triggeredAt: '2026-12-12T07:55:00' }],
   };
   let failReview = true;
   let failReminder = true;
@@ -128,19 +128,19 @@ async (browserPage) => {
       const alertId = Number(segments[7]);
       if (id === 1 && deferPatientOne && !alertId) await new Promise(resolve => { delayPatientOne = resolve; });
       status = alertStatus;
-      if (!alertId) payload = (alerts[id] ?? []).filter(alert => alert.state !== 'Resolved');
+      if (!alertId) payload = (alerts[id] ?? []).filter(alert => alert.state !== 'RESOLVED');
       else {
         const alert = (alerts[id] ?? []).find(alert => alert.alertId === alertId);
         if (!alert) status = 404;
         else {
-          if (status === 200 && path.endsWith('/acknowledge')) alert.state = 'Acknowledged';
+          if (status === 200 && path.endsWith('/acknowledge')) alert.state = 'ACKNOWLEDGED';
           if (status === 200 && path.endsWith('/resolve')) {
             if (deferResolve) await new Promise(resolve => { delayResolve = resolve; });
-            alert.state = 'Resolved';
+            alert.state = 'RESOLVED';
             alert.resolutionNote = request.postDataJSON().note;
             patients = patients.map(p => p.patientId === id ? {
-              ...p, hasCriticalAlert: alerts[id].some(a => a.severity === 'Critical' && a.state !== 'Resolved'),
-              hasWarningAlert: alerts[id].some(a => a.severity === 'Warning' && a.state !== 'Resolved'),
+              ...p, hasCriticalAlert: alerts[id].some(a => a.severity === 'CRITICAL' && a.state !== 'RESOLVED'),
+              hasWarningAlert: alerts[id].some(a => a.severity === 'WARNING' && a.state !== 'RESOLVED'),
             } : p);
           }
           payload = alert;

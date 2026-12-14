@@ -27,9 +27,20 @@ public interface VitalReadingRepository extends JpaRepository<VitalReading, Long
 
     boolean existsByNursingCareOrder_Id(Integer nursingCareOrderId);
 
-    @Query("SELECT v FROM VitalReading v WHERE v.device.id = :deviceId AND v.measuredAt >= :from ORDER BY v.measuredAt ASC")
-    List<VitalReading> findHistoryByDevice(@Param("deviceId") Integer deviceId, @Param("from") LocalDateTime from);
+    /** Readings of the device's current patient only: a reassigned watch must not show the previous patient's data. */
+    @Query("""
+            SELECT v FROM VitalReading v
+            WHERE v.device.id = :deviceId AND v.patient.patientId = :patientId AND v.measuredAt >= :from
+            ORDER BY v.measuredAt ASC
+            """)
+    List<VitalReading> findHistoryByDevice(@Param("deviceId") Integer deviceId, @Param("patientId") Integer patientId,
+                                           @Param("from") LocalDateTime from);
 
-    @Query("SELECT v FROM VitalReading v WHERE v.device.id = :deviceId ORDER BY v.measuredAt DESC")
-    List<VitalReading> findLatestByDevice(@Param("deviceId") Integer deviceId, Pageable pageable);
+    @Query("""
+            SELECT v FROM VitalReading v
+            WHERE v.device.id = :deviceId AND v.patient.patientId = :patientId
+            ORDER BY v.measuredAt DESC
+            """)
+    List<VitalReading> findLatestByDevice(@Param("deviceId") Integer deviceId, @Param("patientId") Integer patientId,
+                                          Pageable pageable);
 }

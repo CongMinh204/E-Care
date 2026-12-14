@@ -235,11 +235,11 @@ class DoctorPatientApiIntegrationTest {
                 .andExpect(jsonPath("$.payload[0].waitingScheduledAt").doesNotExist());
         booking.setCheckInTime(morning.minusMinutes(5));
         visit(patient, doctor, morning.plusHours(1), "Booked", true);
-        for (String state : List.of("Open", "Open", "Acknowledged")) {
+        for (String state : List.of("OPEN", "OPEN", "ACKNOWLEDGED")) {
             Alert alert = new Alert();
             alert.setPatient(patient);
-            alert.setAlertType("Vital Sign");
-            alert.setSeverity("Warning");
+            alert.setAlertType("VITAL_SIGN");
+            alert.setSeverity("WARNING");
             alert.setState(state);
             alert.setTitle("Queue test");
             alert.setOccurrenceCount(1);
@@ -276,9 +276,9 @@ class DoctorPatientApiIntegrationTest {
         entityManager.persist(patient);
         Alert alert = new Alert();
         alert.setPatient(patient);
-        alert.setAlertType("Vital Sign");
-        alert.setSeverity("Critical");
-        alert.setState("Open");
+        alert.setAlertType("VITAL_SIGN");
+        alert.setSeverity("CRITICAL");
+        alert.setState("OPEN");
         alert.setTitle("Test saved alert");
         alert.setOccurrenceCount(5);
         alert.setTriggeredAt(LocalDateTime.of(2026, 12, 12, 8, 0));
@@ -295,17 +295,17 @@ class DoctorPatientApiIntegrationTest {
         mvc.perform(get(path).with(authentication(auth(otherDoctor))))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(post(path + "/acknowledge").with(authentication(actor)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.state").value("Acknowledged"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.state").value("ACKNOWLEDGED"));
         mvc.perform(post(path + "/resolve").with(authentication(actor))
                         .contentType("application/json").content("{\"note\":\"  Followed up  \"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.state").value("Resolved"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.state").value("RESOLVED"))
                 .andExpect(jsonPath("$.payload.resolutionNote").value("Followed up"));
         mvc.perform(get("/api/v1/doctor/patients").with(authentication(actor)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.payload[0].hasCriticalAlert").value(false))
                 .andExpect(jsonPath("$.payload[0].hasOpenAlert").value(false))
                 .andExpect(jsonPath("$.payload[0].hasAcknowledgedAlert").value(false));
         mvc.perform(get(path).with(authentication(actor)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.state").value("Resolved"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.state").value("RESOLVED"));
         mvc.perform(post(path + "/resolve").with(authentication(actor))
                         .contentType("application/json").content("{\"note\":\"Overwrite\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));

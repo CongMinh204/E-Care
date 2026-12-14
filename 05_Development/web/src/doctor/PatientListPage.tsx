@@ -93,7 +93,7 @@ export function PatientListPage() {
     setParams(query, { replace: true, state: { query: search } })
   }
 
-  const rows = selectPatients(patients, { query: search, exam: 'all', alert: 'all', today: false })
+  const rows = selectPatients(patients, { query: search, exam: 'all', today: false })
   const groups = {
     ...groupPatients(rows),
     ...groupReviews(rows, today),

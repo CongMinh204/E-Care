@@ -181,7 +181,7 @@ class ApiResponseContractTest {
     @Test
     void doctorPatientAlertDetailAndActionsUseDatabaseIdsAndDtoEnvelope() throws Exception {
         var alert = new PatientAlertResponse(101L, 1, "TEST001", "Test Patient", "Test alert", "Details",
-                "Critical", "Open", LocalDateTime.of(2026, 12, 12, 8, 0), null);
+                "CRITICAL", "OPEN", LocalDateTime.of(2026, 12, 12, 8, 0), null);
         when(doctorPatientAlertService.get(ACTOR, 1, 101L)).thenReturn(alert);
         when(doctorPatientAlertService.acknowledge(ACTOR, 1, 101L)).thenReturn(alert);
         when(doctorPatientAlertService.resolve(ACTOR, 1, 101L, "Follow up")).thenReturn(alert);
@@ -194,7 +194,7 @@ class ApiResponseContractTest {
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.payload.alertId").value(101))
                     .andExpect(jsonPath("$.payload.patientId").value(1))
-                    .andExpect(jsonPath("$.payload.state").value("Open"))
+                    .andExpect(jsonPath("$.payload.state").value("OPEN"))
                     .andExpect(jsonPath("$.payload.triggeredAt").value("2026-12-12T08:00:00"))
                     .andExpect(jsonPath("$.payload.patient").doesNotExist())
                     .andExpect(jsonPath("$.payload.resolutionNote").doesNotExist());

@@ -25,20 +25,20 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Query("""
             select a.patient.patientId as patientId,
-                   sum(case when a.severity = 'Critical' then 1 else 0 end) as criticalCount,
-                   sum(case when a.severity = 'Warning' then 1 else 0 end) as warningCount,
-                   sum(case when a.state = 'Open' then 1 else 0 end) as openCount,
-                   sum(case when a.state = 'Acknowledged' then 1 else 0 end) as acknowledgedCount
+                   sum(case when a.severity = 'CRITICAL' then 1 else 0 end) as criticalCount,
+                   sum(case when a.severity = 'WARNING' then 1 else 0 end) as warningCount,
+                   sum(case when a.state = 'OPEN' then 1 else 0 end) as openCount,
+                   sum(case when a.state = 'ACKNOWLEDGED' then 1 else 0 end) as acknowledgedCount
             from Alert a
-            where a.patient.responsibleDoctorId = :doctorId and a.state in ('Open', 'Acknowledged')
+            where a.patient.responsibleDoctorId = :doctorId and a.state in ('OPEN', 'ACKNOWLEDGED')
             group by a.patient.patientId
             """)
     List<PatientSeverity> findUnresolvedSummaryForDoctor(@Param("doctorId") Integer doctorId);
 
     @Query("""
             select a from Alert a
-            where a.patient.patientId = :patientId and a.state in ('Open', 'Acknowledged')
-            order by case when a.severity = 'Critical' then 0 else 1 end, a.triggeredAt desc, a.id desc
+            where a.patient.patientId = :patientId and a.state in ('OPEN', 'ACKNOWLEDGED')
+            order by case when a.severity = 'CRITICAL' then 0 else 1 end, a.triggeredAt desc, a.id desc
             """)
     List<Alert> findUnresolvedForPatient(@Param("patientId") Integer patientId);
 
@@ -46,7 +46,7 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Query("""
             select a from Alert a where a.patient.patientId = :patientId
-              and a.alertType in ('Vital Sign', 'Fall', 'SOS')
+              and a.alertType in ('VITAL_SIGN', 'FALL', 'SOS')
             order by a.triggeredAt desc, a.id desc
             """)
     List<Alert> findWatchAlerts(@Param("patientId") Integer patientId);
@@ -56,7 +56,7 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
             select a from Alert a where a.patient.patientId = :patientId
               and a.alertType = :alertType
               and (a.vitalType = :vitalType or (a.vitalType is null and :vitalType is null))
-              and a.state in ('Open', 'Acknowledged')
+              and a.state in ('OPEN', 'ACKNOWLEDGED')
             order by a.id
             """)
     List<Alert> findMatchingUnresolvedForUpdate(@Param("patientId") Integer patientId,
@@ -65,8 +65,8 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update Alert a set a.state = 'Acknowledged', a.acknowledgedBy = :actor
-            where a.id = :alertId and a.patient.patientId = :patientId and a.state = 'Open'
+            update Alert a set a.state = 'ACKNOWLEDGED', a.acknowledgedBy = :actor
+            where a.id = :alertId and a.patient.patientId = :patientId and a.state = 'OPEN'
               and exists (select f.familyLinkId from FamilyLink f
                           where f.patient.patientId = :patientId and f.familyMember.user = :actor
                             and f.status = 'Accepted')
@@ -76,8 +76,8 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update Alert a set a.state = 'Acknowledged', a.acknowledgedBy = :actor
-            where a.id = :alertId and a.patient.patientId = :patientId and a.state = 'Open'
+            update Alert a set a.state = 'ACKNOWLEDGED', a.acknowledgedBy = :actor
+            where a.id = :alertId and a.patient.patientId = :patientId and a.state = 'OPEN'
               and exists (select p.patientId from Patient p
                           where p.patientId = :patientId and p.responsibleDoctorId = :doctorId)
             """)
@@ -87,8 +87,8 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update Alert a set a.state = 'Resolved', a.resolvedBy = :actor, a.resolutionNote = :note
-            where a.id = :alertId and a.patient.patientId = :patientId and a.state in ('Open', 'Acknowledged')
+            update Alert a set a.state = 'RESOLVED', a.resolvedBy = :actor, a.resolutionNote = :note
+            where a.id = :alertId and a.patient.patientId = :patientId and a.state in ('OPEN', 'ACKNOWLEDGED')
               and exists (select p.patientId from Patient p
                           where p.patientId = :patientId and p.responsibleDoctorId = :doctorId)
             """)
@@ -98,12 +98,13 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     List<Alert> findByTriggeredAtBetween(LocalDateTime from, LocalDateTime to);
 
-    @Query("SELECT a FROM Alert a WHERE a.patient.patientId = :patientId ORDER BY a.triggeredAt DESC")
-    List<Alert> findByPatientIdOrderByTriggeredAtDesc(@Param("patientId") Integer patientId);
-
-    @Query("SELECT a FROM Alert a WHERE a.patient.patientId = :patientId AND a.alertType = :alertType AND a.state = :state")
-    List<Alert> findByPatientIdAndAlertTypeAndState(
-            @Param("patientId") Integer patientId,
-            @Param("alertType") String alertType,
-            @Param("state") String state);
+    /** The patient turned SOS or fall off on the watch: close that kind of alert (team decision, see BR-15). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update Alert a set a.state = 'RESOLVED', a.resolutionNote = :note
+            where a.patient.patientId = :patientId and a.alertType = :alertType
+              and a.state in ('OPEN', 'ACKNOWLEDGED')
+            """)
+    int resolveFromWatch(@Param("patientId") Integer patientId, @Param("alertType") String alertType,
+                         @Param("note") String note);
 }

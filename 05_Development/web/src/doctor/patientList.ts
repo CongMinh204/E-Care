@@ -4,7 +4,6 @@ import { normalizeSearch } from '../app/header-search'
 export interface PatientListFilters {
   query: string
   exam: 'all' | 'new' | 'done'
-  alert: 'all' | 'critical' | 'warning' | 'any' | 'none'
   today: boolean
   male?: boolean
   female?: boolean
@@ -25,15 +24,10 @@ export function selectPatients(patients: DoctorPatientSummary[], filters: Patien
         || (filters.female && patient.gender === 'Female')
       if (!matched) return false
     }
-    if (filters.alert === 'critical' && !patient.hasCriticalAlert) return false
-    if (filters.alert === 'warning' && !patient.hasWarningAlert) return false
-    if (filters.alert === 'any' && !patient.hasCriticalAlert && !patient.hasWarningAlert) return false
-    if (filters.alert === 'none' && (patient.hasCriticalAlert || patient.hasWarningAlert)) return false
     return true
+  // Alerts and vital signs do not filter or order the list: patients booked today first, then by name.
   }).sort((a, b) => {
-    const aPriority = a.hasCriticalAlert ? 0 : a.hasWarningAlert ? 1 : 2
-    const bPriority = b.hasCriticalAlert ? 0 : b.hasWarningAlert ? 1 : 2
-    return aPriority - bPriority || Number(b.hasBookedToday) - Number(a.hasBookedToday)
+    return Number(b.hasBookedToday) - Number(a.hasBookedToday)
       || (a.fullName ?? a.patientCode).localeCompare(b.fullName ?? b.patientCode, 'vi')
       || a.patientCode.localeCompare(b.patientCode, 'vi') || a.patientId - b.patientId
   })
@@ -79,8 +73,6 @@ export function groupReviews(rows: DoctorPatientSummary[], today: string) {
 export function groupPatients(rows: DoctorPatientSummary[]) {
   return {
     all: rows,
-    alerts: rows.filter(p => p.hasOpenAlert),
-    watching: rows.filter(p => p.hasAcknowledgedAlert),
     arrived: rows.filter(p => p.waitingScheduledAt).sort((a, b) =>
       a.waitingScheduledAt!.localeCompare(b.waitingScheduledAt!) || a.patientId - b.patientId),
     examined: rows.filter(p => p.lastCompletedAt && !p.waitingScheduledAt).sort((a, b) =>

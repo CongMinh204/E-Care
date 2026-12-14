@@ -118,8 +118,8 @@ class DoctorPatientQueriesTest {
         appointment(patient, otherDoctor, "2026-12-10T09:00:00", "Completed");
         appointment(patient, doctor, "2026-12-11T09:00:00", "Cancelled");
         appointment(patient, doctor, "2026-12-11T10:00:00", "NoShow");
-        alert(patient, "Critical", "Open");
-        alert(patient, "Warning", "Acknowledged");
+        alert(patient, "CRITICAL", "OPEN");
+        alert(patient, "WARNING", "ACKNOWLEDGED");
         flush();
 
         var result = service.list(actor(doctor));
@@ -170,10 +170,10 @@ class DoctorPatientQueriesTest {
         Doctor doctor = doctor();
         Patient resolvedOnly = patient(doctor, "P001", "Active");
         Patient warningOnly = patient(doctor, "P002", "Active");
-        alert(resolvedOnly, "Critical", "Resolved");
-        alert(resolvedOnly, "Warning", "Resolved");
-        alert(warningOnly, "Warning", "Acknowledged");
-        alert(patient(doctor(), "OTHER", "Active"), "Critical", "Open");
+        alert(resolvedOnly, "CRITICAL", "RESOLVED");
+        alert(resolvedOnly, "WARNING", "RESOLVED");
+        alert(warningOnly, "WARNING", "ACKNOWLEDGED");
+        alert(patient(doctor(), "OTHER", "Active"), "CRITICAL", "OPEN");
         flush();
 
         var result = service.list(actor(doctor));
@@ -212,7 +212,7 @@ class DoctorPatientQueriesTest {
             var record = entityManager.persist(MedicalRecord.builder().patient(patient).build());
             condition(record, "Condition " + i, "Active");
             appointment(patient, doctor, "2026-12-01T09:00:00", "Completed");
-            alert(patient, "Warning", "Open");
+            alert(patient, "WARNING", "OPEN");
         }
         flush();
         statistics.clear();
@@ -228,10 +228,10 @@ class DoctorPatientQueriesTest {
         Doctor doctor = doctor();
         Patient patient = patient(doctor, "P001", "Active");
         Patient otherPatient = patient(doctor, "P002", "Active");
-        Alert warning = alert(patient, "Warning", "Acknowledged");
-        Alert critical = alert(patient, "Critical", "Open");
-        Alert resolved = alert(patient, "Critical", "Resolved");
-        alert(otherPatient, "Critical", "Open");
+        Alert warning = alert(patient, "WARNING", "ACKNOWLEDGED");
+        Alert critical = alert(patient, "CRITICAL", "OPEN");
+        Alert resolved = alert(patient, "CRITICAL", "RESOLVED");
+        alert(otherPatient, "CRITICAL", "OPEN");
         flush();
 
         var alerts = alertService.list(actor(doctor), patient.getPatientId());
@@ -239,18 +239,18 @@ class DoctorPatientQueriesTest {
         assertThat(alerts).extracting(a -> a.alertId()).containsExactly(critical.getId(), warning.getId());
         assertThat(alerts).allSatisfy(a -> assertThat(a.patientId()).isEqualTo(patient.getPatientId()));
         assertThat(alertService.get(actor(doctor), patient.getPatientId(), resolved.getId()).state())
-                .isEqualTo("Resolved");
+                .isEqualTo("RESOLVED");
     }
 
     @Test
     void acknowledgeKeepsWarningVisibleUntilResolvedAndRecordsActorsAndTrimmedNote() {
         Doctor doctor = doctor();
         Patient patient = patient(doctor, "P001", "Active");
-        Alert warning = alert(patient, "Warning", "Open");
+        Alert warning = alert(patient, "WARNING", "OPEN");
         flush();
 
         assertThat(alertService.acknowledge(actor(doctor), patient.getPatientId(), warning.getId()).state())
-                .isEqualTo("Acknowledged");
+                .isEqualTo("ACKNOWLEDGED");
         assertThat(service.list(actor(doctor)).getFirst().hasWarningAlert()).isFalse();
         assertThat(alertService.resolve(actor(doctor), patient.getPatientId(), warning.getId(), "  Followed up  ")
                 .resolutionNote()).isEqualTo("Followed up");
@@ -269,7 +269,7 @@ class DoctorPatientQueriesTest {
     void resolvedAndAcknowledgedTransitionsCannotBeRepeatedOrOverwriteExistingResolution() {
         Doctor doctor = doctor();
         Patient patient = patient(doctor, "P001", "Active");
-        Alert alert = alert(patient, "Critical", "Open");
+        Alert alert = alert(patient, "CRITICAL", "OPEN");
         flush();
         alertService.acknowledge(actor(doctor), patient.getPatientId(), alert.getId());
         assertThatThrownBy(() -> alertService.acknowledge(actor(doctor), patient.getPatientId(), alert.getId()))
@@ -287,12 +287,12 @@ class DoctorPatientQueriesTest {
     void openAlertCanBeResolvedWithoutInventingAnAcknowledgementOrNote() {
         Doctor doctor = doctor();
         Patient patient = patient(doctor, "P001", "Active");
-        Alert alert = alert(patient, "Critical", "Open");
+        Alert alert = alert(patient, "CRITICAL", "OPEN");
         flush();
 
         var response = alertService.resolve(actor(doctor), patient.getPatientId(), alert.getId(), null);
 
-        assertThat(response.state()).isEqualTo("Resolved");
+        assertThat(response.state()).isEqualTo("RESOLVED");
         assertThat(response.resolutionNote()).isNull();
         assertThat(alertRepository.findById(alert.getId()).orElseThrow().getAcknowledgedBy()).isNull();
     }
@@ -301,14 +301,14 @@ class DoctorPatientQueriesTest {
     void alertIdMustBelongToTheRequestedPatientEvenWhenBothHaveTheSameDoctor() {
         Doctor doctor = doctor();
         Patient patient = patient(doctor, "P001", "Active");
-        Alert otherAlert = alert(patient(doctor, "P002", "Active"), "Critical", "Open");
+        Alert otherAlert = alert(patient(doctor, "P002", "Active"), "CRITICAL", "OPEN");
         flush();
 
         assertThatThrownBy(() -> alertService.get(actor(doctor), patient.getPatientId(), otherAlert.getId()))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.ALERT_NOT_FOUND);
         assertThatThrownBy(() -> alertService.resolve(actor(doctor), patient.getPatientId(), otherAlert.getId(), null))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.ALERT_NOT_FOUND);
-        assertThat(alertRepository.findById(otherAlert.getId()).orElseThrow().getState()).isEqualTo("Open");
+        assertThat(alertRepository.findById(otherAlert.getId()).orElseThrow().getState()).isEqualTo("OPEN");
     }
 
     @Test
@@ -316,7 +316,7 @@ class DoctorPatientQueriesTest {
         Doctor doctor = doctor();
         Doctor otherDoctor = doctor();
         Patient patient = patient(doctor, "P001", "Active");
-        Alert alert = alert(patient, "Critical", "Open");
+        Alert alert = alert(patient, "CRITICAL", "OPEN");
         flush();
 
         assertThatThrownBy(() -> alertService.list(actor(otherDoctor), patient.getPatientId()))
@@ -326,7 +326,7 @@ class DoctorPatientQueriesTest {
         assertThatThrownBy(() -> alertService.get(
                 new CurrentActor(doctor.getUser().getUserId(), "Staff", "127.0.0.1"), patient.getPatientId(), alert.getId()))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(alertRepository.findById(alert.getId()).orElseThrow().getState()).isEqualTo("Open");
+        assertThat(alertRepository.findById(alert.getId()).orElseThrow().getState()).isEqualTo("OPEN");
     }
 
     @Test
@@ -337,7 +337,7 @@ class DoctorPatientQueriesTest {
         long[] ids = transaction.execute(status -> {
             Doctor doctor = doctor();
             Patient patient = patient(doctor, "ROLLBACK", "Active");
-            Alert alert = alert(patient, "Critical", "Open");
+            Alert alert = alert(patient, "CRITICAL", "OPEN");
             entityManager.flush();
             return new long[]{doctor.getUser().getUserId(), patient.getPatientId(), alert.getId()};
         });
@@ -352,7 +352,7 @@ class DoctorPatientQueriesTest {
                 throw new IllegalStateException("Forced rollback after successful mutation");
             })).isInstanceOf(IllegalStateException.class);
             transaction.executeWithoutResult(status -> {
-                assertThat(alertRepository.findById(ids[2]).orElseThrow().getState()).isEqualTo("Open");
+                assertThat(alertRepository.findById(ids[2]).orElseThrow().getState()).isEqualTo("OPEN");
                 assertThat(auditLogRepository.findAll())
                         .filteredOn(log -> List.of("ACKNOWLEDGE_ALERT", "RESOLVE_ALERT").contains(log.getActionType()))
                         .isEmpty();
@@ -366,7 +366,7 @@ class DoctorPatientQueriesTest {
         Doctor doctor = doctor();
         Doctor nextDoctor = doctor();
         Patient patient = patient(doctor, "REASSIGNED", "Active");
-        Alert first = alert(patient, "Critical", "Open");
+        Alert first = alert(patient, "CRITICAL", "OPEN");
         entityManager.flush();
         // Keep the authorized Patient snapshot while its database assignment changes.
         entityManager.getEntityManager().createQuery("""
@@ -384,7 +384,7 @@ class DoctorPatientQueriesTest {
                 .isInstanceOfSatisfying(ApiException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         entityManager.clear();
-        assertThat(alertRepository.findById(first.getId()).orElseThrow().getState()).isEqualTo("Open");
+        assertThat(alertRepository.findById(first.getId()).orElseThrow().getState()).isEqualTo("OPEN");
         assertThat(auditLogRepository.findAll()).isEmpty();
     }
 
@@ -439,7 +439,7 @@ class DoctorPatientQueriesTest {
     private Alert alert(Patient patient, String severity, String state) {
         Alert alert = new Alert();
         alert.setPatient(patient);
-        alert.setAlertType("Vital Sign");
+        alert.setAlertType("VITAL_SIGN");
         alert.setSeverity(severity);
         alert.setState(state);
         alert.setTitle("Test alert");
