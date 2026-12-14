@@ -2,7 +2,6 @@ package com.ecare.backend.service;
 
 import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.Medicine;
 import com.ecare.backend.entity.Patient;
@@ -182,38 +181,7 @@ class PrescriptionIdentityServiceTest {
                 "MEDICINE_NOT_AVAILABLE");
     }
 
-    @Test
-    void updateRetiresPriorVersionsWithoutDeletingItemsOrPastDoses() {
-        Prescription rx = existing(4, true, "Active");
-        when(prescriptions.findById(55)).thenReturn(Optional.of(rx));
-        PrescriptionItem old = items.findByPrescriptionPrescriptionId(55).getFirst();
-        var request = UpdatePrescriptionRequest.builder().startDate(START)
-                .items(List.of(item(5, 7))).build();
 
-        var response = service.updatePrescription(DOCTOR, 55, request);
-
-        assertThat(old.isCurrent()).isFalse();
-        assertThat(old.getMedicineName()).isEqualTo("Legacy snapshot");
-        assertThat(response.getItems()).hasSize(2);
-        assertThat(response.getItems()).filteredOn(i -> i.isCurrent()).extracting(i -> i.getMedicineId())
-                .containsExactly(5);
-        verify(items, never()).delete(any());
-        verify(doses).deleteFutureDoses(eq(55), eq("Pending"), any());
-    }
-
-    @Test
-    void invalidUpdateDoesNotRetireCurrentItemsOrDeleteDoses() {
-        Prescription rx = existing(4, true, "Active");
-        when(prescriptions.findById(55)).thenReturn(Optional.of(rx));
-        PrescriptionItem old = items.findByPrescriptionPrescriptionId(55).getFirst();
-        var request = UpdatePrescriptionRequest.builder().startDate(START)
-                .items(List.of(item(5, 7), item(5, 7))).build();
-
-        assertCode(() -> service.updatePrescription(DOCTOR, 55, request), "DUPLICATE_MEDICINE");
-
-        assertThat(old.isCurrent()).isTrue();
-        verify(doses, never()).deleteFutureDoses(any(), anyString(), any());
-    }
 
     private Medicine medicine(int id, String strength, boolean active) {
         return Medicine.builder().medicineId(id).innName("Bisoprolol").brandName("Concor")

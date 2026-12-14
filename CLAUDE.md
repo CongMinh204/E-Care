@@ -112,6 +112,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - **UC-65 Check In Patient (Staff):** the staff member verifies the patient's identity at the visit; if valid, selects today's confirmed appointment and clicks Check In; the system saves `Appointment.check_in_time` and notifies the doctor. No "Checked In" status exists. If the identity is not valid nothing is saved.
 
 **Medication**
+- Issued prescriptions are immutable. The responsible doctor explicitly stops a course and can create a new independent course from the Prescription tab. `appointmentId` is optional on creation; never attach an independent course to an old visit. Retain prior records, item versions and Taken/Missed doses. The visit-completion automatic-stop exception remains unchanged. PUT prescription editing is removed; `startDateEditable` remains false for response compatibility.
 - The elderly user confirms intake. A nurse may confirm/record a dose **only while checked in (not yet checked out) on a care order for that same patient** when the dose is due. (This replaced the old "schedule overlaps the dose time" rule.)
 - A dose not confirmed within the missed-dose time (default 30 min) becomes Missed and linked family members are notified (BR-05).
 

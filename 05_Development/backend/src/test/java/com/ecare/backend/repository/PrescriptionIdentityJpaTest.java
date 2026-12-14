@@ -2,7 +2,6 @@ package com.ecare.backend.repository;
 
 import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.*;
 import com.ecare.backend.service.AuditLogService;
 import com.ecare.backend.service.CurrentActor;
@@ -73,25 +72,21 @@ class PrescriptionIdentityJpaTest {
         entities.flush();
         List<Long> originalIds = originalDoses.stream().map(dose -> dose.getDoseId()).toList();
 
-        for (int revision = 1; revision <= 2; revision++) {
-            service.updatePrescription(actor, created.getPrescriptionId(), UpdatePrescriptionRequest.builder()
-                    .startDate(created.getStartDate())
-                    .items(List.of(PrescriptionItemRequest.builder().medicineId(second.getMedicineId())
-                            .dosage("1").unit("Viên").frequencyPerDay(1).scheduleTimes("07:30")
-                            .durationDays(15 + revision).instructions("Dữ liệu thử nghiệm").build())).build());
-            entities.flush();
-            entities.clear();
-        }
+        // Existing retired versions remain readable after stopping an issued course.
+        var issued = entities.find(Prescription.class, created.getPrescriptionId());
+        var legacy = PrescriptionItem.builder().prescription(issued).medicineId(second.getMedicineId())
+                .medicineName("Historical medicine").dosage("2").unit("Viên").frequencyPerDay(1)
+                .scheduleTimes("07:30").durationDays(3).current(false).build();
+        entities.persist(legacy);
+        service.stopPrescription(actor, created.getPrescriptionId());
+        entities.flush();
+        entities.clear();
         var reloaded = service.getPrescription(actor, created.getPrescriptionId());
-
-        assertThat(reloaded.getItems()).hasSize(3);
-        assertThat(reloaded.getItems()).filteredOn(row -> row.isCurrent())
-                .extracting(row -> row.getMedicineId()).containsExactly(second.getMedicineId());
-        assertThat(reloaded.getItems()).filteredOn(row -> !row.isCurrent()).hasSize(2);
+        assertThat(reloaded.getItems()).hasSize(2);
+        assertThat(reloaded.getItems()).filteredOn(row -> row.isCurrent()).hasSize(1);
+        assertThat(reloaded.getItems()).filteredOn(row -> !row.isCurrent()).hasSize(1);
         assertThat(doses.findAllById(originalIds)).extracting(dose -> dose.getStatus())
                 .containsExactlyInAnyOrder("Taken", "Missed", "Pending");
-        long todayDose = LocalTime.now().isBefore(LocalTime.of(7, 30)) ? 1 : 0;
-        assertThat(doses.count()).isEqualTo(3 + 6 + todayDose);
 
         // A retired medicine version must not block a new current prescription.
         assertThat(service.createPrescription(actor, CreatePrescriptionRequest.builder()

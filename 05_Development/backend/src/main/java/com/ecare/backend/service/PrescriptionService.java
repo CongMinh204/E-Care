@@ -4,7 +4,6 @@ import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemResponse;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.Medicine;
 import com.ecare.backend.entity.MedicationDose;
@@ -32,13 +31,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Prescription creation, update, stop and automatic medication dose generation
+ * Prescription creation, stop and automatic medication dose generation
  * (UC-18, UC-19).
  */
 @Service
@@ -63,15 +61,16 @@ public class PrescriptionService {
     @Transactional
     public PrescriptionResponse createPrescription(CurrentActor actor, CreatePrescriptionRequest request) {
         Patient patient = patientAccessService.findPatientOrThrow(request.getPatientId());
-        Appointment appointment = appointmentRepository.findById(request.getAppointmentId()).orElse(null);
+        Appointment appointment = request.getAppointmentId() == null ? null
+                : appointmentRepository.findById(request.getAppointmentId()).orElse(null);
         Integer examiningDoctorId = appointment != null && appointment.getDoctor() != null
                 ? appointment.getDoctor().getDoctorId() : null;
         // The responsible doctor or the doctor of the appointment (direction A, agreed in the team).
         Integer doctorId = patientAccessService.requirePrescriber(actor, patient, examiningDoctorId);
-        if (appointment == null) {
+        if (request.getAppointmentId() != null && appointment == null) {
             throw new ApiException(ErrorCode.NOT_FOUND, "Appointment not found");
         }
-        validateAppointmentForPrescription(appointment, patient.getPatientId());
+        if (appointment != null) validateAppointmentForPrescription(appointment, patient.getPatientId());
         validateDateRange(request.getStartDate(), request.getEndDate());
 
         List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
@@ -185,7 +184,7 @@ public class PrescriptionService {
         Prescription prescription = Prescription.builder()
                 .patient(patient)
                 .doctorId(doctorId)
-                .appointmentId(appointment.getAppointmentId())
+                .appointmentId(appointment == null ? null : appointment.getAppointmentId())
                 .diagnosis(diagnosis)
                 .startDate(startDate)
                 .endDate(endDate)
@@ -222,85 +221,6 @@ public class PrescriptionService {
                 ip);
 
         return toResponse(savedPrescription, savedItems);
-    }
-
-    @Transactional
-    public PrescriptionResponse updatePrescription(CurrentActor actor, Integer prescriptionId,
-            UpdatePrescriptionRequest request) {
-        Prescription prescription = prescriptionRepository.findByIdForUpdate(prescriptionId)
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Prescription not found"));
-        Patient patient = prescription.getPatient();
-        // Following the treatment (update, stop) is the responsible doctor's job (BR-01); other doctors only prescribe.
-        patientAccessService.requireResponsibleDoctor(actor, patient);
-
-        if (!STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())) {
-            throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE, "Only active prescriptions can be updated");
-        }
-        if (request.getDiagnosis() != null && !Objects.equals(request.getDiagnosis(), prescription.getDiagnosis())) {
-            throw new ApiException(ErrorCode.PRESCRIPTION_DIAGNOSIS_LOCKED);
-        }
-        if (!Objects.equals(request.getStartDate(), prescription.getStartDate()) && !isStartDateEditable(prescription)) {
-            throw new ApiException(ErrorCode.PRESCRIPTION_START_DATE_LOCKED);
-        }
-        List<ParsedItem> parsedItems = parseAndValidateItems(request.getItems());
-        int longestDuration = parsedItems.stream().mapToInt(item -> item.request().getDurationDays()).max().orElseThrow();
-        LocalDate endDate = request.getStartDate().plusDays(longestDuration - 1L);
-        List<PrescriptionItem> existingItems = prescriptionItemRepository.findByPrescriptionPrescriptionId(prescriptionId);
-        List<PrescriptionItem> sources = validateExistingItems(request.getItems(), existingItems);
-        validateNoDuplicateActiveMedicines(patient.getPatientId(), prescriptionId, request.getStartDate(), parsedItems);
-        LocalDateTime now = LocalDateTime.now();
-
-        // Remove only future Pending doses; keep Taken/Missed doses intact (UC-19).
-        medicationDoseRepository.deleteFutureDoses(prescriptionId, DOSE_PENDING, now);
-
-        // Retain snapshots referenced by historical doses, but exclude them from the
-        // current regimen.
-        for (PrescriptionItem oldItem : existingItems) {
-            oldItem.setCurrent(false);
-        }
-        if (!existingItems.isEmpty()) {
-            prescriptionItemRepository.saveAll(existingItems);
-            // Retire versions before IDENTITY inserts reach the filtered unique index.
-            prescriptionItemRepository.flush();
-        }
-
-        prescription.setStartDate(request.getStartDate());
-        prescription.setEndDate(endDate);
-        prescription.setNotes(request.getNotes());
-        Prescription savedPrescription = prescriptionRepository.save(prescription);
-
-        List<PrescriptionItem> newItems = new ArrayList<>();
-        List<MedicationDose> regeneratedDoses = new ArrayList<>();
-
-        for (int index = 0; index < parsedItems.size(); index++) {
-            ParsedItem parsed = parsedItems.get(index);
-            PrescriptionItem nextItem = toEntity(savedPrescription, parsed);
-            PrescriptionItem source = sources.get(index);
-            if (source != null && source.getMedicineId() != null) {
-                nextItem.setMedicineName(source.getMedicineName());
-            }
-            PrescriptionItem savedItem = prescriptionItemRepository.save(nextItem);
-            newItems.add(savedItem);
-            regeneratedDoses.addAll(generateDoses(patient, savedItem, savedPrescription.getStartDate(),
-                    parsed.times(), now));
-        }
-
-        if (!regeneratedDoses.isEmpty()) {
-            medicationDoseRepository.saveAll(regeneratedDoses);
-        }
-
-        auditLogService.recordInTransaction(
-                actor.userId(),
-                "UPDATE_PRESCRIPTION",
-                "Prescription",
-                savedPrescription.getPrescriptionId().longValue(),
-                "Updated prescription with " + newItems.size()
-                        + " new items and " + regeneratedDoses.size() + " future doses",
-                actor.ipAddress());
-
-        List<PrescriptionItem> allVersions = new ArrayList<>(existingItems);
-        allVersions.addAll(newItems);
-        return toResponse(savedPrescription, allVersions);
     }
 
     /**
@@ -379,41 +299,6 @@ public class PrescriptionService {
     private Prescription findPrescriptionOrThrow(Integer prescriptionId) {
         return prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Prescription not found"));
-    }
-
-    private boolean isStartDateEditable(Prescription prescription) {
-        return STATUS_ACTIVE.equalsIgnoreCase(prescription.getStatus())
-                && prescription.getStartDate().isAfter(LocalDate.now(AppointmentService.CLINIC_ZONE))
-                && !medicationDoseRepository.existsByPrescriptionItemPrescriptionPrescriptionIdAndStatusIn(
-                        prescription.getPrescriptionId(), List.of("Taken", "Missed"));
-    }
-
-    private List<PrescriptionItem> validateExistingItems(List<PrescriptionItemRequest> requests,
-            List<PrescriptionItem> existing) {
-        List<PrescriptionItem> sources = new ArrayList<>();
-        Set<Integer> usedIds = new HashSet<>();
-        for (PrescriptionItemRequest request : requests) {
-            PrescriptionItem source = existing.stream().filter(item -> item.isCurrent()
-                    && (request.getItemId() != null
-                            ? request.getItemId().equals(item.getItemId())
-                            : request.getMedicineId().equals(item.getMedicineId())))
-                    .findFirst().orElse(null);
-            if (request.getItemId() != null && source == null) {
-                throw new ApiException(ErrorCode.PRESCRIPTION_ITEM_LOCKED);
-            }
-            if (source != null) {
-                if (!usedIds.add(source.getItemId())
-                        || !Objects.equals(source.getUnit(), request.getUnit().trim())
-                        || (source.getMedicineId() != null
-                            && (!source.getMedicineId().equals(request.getMedicineId())
-                                || (request.getMedicineName() != null
-                                    && !Objects.equals(source.getMedicineName(), request.getMedicineName()))))) {
-                    throw new ApiException(ErrorCode.PRESCRIPTION_ITEM_LOCKED);
-                }
-            }
-            sources.add(source);
-        }
-        return sources;
     }
 
     private void validateAppointmentForPrescription(Appointment appointment, Integer patientId) {
@@ -579,7 +464,7 @@ public class PrescriptionService {
                 .appointmentId(prescription.getAppointmentId())
                 .diagnosis(prescription.getDiagnosis())
                 .startDate(prescription.getStartDate())
-                .startDateEditable(isStartDateEditable(prescription))
+                .startDateEditable(false)
                 .endDate(prescription.getEndDate())
                 .notes(prescription.getNotes())
                 .status(prescription.getStatus())

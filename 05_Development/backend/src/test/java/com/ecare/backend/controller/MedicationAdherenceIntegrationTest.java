@@ -204,7 +204,7 @@ class MedicationAdherenceIntegrationTest {
                         .content("""
                                 {"startDate":"%s","items":%s}
                                 """.formatted(start, items.formatted(medicine.getMedicineId(), 7))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.payload.items.length()").value(2));
+                .andExpect(status().isMethodNotAllowed());
         mvc.perform(patch("/api/v1/prescriptions/" + id + "/stop").with(authentication(auth())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.payload.status").value("Cancelled"));
         entities.flush();
@@ -222,7 +222,7 @@ class MedicationAdherenceIntegrationTest {
         assertThat(futurePending).isZero();
         mvc.perform(get("/api/v1/prescriptions/" + id).with(authentication(auth())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.payload.status").value("Cancelled"))
-                .andExpect(jsonPath("$.payload.items.length()").value(2));
+                .andExpect(jsonPath("$.payload.items.length()").value(1));
     }
 
     private String path() {

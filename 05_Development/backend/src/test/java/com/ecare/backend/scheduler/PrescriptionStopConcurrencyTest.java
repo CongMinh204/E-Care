@@ -1,7 +1,6 @@
 package com.ecare.backend.scheduler;
 
 import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.*;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.repository.MedicationDoseRepository;
@@ -41,7 +40,7 @@ import static org.mockito.Mockito.doAnswer;
         "spring.jpa.hibernate.ddl-auto=create-drop", "ecare.serial.enabled=false"
 })
 @DirtiesContext
-class PrescriptionEditConcurrencyTest {
+class PrescriptionStopConcurrencyTest {
     @Autowired private EntityManager entities;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private PrescriptionService prescriptions;
@@ -52,23 +51,12 @@ class PrescriptionEditConcurrencyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"Taken", "Missed"})
-    void aDoseTransitionAndStartDateEditSerializeBeforeTheEligibilityCheck(String finalStatus) throws Exception {
+    void doseTransitionAndStopSerializeOnThePrescription(String finalStatus) throws Exception {
         var tx = new TransactionTemplate(transactionManager);
         var fixture = tx.execute(status -> seed(finalStatus));
         var transitioned = new CountDownLatch(1);
         var releaseTransition = new CountDownLatch(1);
         var updateStarted = new CountDownLatch(1);
-        var eligibilityRead = new CountDownLatch(1);
-        doAnswer(invocation -> {
-            // Keep the real database read, adding only an observable latch at this boundary.
-            boolean result = entities.createQuery("""
-                            select count(d) from MedicationDose d
-                            where d.prescriptionItem.prescription.prescriptionId = :id and d.status in :statuses
-                            """, Long.class).setParameter("id", fixture.rxId())
-                    .setParameter("statuses", invocation.getArgument(1)).getSingleResult() > 0;
-            eligibilityRead.countDown();
-            return result;
-        }).when(doses).existsByPrescriptionItemPrescriptionPrescriptionIdAndStatusIn(eq(fixture.rxId()), anyList());
         var executor = Executors.newFixedThreadPool(2);
         try {
             var transition = executor.submit(() -> tx.executeWithoutResult(status -> {
@@ -83,23 +71,20 @@ class PrescriptionEditConcurrencyTest {
             var update = executor.submit(() -> {
                 updateStarted.countDown();
                 try {
-                    tx.executeWithoutResult(status -> prescriptions.updatePrescription(
-                            new CurrentActor(fixture.doctorUserId(), "Doctor", "test"), fixture.rxId(),
-                            UpdatePrescriptionRequest.builder().startDate(fixture.start().plusDays(1))
-                                    .items(List.of(PrescriptionItemRequest.builder().medicineId(fixture.medicineId())
-                                            .dosage("1").unit("Viên").frequencyPerDay(1).scheduleTimes("08:00")
-                                            .durationDays(7).instructions("Test instructions").build())).build()));
-                    return "UPDATED";
+                    tx.executeWithoutResult(status -> prescriptions.stopPrescription(
+                            new CurrentActor(fixture.doctorUserId(), "Doctor", "test"), fixture.rxId()));
+                    return "STOPPED";
                 } catch (ApiException error) {
                     return error.getErrorCode().name();
                 }
             });
             assertThat(updateStarted.await(5, TimeUnit.SECONDS)).isTrue();
-            // The editor must not evaluate eligibility while the transition owns the course.
-            assertThat(eligibilityRead.await(500, TimeUnit.MILLISECONDS)).isFalse();
+            // Stopping must wait while dose transition owns the prescription lock.
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> update.get(400, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(java.util.concurrent.TimeoutException.class);
             releaseTransition.countDown();
             transition.get(10, TimeUnit.SECONDS);
-            assertThat(update.get(10, TimeUnit.SECONDS)).isEqualTo("PRESCRIPTION_START_DATE_LOCKED");
+            assertThat(update.get(10, TimeUnit.SECONDS)).isEqualTo("STOPPED");
             tx.executeWithoutResult(status -> {
                 assertThat(entities.find(Prescription.class, fixture.rxId()).getStartDate()).isEqualTo(fixture.start());
                 assertThat(entities.find(MedicationDose.class, fixture.doseId()).getStatus()).isEqualTo(finalStatus);

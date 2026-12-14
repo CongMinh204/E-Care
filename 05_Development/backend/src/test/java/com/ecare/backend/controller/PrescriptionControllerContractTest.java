@@ -4,7 +4,6 @@ import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemResponse;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
@@ -189,27 +188,6 @@ class PrescriptionControllerContractTest {
                 .andExpect(jsonPath("$.stackTrace").doesNotExist());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"DUPLICATE_MEDICINE", "MEDICINE_ALREADY_PRESCRIBED", "PRESCRIPTION_NOT_ACTIVE"})
-    void updatePrescriptionPreservesSpecificConflictCode(String code) throws Exception {
-        when(prescriptionService.updatePrescription(eq(ACTOR), eq(55), any(UpdatePrescriptionRequest.class)))
-                .thenThrow(new ApiException(ErrorCode.valueOf(code), "Prescription update conflicts with current state"));
-
-        mvc.perform(put("/api/v1/prescriptions/55")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"startDate":"2026-12-09",
-                                 "items":[{"medicineId":1,"medicineName":"Amlodipine","dosage":"1","unit":"Viên",
-                                 "frequencyPerDay":1,"scheduleTimes":"08:00","durationDays":3,
-                                 "instructions":"Uống theo chỉ định"}]}
-                                """))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.code").value(code))
-                .andExpect(jsonPath("$.message").value("Prescription update conflicts with current state"))
-                .andExpect(jsonPath("$.payload").doesNotExist())
-                .andExpect(jsonPath("$.fieldErrors").doesNotExist());
-    }
 
     @Test
     void stopInactivePrescriptionReturnsSpecificConflictCode() throws Exception {
@@ -229,15 +207,6 @@ class PrescriptionControllerContractTest {
         when(prescriptionService.listPrescriptions(ACTOR, 1)).thenReturn(List.of(sampleResponse));
         when(prescriptionService.getPrescription(ACTOR, 55)).thenReturn(sampleResponse);
 
-        UpdatePrescriptionRequest updateReq = UpdatePrescriptionRequest.builder()
-                .diagnosis("Updated")
-                .startDate(LocalDate.of(2026, 12, 9))
-                .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineId(2).medicineName("Losartan").dosage("50").unit("mg")
-                        .frequencyPerDay(1).scheduleTimes("08:00").durationDays(5)
-                        .instructions("Uống sau ăn sáng").build()))
-                .build();
-        when(prescriptionService.updatePrescription(ACTOR, 55, updateReq)).thenReturn(sampleResponse);
         when(prescriptionService.stopPrescription(ACTOR, 55)).thenReturn(sampleResponse);
 
         mvc.perform(get("/api/v1/patients/1/prescriptions"))
@@ -248,12 +217,6 @@ class PrescriptionControllerContractTest {
         mvc.perform(get("/api/v1/prescriptions/55"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.payload.prescriptionId").value(55));
-
-        mvc.perform(put("/api/v1/prescriptions/55")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(updateReq)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Updated successfully"));
 
         mvc.perform(patch("/api/v1/prescriptions/55/stop"))
                 .andExpect(status().isOk())
