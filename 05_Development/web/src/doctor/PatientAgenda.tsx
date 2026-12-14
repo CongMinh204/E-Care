@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon'
 import type { LatestVitals, MedicalRecord } from '../types/clinical'
 import { AgendaDialog, type AgendaAction } from './AgendaDialog'
 import { Avatar } from './DoctorUi'
-import { formatClinicDate, formatNextAppointment, patientGender } from './patientList'
+import { formatClinicDate, patientGender } from './patientList'
 import '../css/patientAgenda.css'
 
 const PatientVideoCallDialog = lazy(() => import('./PatientVideoCallDialog').then(module => ({ default: module.PatientVideoCallDialog })))
@@ -26,7 +26,7 @@ interface Props {
 }
 
 export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAlerts }: Props) {
-  const { patientId, patientCode, fullName, phone, age, gender } = patient
+  const { patientId, fullName, phone, age, gender } = patient
   const [video, setVideo] = useState(false)
   const [action, setAction] = useState<AgendaAction>()
   const { t } = useI18n()
@@ -111,7 +111,7 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAle
     .sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart) || b.appointmentId - a.appointmentId)[0]
   const pulse = reading?.heartRate
   const spo2 = reading?.spo2
-  const name = fullName || patientCode
+  const name = fullName || 'Chưa có tên'
   const alertLabel = patient.hasCriticalAlert ? 'Cảnh báo nghiêm trọng' : 'Cảnh báo cần chú ý'
 
   return (
@@ -120,7 +120,7 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAle
         <Avatar name={name} size={46} />
         <div>
           <h2>{name}</h2>
-          <small>{patientCode} · {patientGender(gender)}{age != null && ` · ${age} tuổi`}</small>
+          <small>{patientGender(gender)}{age != null && ` · ${age} tuổi`}</small>
           <small>{phone || 'Chưa có số điện thoại'}</small>
         </div>
         <div className="ag-actions">
@@ -171,9 +171,6 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAle
         </div>
         <dl>
           <dt>Bệnh nền</dt><dd>{patient.activeConditions.join(' · ') || 'Chưa ghi nhận'}</dd>
-          {patient.nextBookedAt && <>
-            <dt>Lịch đã đặt</dt><dd>{formatNextAppointment(patient.nextBookedAt, patient.hasBookedToday)}</dd>
-          </>}
         </dl>
         {recordError ? (
           <p><span>{recordError}</span> <button className="link" onClick={() => setRecordRetry(n => n + 1)}>Thử lại</button></p>

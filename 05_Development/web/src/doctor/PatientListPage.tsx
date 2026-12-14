@@ -15,14 +15,6 @@ import '../css/doctor.css'
 const PAGE_SIZE = 5
 const POLL_MS = 10_000
 
-function ClinicTime({ now }: { now: Date }) {
-  const timeZone = 'Asia/Ho_Chi_Minh'
-  const time = now.toLocaleTimeString('vi-VN', { timeZone, hour: '2-digit', minute: '2-digit' })
-  const day = now.toLocaleDateString('vi-VN', { timeZone, weekday: 'long' })
-  const date = now.toLocaleDateString('vi-VN', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' })
-  return <time dateTime={now.toISOString()}>{time} · {day}, {date}</time>
-}
-
 /** Assigned patients and their saved clinical summaries, independent of the live watch. */
 export function PatientListPage() {
   const { t } = useI18n()
@@ -169,7 +161,6 @@ export function PatientListPage() {
     <div className="dr-page dr-patient-list patient-agenda">
       {tools && createPortal(
         <>
-          <ClinicTime now={clock} />
           <label className="layout-search">
             <Icon name="search" size={17} />
             <input type="search" aria-label="Tìm bệnh nhân" placeholder="Tìm tên, mã BN, số điện thoại"
@@ -216,11 +207,12 @@ export function PatientListPage() {
                 <button key={p.patientId} type="button" aria-pressed={p === selected}
                   onClick={() => setParams(params, { replace: true, state: { query: search, selectedId: p.patientId } })}>
                   <span>
-                    <strong>{p.fullName || p.patientCode}</strong>
-                    <small>{p.patientCode}{p.age != null && ` · ${p.age} tuổi`}
-                      {p.waitingScheduledAt ? ' · Chờ khám ' + p.waitingScheduledAt.slice(11, 16)
-                        : p.lastCompletedAt && ' · Khám ' + formatClinicDate(p.lastCompletedAt)}
-                    </small>
+                    <strong>{p.fullName || 'Chưa có tên'}</strong>
+                    <small>{[
+                      p.age != null ? `${p.age} tuổi` : null,
+                      p.waitingScheduledAt ? 'Chờ khám ' + p.waitingScheduledAt.slice(11, 16)
+                        : p.lastCompletedAt ? 'Khám ' + formatClinicDate(p.lastCompletedAt) : null,
+                    ].filter(Boolean).join(' · ')}</small>
                   </span>
                   {p.hasCriticalAlert ? <span className="red">Nghiêm trọng</span>
                     : p.hasWarningAlert && <span className="orange">Cần chú ý</span>}
