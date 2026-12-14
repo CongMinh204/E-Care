@@ -78,7 +78,7 @@ class CarePlanServiceTest {
         assertThat(created.status()).isEqualTo("Active");
         assertThat(created.doctorName()).isEqualTo("Dr. Minh");
         verify(auditLogService).record(
-                eq(300), eq("CREATE_CARE_PLAN"), eq("CarePlan"), eq(88L), anyString(), eq("127.0.0.1"));
+                eq(300), eq("CREATE_CARE_PLAN"), eq("CarePlan"), eq(88L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
 
         CarePlan existing = CarePlan.builder()
                 .carePlanId(88)
@@ -96,7 +96,7 @@ class CarePlanServiceTest {
 
         assertThat(closed.status()).isEqualTo("Closed");
         verify(auditLogService).record(
-                eq(300), eq("UPDATE_CARE_PLAN"), eq("CarePlan"), eq(88L), anyString(), eq("127.0.0.1"));
+                eq(300), eq("UPDATE_CARE_PLAN"), eq("CarePlan"), eq(88L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
     @Test

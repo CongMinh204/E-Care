@@ -75,6 +75,13 @@ public class MedicalRecordService {
         MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
                 .orElseGet(() -> MedicalRecord.builder().patient(patient).build());
 
+        AuditDiff diff = new AuditDiff()
+                .change("blood type", record.getBloodType(), request.bloodType())
+                .change("allergies", record.getAllergies(), request.allergies())
+                .change("past diagnoses", record.getPastDiagnoses(), request.pastDiagnoses())
+                .change("height cm", record.getHeightCm(), request.heightCm())
+                .change("weight kg", record.getWeightKg(), request.weightKg());
+
         record.setBloodType(request.bloodType());
         record.setAllergies(request.allergies());
         record.setPastDiagnoses(request.pastDiagnoses());
@@ -89,7 +96,8 @@ public class MedicalRecordService {
                 "UPDATE_MEDICAL_RECORD",
                 "MedicalRecord",
                 saved.getMedicalRecordId() == null ? null : saved.getMedicalRecordId().longValue(),
-                "Updated medical record for patient " + patientId,
+                patientId,
+                "Updated medical record of patient " + patientId + ": " + diff.build("no field changed"),
                 actor.ipAddress()
         );
 
@@ -148,6 +156,7 @@ public class MedicalRecordService {
                 "CREATE_CHRONIC_CONDITION",
                 "ChronicCondition",
                 saved.getConditionId() == null ? null : saved.getConditionId().longValue(),
+                patientId,
                 "Added chronic condition " + saved.getConditionName() + " for patient " + patientId,
                 actor.ipAddress()
         );
@@ -183,6 +192,12 @@ public class MedicalRecordService {
             }
         }
 
+        AuditDiff diff = new AuditDiff()
+                .change("condition", condition.getConditionName(), normalizedName)
+                .change("diagnosed date", condition.getDiagnosedDate(), request.diagnosedDate())
+                .change("severity", condition.getSeverity(), request.severity())
+                .change("notes", condition.getNotes(), request.notes())
+                .change("status", condition.getStatus(), request.status());
         condition.setConditionName(normalizedName);
         condition.setDiagnosedDate(request.diagnosedDate());
         condition.setSeverity(request.severity());
@@ -196,7 +211,8 @@ public class MedicalRecordService {
                 "UPDATE_CHRONIC_CONDITION",
                 "ChronicCondition",
                 saved.getConditionId().longValue(),
-                "Updated chronic condition status=" + saved.getStatus(),
+                patient.getPatientId(),
+                "Updated chronic condition: " + diff.build("no field changed"),
                 actor.ipAddress()
         );
 

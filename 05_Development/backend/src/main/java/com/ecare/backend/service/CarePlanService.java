@@ -75,6 +75,7 @@ public class CarePlanService {
                 "CREATE_CARE_PLAN",
                 "CarePlan",
                 saved.getCarePlanId() == null ? null : saved.getCarePlanId().longValue(),
+                patientId,
                 "Created care plan for patient " + patientId,
                 actor.ipAddress()
         );
@@ -95,6 +96,12 @@ public class CarePlanService {
         }
         validateDateRange(request.startDate(), request.endDate());
 
+        AuditDiff diff = new AuditDiff()
+                .change("treatment goals", carePlan.getTreatmentGoals(), request.treatmentGoals())
+                .change("diet/exercise notes", carePlan.getDietExerciseNotes(), request.dietExerciseNotes())
+                .change("start date", carePlan.getStartDate(), request.startDate())
+                .change("end date", carePlan.getEndDate(), request.endDate())
+                .change("status", carePlan.getStatus(), request.status());
         carePlan.setTreatmentGoals(request.treatmentGoals().trim());
         carePlan.setDietExerciseNotes(request.dietExerciseNotes());
         carePlan.setStartDate(request.startDate());
@@ -108,7 +115,8 @@ public class CarePlanService {
                 "UPDATE_CARE_PLAN",
                 "CarePlan",
                 saved.getCarePlanId().longValue(),
-                "Updated care plan status=" + saved.getStatus(),
+                saved.getPatient().getPatientId(),
+                "Updated care plan: " + diff.build("no field changed"),
                 actor.ipAddress()
         );
 

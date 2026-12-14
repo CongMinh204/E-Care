@@ -34,4 +34,13 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
     @Query("select p.responsibleDoctorId, count(p) from Patient p "
             + "where p.responsibleDoctorId is not null and p.status = 'Active' group by p.responsibleDoctorId")
     List<Object[]> countActiveByResponsibleDoctor();
+
+    /** Ids of the patients whose code, name (accent-insensitive) or phone matches the LIKE pattern. */
+    @Query("""
+            select p.patientId from Patient p join User u on u.userId = p.userId
+            where p.patientCode like :pattern escape '\\'
+               or u.phone like :pattern escape '\\'
+               or replace(collate(u.fullName as Latin1_General_CI_AI), 'đ', 'd') like :pattern escape '\\'
+            """)
+    List<Integer> findIdsBySearch(@Param("pattern") String pattern);
 }

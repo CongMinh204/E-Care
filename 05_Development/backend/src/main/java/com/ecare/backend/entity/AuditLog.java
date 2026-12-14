@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** One entry of the system audit log (table AuditLog). The actor is always a known account. */
+/** One entry of the system audit log (table AuditLog). The actor is empty only for a failed login with an unknown account. */
 @Entity
 @Table(name = "AuditLog")
 @Getter
@@ -24,7 +24,7 @@ public class AuditLog {
     @Column(name = "log_id")
     private Long logId;
 
-    @Column(name = "actor_user_id", nullable = false)
+    @Column(name = "actor_user_id")
     private Integer actorUserId;
 
     @Column(name = "action_type", nullable = false, length = 50)
@@ -41,6 +41,14 @@ public class AuditLog {
 
     @Column(name = "ip_address", length = 45)
     private String ipAddress;
+
+    /** What was typed as phone/email when the actor is unknown (masked). */
+    @Column(name = "attempted_identifier", length = 100)
+    private String attemptedIdentifier;
+
+    /** The patient whose data the entry touches, when there is one. */
+    @Column(name = "patient_id")
+    private Integer patientId;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;

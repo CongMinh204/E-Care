@@ -26,6 +26,7 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.service.CarePlanService;
 import com.ecare.backend.service.AuditLogService;
+import com.ecare.backend.service.AuditPatientResolver;
 import com.ecare.backend.service.CurrentActor;
 import com.ecare.backend.service.MedicalRecordService;
 import com.ecare.backend.service.PatientAccessService;
@@ -65,7 +66,7 @@ import static org.assertj.core.api.Assertions.tuple;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PatientAccessService.class, PatientService.class, CarePlanService.class,
-        MedicalRecordService.class, AuditLogService.class})
+        MedicalRecordService.class, AuditLogService.class, AuditPatientResolver.class})
 class ClinicalJpaQueriesTest {
 
     @Autowired private TestEntityManager entityManager;

@@ -228,3 +228,11 @@
 .st-dialog .st-input { height: 44px; border: 1px solid #c5cedb; border-radius: 12px; font-size: 15px; }
 .st-dialog .st-textarea { height: auto; padding: 10px 12px; }
 @media (max-width: 640px) { .st-dialog-grid { grid-template-columns: 1fr; } }
+
+/* Audit log (AD_NhatKy): ready-made views */
+.al-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.al-tab { border: 1px solid var(--st-line); background: #fff; color: var(--st-text, #1f2a44); border-radius: 999px;
+  padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.al-tab:hover { background: var(--st-bg-soft); }
+.al-tab--on { background: #1f5fd6; border-color: #1f5fd6; color: #fff; }
+.al-tab--on:hover { background: #1a52bb; }

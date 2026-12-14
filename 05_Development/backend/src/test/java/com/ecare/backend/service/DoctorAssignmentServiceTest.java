@@ -68,7 +68,8 @@ class DoctorAssignmentServiceTest {
         assertThat(moved).isEqualTo(2);
         assertThat(p1.getResponsibleDoctorId()).isEqualTo(2);
         assertThat(p2.getResponsibleDoctorId()).isEqualTo(2);
-        verify(auditLogService, times(2)).record(eq(7), eq("PATIENT_DOCTOR_CHANGE"), eq("Patient"), anyLong(),
+        verify(auditLogService, times(2)).record(eq(7), eq("RESPONSIBLE_DOCTOR_CHANGE"), eq("Patient"), anyLong(),
+                org.mockito.ArgumentMatchers.<Integer>any(),
                 anyString(), eq("127.0.0.1"));
     }
 

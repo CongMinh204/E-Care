@@ -8,7 +8,10 @@ import com.ecare.backend.security.ClientIp;
 import com.ecare.backend.service.AuditLogQueryService;
 import com.ecare.backend.service.AuditLogService;
 import jakarta.servlet.http.HttpServletRequest;
+import com.ecare.backend.dto.audit.AuditLogFilter;
+import com.ecare.backend.dto.audit.FailedLoginSummary;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -37,14 +40,37 @@ public class AdminAuditLogController {
             @RequestParam(required = false) String action,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime after,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String patient,
+            @RequestParam(required = false) Integer accountId,
+            @RequestParam(required = false) String ip,
+            @RequestParam(required = false) Boolean notResponsible,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         return ResponseEntity.ok(ApiResponse.<AuditLogPageResponse>builder()
                 .success(true)
                 .message("Request successful")
-                .payload(queryService.search(role, action, from, to, q, page, size))
+                .payload(queryService.search(filterOf(role, action, from, to, after, q, patient, accountId, ip, notResponsible), page, size))
                 .build());
+    }
+
+    /** GET /api/v1/admin/audit-logs/failed-logins?from=2026-12-01&to=2026-12-14: password guessing overview. */
+    @GetMapping("/failed-logins")
+    public ResponseEntity<ApiResponse<FailedLoginSummary>> failedLogins(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.<FailedLoginSummary>builder()
+                .success(true)
+                .message("Request successful")
+                .payload(queryService.failedLogins(from, to))
+                .build());
+    }
+
+    private static AuditLogFilter filterOf(UserRole role, String action, LocalDate from, LocalDate to,
+            LocalDateTime after, String q, String patient, Integer accountId, String ip, Boolean notResponsible) {
+        return new AuditLogFilter(role, action, from, to, after, q, patient, accountId, ip,
+                Boolean.TRUE.equals(notResponsible));
     }
 
     /** GET /api/v1/admin/audit-logs/actions: the action codes for the filter list. */
@@ -65,9 +91,14 @@ public class AdminAuditLogController {
             @RequestParam(required = false) String action,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime after,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String patient,
+            @RequestParam(required = false) Integer accountId,
+            @RequestParam(required = false) String ip,
+            @RequestParam(required = false) Boolean notResponsible,
             HttpServletRequest http) {
-        byte[] csv = queryService.exportCsv(role, action, from, to, q);
+        byte[] csv = queryService.exportCsv(filterOf(role, action, from, to, after, q, patient, accountId, ip, notResponsible));
         auditLogService.record(user.userId(), "EXPORT_AUDIT_LOG", "AuditLog", null,
                 "Exported the audit log", ClientIp.of(http));
         return ResponseEntity.ok()

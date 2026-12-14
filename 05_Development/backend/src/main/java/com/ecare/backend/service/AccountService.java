@@ -147,7 +147,9 @@ public class AccountService {
         userRepository.save(user);
         String action = status == UserStatus.Active ? AuditLogService.ACCOUNT_UNLOCK : AuditLogService.ACCOUNT_LOCK;
         auditLogService.record(manager.userId(), action, TARGET_USER, user.getUserId().longValue(),
-                status == UserStatus.Active ? "Unlocked account" : "Locked account", ipAddress);
+                (status == UserStatus.Active ? "Unlocked account " : "Locked account ")
+                        + user.getFullName() + " (" + user.getRole().getDbValue() + ", " + user.getPhone() + ")",
+                ipAddress);
         return detailOf(user);
     }
 
