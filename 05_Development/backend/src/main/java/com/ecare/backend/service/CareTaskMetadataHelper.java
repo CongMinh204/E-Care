@@ -1,10 +1,12 @@
 package com.ecare.backend.service;
 
 import com.ecare.backend.entity.CaregiverTaskType;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,9 +14,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Encodes/decodes hourly rate, multi-service booking, and two-way check-in/out
- * confirmation timestamps into existing CaregiverTaskType.description and
- * CaregiverTask.request_note columns without altering the shared SQL Server schema.
+ * Encodes/decodes hourly rate, multi-service booking, two-way check-in/out timestamps,
+ * and late-arrival alert/notification timestamps into existing columns without altering
+ * the shared SQL Server schema.
  */
 public final class CareTaskMetadataHelper {
 
@@ -38,6 +40,11 @@ public final class CareTaskMetadataHelper {
             long estimatedCost,
             LocalDateTime checkInRequestedAt,
             LocalDateTime checkOutRequestedAt,
+            LocalDateTime lateAlertedAt,
+            LocalDateTime lateNotifiedAt,
+            String feedbackType,
+            String feedbackMessage,
+            LocalDateTime feedbackSubmittedAt,
             String cleanNote) {
     }
 
@@ -64,7 +71,8 @@ public final class CareTaskMetadataHelper {
 
     public static String encodeTaskRequestNote(
             List<Integer> serviceIds, long hourlyRateTotal, long estimatedCost, String cleanNote) {
-        return encodeTaskRequestNote(serviceIds, hourlyRateTotal, estimatedCost, null, null, cleanNote);
+        return encodeTaskRequestNote(
+                serviceIds, hourlyRateTotal, estimatedCost, null, null, null, null, cleanNote);
     }
 
     public static String encodeTaskRequestNote(
@@ -73,6 +81,45 @@ public final class CareTaskMetadataHelper {
             long estimatedCost,
             LocalDateTime checkInRequestedAt,
             LocalDateTime checkOutRequestedAt,
+            String cleanNote) {
+        return encodeTaskRequestNote(
+                serviceIds, hourlyRateTotal, estimatedCost, checkInRequestedAt, checkOutRequestedAt, null, null, cleanNote);
+    }
+
+    public static String encodeTaskRequestNote(
+            List<Integer> serviceIds,
+            long hourlyRateTotal,
+            long estimatedCost,
+            LocalDateTime checkInRequestedAt,
+            LocalDateTime checkOutRequestedAt,
+            LocalDateTime lateAlertedAt,
+            LocalDateTime lateNotifiedAt,
+            String cleanNote) {
+        return encodeTaskRequestNote(
+                serviceIds,
+                hourlyRateTotal,
+                estimatedCost,
+                checkInRequestedAt,
+                checkOutRequestedAt,
+                lateAlertedAt,
+                lateNotifiedAt,
+                null,
+                null,
+                null,
+                cleanNote);
+    }
+
+    public static String encodeTaskRequestNote(
+            List<Integer> serviceIds,
+            long hourlyRateTotal,
+            long estimatedCost,
+            LocalDateTime checkInRequestedAt,
+            LocalDateTime checkOutRequestedAt,
+            LocalDateTime lateAlertedAt,
+            LocalDateTime lateNotifiedAt,
+            String feedbackType,
+            String feedbackMessage,
+            LocalDateTime feedbackSubmittedAt,
             String cleanNote) {
         String idsPart = serviceIds.stream().map(String::valueOf).reduce((a, b) -> a + "," + b).orElse("");
         StringBuilder sb = new StringBuilder();
@@ -84,6 +131,24 @@ public final class CareTaskMetadataHelper {
         }
         if (checkOutRequestedAt != null) {
             sb.append("|COREQ:").append(checkOutRequestedAt.withNano(0));
+        }
+        if (lateAlertedAt != null) {
+            sb.append("|LATEALERT:").append(lateAlertedAt.withNano(0));
+        }
+        if (lateNotifiedAt != null) {
+            sb.append("|LATENOTIFY:").append(lateNotifiedAt.withNano(0));
+        }
+        String fbType = trimToNull(feedbackType);
+        if (fbType != null) {
+            sb.append("|FBTYPE:").append(fbType.replace("|", "").replace("]", ""));
+        }
+        String fbMsg = trimToNull(feedbackMessage);
+        if (fbMsg != null) {
+            String b64 = Base64.getUrlEncoder().withoutPadding().encodeToString(fbMsg.getBytes(StandardCharsets.UTF_8));
+            sb.append("|FBMSG:").append(b64);
+        }
+        if (feedbackSubmittedAt != null) {
+            sb.append("|FBAT:").append(feedbackSubmittedAt.withNano(0));
         }
         sb.append("]]");
         String note = trimToNull(stripTaskMetaPrefix(cleanNote));
@@ -102,6 +167,11 @@ public final class CareTaskMetadataHelper {
                 Long cost = null;
                 LocalDateTime ciReq = null;
                 LocalDateTime coReq = null;
+                LocalDateTime lateAlert = null;
+                LocalDateTime lateNotify = null;
+                String fbType = null;
+                String fbMsg = null;
+                LocalDateTime fbAt = null;
                 for (String token : header.split("\\|")) {
                     int sep = token.indexOf(':');
                     if (sep <= 0) {
@@ -115,6 +185,11 @@ public final class CareTaskMetadataHelper {
                         case "COST" -> cost = parseNonNegativeLong(val, -1L);
                         case "CIREQ" -> ciReq = parseDateTime(val);
                         case "COREQ" -> coReq = parseDateTime(val);
+                        case "LATEALERT" -> lateAlert = parseDateTime(val);
+                        case "LATENOTIFY" -> lateNotify = parseDateTime(val);
+                        case "FBTYPE" -> fbType = trimToNull(val);
+                        case "FBMSG" -> fbMsg = decodeBase64(val);
+                        case "FBAT" -> fbAt = parseDateTime(val);
                         default -> {
                             // ignore unknown metadata keys
                         }
@@ -124,7 +199,9 @@ public final class CareTaskMetadataHelper {
                     ids = List.of(primaryType.getId());
                 }
                 long finalCost = (cost != null && cost >= 0) ? cost : computeCost(rate, start, end);
-                return new ParsedTaskMeta(ids, rate, finalCost, ciReq, coReq, trimToNull(remainder));
+                return new ParsedTaskMeta(
+                        ids, rate, finalCost, ciReq, coReq, lateAlert, lateNotify,
+                        fbType, fbMsg, fbAt, trimToNull(remainder));
             }
         }
         List<Integer> fallbackIds = primaryType != null ? List.of(primaryType.getId()) : List.of();
@@ -132,7 +209,8 @@ public final class CareTaskMetadataHelper {
                 ? parseCatalogDescription(primaryType.getDescription()).hourlyRate()
                 : DEFAULT_HOURLY_RATE;
         long fallbackCost = computeCost(fallbackRate, start, end);
-        return new ParsedTaskMeta(fallbackIds, fallbackRate, fallbackCost, null, null, trimToNull(rawNote));
+        return new ParsedTaskMeta(
+                fallbackIds, fallbackRate, fallbackCost, null, null, null, null, null, null, null, trimToNull(rawNote));
     }
 
     public static double computeDurationHours(LocalDateTime start, LocalDateTime end) {
@@ -211,6 +289,17 @@ public final class CareTaskMetadataHelper {
             return val >= 0 ? val : fallback;
         } catch (NumberFormatException e) {
             return fallback;
+        }
+    }
+
+    private static String decodeBase64(String encoded) {
+        if (encoded == null || encoded.isBlank()) {
+            return null;
+        }
+        try {
+            return trimToNull(new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 

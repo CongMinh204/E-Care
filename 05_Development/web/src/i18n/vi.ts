@@ -95,7 +95,6 @@ export const vi = {
   'menu.staff.caregiverTasks': 'Công việc chăm sóc',
   'menu.staff.devices': 'Thiết bị',
   'menu.staff.doctorSchedules': 'Lịch bác sĩ',
-  'menu.staff.reports': 'Báo cáo dịch vụ',
   'menu.staff.doctorReports': 'Báo cáo bác sĩ',
   'menu.staff.accounts': 'Tài khoản',
   'menu.staff.thresholds': 'Ngưỡng cảnh báo',

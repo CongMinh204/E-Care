@@ -23,7 +23,6 @@ import StaffPatientListPage from '../staff/StaffPatientListPage'
 import StaffPatientProfilePage from '../staff/StaffPatientProfilePage'
 import DoctorReportPage from '../staff/DoctorReportPage'
 import DoctorReportPatientsPage from '../staff/DoctorReportPatientsPage'
-import OperationReportPage from '../staff/OperationReportPage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
 import TaskCatalogPage from '../staff/TaskCatalogPage'
 import type { WebRole } from '../types/auth'
@@ -57,7 +56,6 @@ const PAGES: Record<string, ReactNode> = {
   '/staff/caregiver-tasks': <CaregiverTasksPage />,
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
-  '/staff/reports': <OperationReportPage />,
   '/staff/doctor-reports': <DoctorReportPage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,

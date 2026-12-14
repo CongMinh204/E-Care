@@ -97,7 +97,6 @@ export const en: Record<MessageKey, string> = {
   'menu.staff.caregiverTasks': 'Caregiver tasks',
   'menu.staff.devices': 'Devices',
   'menu.staff.doctorSchedules': 'Doctor schedules',
-  'menu.staff.reports': 'Service reports',
   'menu.staff.doctorReports': 'Doctor reports',
   'menu.staff.accounts': 'Accounts',
   'menu.staff.thresholds': 'Alert thresholds',

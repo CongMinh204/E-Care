@@ -5,8 +5,10 @@ import com.ecare.backend.dto.caretask.CaregiverTaskDetailResponse;
 import com.ecare.backend.dto.caretask.ContactPersonDto;
 import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
 import com.ecare.backend.dto.caretask.NextAvailableResponse;
+import com.ecare.backend.dto.caretask.NotifyLateArrivalRequest;
 import com.ecare.backend.dto.caretask.SaveCareTaskResultRequest;
 import com.ecare.backend.dto.caretask.StaffCareTaskListResponse;
+import com.ecare.backend.dto.caretask.SubmitCareTaskFeedbackRequest;
 import com.ecare.backend.entity.Caregiver;
 import com.ecare.backend.entity.CaregiverTask;
 import com.ecare.backend.entity.CaregiverTaskType;
@@ -15,6 +17,7 @@ import com.ecare.backend.entity.FamilyLink;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
+import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.entity.UserStatus;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
@@ -56,6 +59,7 @@ public class CaregiverTaskService {
     public static final String STATUS_IN_PROGRESS = "In Progress";
     public static final String STATUS_COMPLETED = "Completed";
     public static final String STATUS_CANCELLED = "Cancelled";
+    public static final long LATE_THRESHOLD_MINUTES = 15L;
 
     private static final List<String> BUSY_STATUSES = List.of(STATUS_ASSIGNED, STATUS_IN_PROGRESS);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -251,45 +255,58 @@ public class CaregiverTaskService {
         return buildDetailResponse(task);
     }
 
-    /** UC-32: Caregiver requests check-in; Elderly or accepted Family Member confirms to start. */
+    /** UC-32: Caregiver checks in directly (Assigned -> In Progress) and notifies patient & family. */
     @Transactional
     public CaregiverTaskDetailResponse checkIn(Integer taskId, CurrentActor actor) {
         Caregiver caregiver = requireCaregiver(actor);
         CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
 
         if (!STATUS_ASSIGNED.equals(task.getStatus())) {
-            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an Assigned task can request check-in");
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an Assigned task can check in");
         }
 
         LocalDateTime now = LocalDateTime.now().withNano(0);
         if (task.getPreferredStart() != null && now.isBefore(task.getPreferredStart().minusMinutes(60))) {
             throw new ApiException(
                     ErrorCode.VALIDATION_ERROR,
-                    "Chỉ có thể gửi yêu cầu check-in trong vòng 60 phút trước giờ hẹn ("
+                    "Chỉ có thể check-in trong vòng 60 phút trước giờ hẹn ("
                             + task.getPreferredStart().format(TIME_FMT) + ").");
         }
 
         CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
                 task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        task.setStatus(STATUS_IN_PROGRESS);
+        task.setCheckInTime(now);
         task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
-                meta.serviceIds(), meta.hourlyRateTotal(), meta.estimatedCost(), now, null, meta.cleanNote()));
+                meta.serviceIds(),
+                meta.hourlyRateTotal(),
+                meta.estimatedCost(),
+                null,
+                null,
+                meta.lateAlertedAt(),
+                meta.lateNotifiedAt(),
+                meta.feedbackType(),
+                meta.feedbackMessage(),
+                meta.feedbackSubmittedAt(),
+                meta.cleanNote()));
         CaregiverTask saved = caregiverTaskRepository.save(task);
 
         String caregiverName = caregiver.getUser() != null ? caregiver.getUser().getFullName() : "Người chăm sóc";
         notifyPatientAndFamily(
                 saved.getPatient(),
-                "CAREGIVER_CHECK_IN_REQUESTED",
-                "Người chăm sóc đã đến – Chờ xác nhận Check-in",
-                caregiverName + " đã đến thực hiện dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
-                        + "\" lúc " + now.format(HOUR_FMT) + ". Vui lòng mở mục Dịch vụ để xác nhận Check-in.",
+                "CAREGIVER_CHECKED_IN",
+                "Người chăm sóc đã Check-in",
+                caregiverName + " đã bắt đầu thực hiện dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
+                        + "\" lúc " + now.format(HOUR_FMT)
+                        + ". Nếu có vấn đề (chưa thấy đến, trễ giờ...), bạn có thể gửi phản hồi trong mục Dịch vụ.",
                 saved.getId().longValue());
 
         auditLogService.record(
                 actor.userId(),
-                "REQUEST_CHECK_IN_CAREGIVER_TASK",
+                "CHECK_IN_CAREGIVER_TASK",
                 "CaregiverTask",
                 saved.getId().longValue(),
-                "Caregiver requested check-in at " + now,
+                "Caregiver checked in at " + now,
                 actor.ipAddress());
 
         return buildDetailResponse(saved);
@@ -363,14 +380,14 @@ public class CaregiverTaskService {
         return buildDetailResponse(saved);
     }
 
-    /** UC-32 / UC-33 / BR-08: Caregiver requests check-out (requires non-empty taskResult); Elderly/Family confirms. */
+    /** UC-32 / UC-33 / BR-08: Caregiver checks out directly (requires non-empty taskResult) and notifies family. */
     @Transactional
     public CaregiverTaskDetailResponse checkOut(Integer taskId, CurrentActor actor) {
         Caregiver caregiver = requireCaregiver(actor);
         CaregiverTask task = loadOwnedCaregiverTask(taskId, caregiver.getId());
 
         if (!STATUS_IN_PROGRESS.equals(task.getStatus())) {
-            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an In Progress task can request check-out");
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Only an In Progress task can check out");
         }
         if (task.getTaskResult() == null || task.getTaskResult().isBlank()) {
             throw new ApiException(ErrorCode.TASK_RESULT_REQUIRED);
@@ -379,28 +396,126 @@ public class CaregiverTaskService {
         LocalDateTime now = LocalDateTime.now().withNano(0);
         CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
                 task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        task.setStatus(STATUS_COMPLETED);
+        task.setCheckOutTime(now);
         task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
-                meta.serviceIds(), meta.hourlyRateTotal(), meta.estimatedCost(), null, now, meta.cleanNote()));
+                meta.serviceIds(),
+                meta.hourlyRateTotal(),
+                meta.estimatedCost(),
+                null,
+                null,
+                meta.lateAlertedAt(),
+                meta.lateNotifiedAt(),
+                meta.feedbackType(),
+                meta.feedbackMessage(),
+                meta.feedbackSubmittedAt(),
+                meta.cleanNote()));
         CaregiverTask saved = caregiverTaskRepository.save(task);
 
         String caregiverName = caregiver.getUser() != null ? caregiver.getUser().getFullName() : "Người chăm sóc";
         notifyPatientAndFamily(
                 saved.getPatient(),
-                "CAREGIVER_CHECK_OUT_REQUESTED",
-                "Chờ xác nhận hoàn thành dịch vụ (Check-out)",
-                caregiverName + " đã báo hoàn thành dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
-                        + "\" lúc " + now.format(HOUR_FMT) + ". Vui lòng kiểm tra kết quả và bấm xác nhận Check-out.",
+                "CAREGIVER_CHECKED_OUT",
+                "Dịch vụ chăm sóc đã hoàn thành",
+                caregiverName + " đã hoàn thành dịch vụ \"" + saved.getCaregiverTaskType().getTaskName()
+                        + "\" lúc " + now.format(HOUR_FMT) + ". Bạn có thể xem báo cáo kết quả và gửi phản hồi nếu cần.",
                 saved.getId().longValue());
 
         auditLogService.record(
                 actor.userId(),
-                "REQUEST_CHECK_OUT_CAREGIVER_TASK",
+                "CHECK_OUT_CAREGIVER_TASK",
                 "CaregiverTask",
                 saved.getId().longValue(),
-                "Caregiver requested check-out at " + now,
+                "Caregiver checked out at " + now,
                 actor.ipAddress());
 
         return buildDetailResponse(saved);
+    }
+
+    /** Optional customer feedback / issue report (e.g. NOT_ARRIVED, LATE, QUALITY_ISSUE, SATISFIED, OTHER). */
+    @Transactional
+    public CareTaskResponse submitFeedback(
+            Integer taskId, SubmitCareTaskFeedbackRequest request, CurrentActor actor) {
+        ensureElderlyOrFamily(actor);
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+        verifyPatientAccess(task.getPatient(), actor);
+
+        if (STATUS_CANCELLED.equals(task.getStatus())) {
+            throw new ApiException(ErrorCode.INVALID_TASK_STATE, "Không thể gửi phản hồi cho dịch vụ đã hủy.");
+        }
+
+        String normalizedType = normalizeFeedbackType(request.feedbackType());
+        String cleanMessage = trimToNull(request.message());
+        if ("OTHER".equals(normalizedType) && cleanMessage == null) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Vui lòng nhập nội dung phản hồi.");
+        }
+
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                meta.serviceIds(),
+                meta.hourlyRateTotal(),
+                meta.estimatedCost(),
+                meta.checkInRequestedAt(),
+                meta.checkOutRequestedAt(),
+                meta.lateAlertedAt(),
+                meta.lateNotifiedAt(),
+                normalizedType,
+                cleanMessage,
+                now,
+                meta.cleanNote()));
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        User patientUser = userRepository.findById(task.getPatient().getUserId()).orElse(null);
+        String patientName = patientUser != null ? patientUser.getFullName() : task.getPatient().getPatientCode();
+        User reporter = userRepository.findById(actor.userId()).orElse(null);
+        String reporterName = reporter != null ? reporter.getFullName() : "Khách hàng";
+
+        Caregiver cg = saved.getAssignedCaregiver();
+        String cgName = cg != null && cg.getUser() != null ? cg.getUser().getFullName() : "Người chăm sóc";
+        String cgPhone = cg != null && cg.getUser() != null && cg.getUser().getPhone() != null
+                ? " (SĐT: " + cg.getUser().getPhone() + ")"
+                : "";
+
+        String typeLabel = feedbackTypeLabel(normalizedType);
+        boolean isIssue = !"SATISFIED".equals(normalizedType);
+        String notifTitle = isIssue
+                ? "Phản hồi sự cố dịch vụ: " + typeLabel
+                : "Phản hồi tích cực từ khách hàng";
+        StringBuilder notifContent = new StringBuilder();
+        notifContent.append(reporterName)
+                .append(" gửi phản hồi [").append(typeLabel).append("] cho dịch vụ \"")
+                .append(saved.getCaregiverTaskType().getTaskName())
+                .append("\" của ").append(patientName)
+                .append(" (Caregiver: ").append(cgName).append(cgPhone).append(").");
+        if (cleanMessage != null) {
+            notifContent.append(" Nội dung: ").append(cleanMessage);
+        }
+
+        List<User> activeStaff = userRepository.findByRoleInOrderByFullNameAsc(List.of(UserRole.STAFF)).stream()
+                .filter(u -> u.getStatus() == UserStatus.Active)
+                .toList();
+        for (User staff : activeStaff) {
+            notificationService.send(
+                    staff.getUserId(),
+                    "CAREGIVER_TASK_FEEDBACK",
+                    notifTitle,
+                    notifContent.toString(),
+                    "CaregiverTask",
+                    saved.getId().longValue());
+        }
+
+        auditLogService.record(
+                actor.userId(),
+                "SUBMIT_CAREGIVER_TASK_FEEDBACK",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Customer feedback type=" + normalizedType,
+                actor.ipAddress());
+
+        return toResponse(saved, patientName, loadTaskTypesMap(List.of(saved)));
     }
 
     /** Two-way check-out confirmation by Elderly or accepted Family Member (In Progress -> Completed). */
@@ -486,12 +601,154 @@ public class CaregiverTaskService {
         return new StaffCareTaskListResponse(assignedCount, inProgressCount, completedTodayCount, items);
     }
 
-    /** UC-34 (ST_CongViec): Staff views read-only detail of one caregiver task. */
+    /** UC-34 (ST_CongViec): Staff views detail of one caregiver task. */
     @Transactional(readOnly = true)
     public CaregiverTaskDetailResponse getDetailForStaff(Integer taskId) {
         CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
                 .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
         return buildDetailResponse(task);
+    }
+
+    /**
+     * Scheduled check: detects Assigned tasks overdue by >= 15 minutes without check-in
+     * and alerts all Active Staff once per task so they can contact the caregiver and notify the family.
+     */
+    @Transactional
+    public int detectAndAlertLateTasks() {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        List<CaregiverTask> all = caregiverTaskRepository.findAllDetailedOrderByPreferredStartDesc();
+        List<User> activeStaff = userRepository.findByRoleInOrderByFullNameAsc(List.of(UserRole.STAFF)).stream()
+                .filter(u -> u.getStatus() == UserStatus.Active)
+                .toList();
+        if (activeStaff.isEmpty()) {
+            return 0;
+        }
+        Map<Integer, User> patientUsers = loadPatientUsers(all);
+        int alertedCount = 0;
+
+        for (CaregiverTask task : all) {
+            long lateMinutes = computeLateMinutes(task, now);
+            if (lateMinutes < LATE_THRESHOLD_MINUTES) {
+                continue;
+            }
+            CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                    task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+            if (meta.lateAlertedAt() != null) {
+                continue;
+            }
+
+            task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                    meta.serviceIds(),
+                    meta.hourlyRateTotal(),
+                    meta.estimatedCost(),
+                    meta.checkInRequestedAt(),
+                    meta.checkOutRequestedAt(),
+                    now,
+                    meta.lateNotifiedAt(),
+                    meta.feedbackType(),
+                    meta.feedbackMessage(),
+                    meta.feedbackSubmittedAt(),
+                    meta.cleanNote()));
+            caregiverTaskRepository.save(task);
+
+            String patientName = resolvePatientName(task.getPatient(), patientUsers);
+            Caregiver cg = task.getAssignedCaregiver();
+            String cgName = cg != null && cg.getUser() != null ? cg.getUser().getFullName() : "Người chăm sóc";
+            String cgPhone = cg != null && cg.getUser() != null && cg.getUser().getPhone() != null
+                    ? " (SĐT: " + cg.getUser().getPhone() + ")"
+                    : "";
+
+            String content = cgName + cgPhone + " chưa check-in dịch vụ \""
+                    + task.getCaregiverTaskType().getTaskName() + "\" cho " + patientName
+                    + " (hẹn lúc " + task.getPreferredStart().format(HOUR_FMT)
+                    + ", trễ " + lateMinutes + " phút). Vui lòng liên hệ người chăm sóc và báo cho gia đình.";
+
+            for (User staff : activeStaff) {
+                notificationService.send(
+                        staff.getUserId(),
+                        "CAREGIVER_LATE_ALERT",
+                        "Cảnh báo người chăm sóc đến muộn",
+                        content,
+                        "CaregiverTask",
+                        task.getId().longValue());
+            }
+
+            auditLogService.record(
+                    activeStaff.get(0).getUserId(),
+                    "CAREGIVER_LATE_ALERT",
+                    "CaregiverTask",
+                    task.getId().longValue(),
+                    "Alerted staff: caregiver late by " + lateMinutes + " min",
+                    "system");
+            alertedCount++;
+        }
+        return alertedCount;
+    }
+
+    /** Staff notifies Elderly and linked Family Members that the assigned Caregiver will arrive late. */
+    @Transactional
+    public CaregiverTaskDetailResponse notifyFamilyOfLateArrival(
+            Integer taskId, NotifyLateArrivalRequest request, CurrentActor actor) {
+        CaregiverTask task = caregiverTaskRepository.findDetailedById(taskId)
+                .orElseThrow(() -> new ApiException(ErrorCode.CAREGIVER_TASK_NOT_FOUND));
+
+        if (!STATUS_ASSIGNED.equals(task.getStatus()) || task.getCheckInTime() != null) {
+            throw new ApiException(
+                    ErrorCode.INVALID_TASK_STATE,
+                    "Chỉ có thể gửi thông báo đến muộn cho công việc chưa check-in.");
+        }
+
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        CareTaskMetadataHelper.ParsedTaskMeta meta = CareTaskMetadataHelper.parseTaskRequestNote(
+                task.getRequestNote(), task.getCaregiverTaskType(), task.getPreferredStart(), task.getPreferredEnd());
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                meta.serviceIds(),
+                meta.hourlyRateTotal(),
+                meta.estimatedCost(),
+                meta.checkInRequestedAt(),
+                meta.checkOutRequestedAt(),
+                meta.lateAlertedAt() != null ? meta.lateAlertedAt() : now,
+                now,
+                meta.feedbackType(),
+                meta.feedbackMessage(),
+                meta.feedbackSubmittedAt(),
+                meta.cleanNote()));
+        CaregiverTask saved = caregiverTaskRepository.save(task);
+
+        Caregiver cg = saved.getAssignedCaregiver();
+        String cgName = cg != null && cg.getUser() != null ? cg.getUser().getFullName() : "Người chăm sóc";
+        Integer etaMinutes = request != null ? request.etaMinutes() : null;
+        String extraNote = request != null ? trimToNull(request.note()) : null;
+
+        StringBuilder msg = new StringBuilder();
+        msg.append("Trung tâm xin thông báo: ").append(cgName)
+                .append(" sẽ đến muộn cho dịch vụ \"")
+                .append(saved.getCaregiverTaskType().getTaskName())
+                .append("\" (hẹn lúc ").append(saved.getPreferredStart().format(HOUR_FMT)).append(").");
+        if (etaMinutes != null) {
+            msg.append(" Dự kiến đến sau khoảng ").append(etaMinutes).append(" phút.");
+        }
+        if (extraNote != null) {
+            msg.append(" Ghi chú: ").append(extraNote);
+        }
+        msg.append(" Rất mong gia đình thông cảm.");
+
+        notifyPatientAndFamily(
+                saved.getPatient(),
+                "CAREGIVER_LATE_NOTICE",
+                "Thông báo người chăm sóc đến muộn",
+                msg.toString(),
+                saved.getId().longValue());
+
+        auditLogService.record(
+                actor.userId(),
+                "STAFF_NOTIFY_LATE_ARRIVAL",
+                "CaregiverTask",
+                saved.getId().longValue(),
+                "Staff notified patient & family of late arrival (eta=" + etaMinutes + ")",
+                actor.ipAddress());
+
+        return buildDetailResponse(saved);
     }
 
     private Caregiver requireCaregiver(CurrentActor actor) {
@@ -575,6 +832,8 @@ public class CaregiverTaskService {
         List<String> serviceNames = resolveServiceNames(meta.serviceIds(), task.getCaregiverTaskType(), typeMap);
         String combinedTitle = String.join(", ", serviceNames);
         double durationHours = CareTaskMetadataHelper.computeDurationHours(task.getPreferredStart(), task.getPreferredEnd());
+        long lateMinutes = computeLateMinutes(task, LocalDateTime.now());
+        boolean isLate = lateMinutes >= LATE_THRESHOLD_MINUTES;
 
         return new CaregiverTaskDetailResponse(
                 task.getId(),
@@ -599,6 +858,7 @@ public class CaregiverTaskService {
                 meta.estimatedCost(),
                 cg != null ? cg.getId() : null,
                 cg != null && cg.getUser() != null ? cg.getUser().getFullName() : null,
+                cg != null && cg.getUser() != null ? cg.getUser().getPhone() : null,
                 task.getPreferredStart(),
                 task.getPreferredEnd(),
                 meta.cleanNote(),
@@ -607,6 +867,12 @@ public class CaregiverTaskService {
                 task.getCheckInTime(),
                 meta.checkOutRequestedAt(),
                 task.getCheckOutTime(),
+                isLate,
+                isLate ? lateMinutes : 0L,
+                meta.lateNotifiedAt(),
+                meta.feedbackType(),
+                meta.feedbackMessage(),
+                meta.feedbackSubmittedAt(),
                 task.getTaskResult(),
                 task.getObservations(),
                 task.getOptionalMeasurements());
@@ -804,6 +1070,8 @@ public class CaregiverTaskService {
         List<String> serviceNames = resolveServiceNames(meta.serviceIds(), task.getCaregiverTaskType(), typeMap);
         String combinedTitle = String.join(", ", serviceNames);
         double durationHours = CareTaskMetadataHelper.computeDurationHours(task.getPreferredStart(), task.getPreferredEnd());
+        long lateMinutes = computeLateMinutes(task, LocalDateTime.now());
+        boolean isLate = lateMinutes >= LATE_THRESHOLD_MINUTES;
 
         return new CareTaskResponse(
                 task.getId(),
@@ -822,6 +1090,7 @@ public class CaregiverTaskService {
                 task.getRequestedBy().getUserId(),
                 cg != null ? cg.getId() : null,
                 cg != null && cg.getUser() != null ? cg.getUser().getFullName() : null,
+                cg != null && cg.getUser() != null ? cg.getUser().getPhone() : null,
                 task.getPreferredStart(),
                 task.getPreferredEnd(),
                 meta.cleanNote(),
@@ -830,9 +1099,51 @@ public class CaregiverTaskService {
                 task.getCheckInTime(),
                 meta.checkOutRequestedAt(),
                 task.getCheckOutTime(),
+                isLate,
+                isLate ? lateMinutes : 0L,
+                meta.lateNotifiedAt(),
+                meta.feedbackType(),
+                meta.feedbackMessage(),
+                meta.feedbackSubmittedAt(),
                 task.getTaskResult(),
                 task.getObservations(),
                 task.getOptionalMeasurements());
+    }
+
+    private static String normalizeFeedbackType(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Vui lòng chọn loại phản hồi.");
+        }
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "NOT_ARRIVED" -> "NOT_ARRIVED";
+            case "LATE" -> "LATE";
+            case "QUALITY_ISSUE" -> "QUALITY_ISSUE";
+            case "SATISFIED" -> "SATISFIED";
+            case "OTHER" -> "OTHER";
+            default -> throw new ApiException(ErrorCode.VALIDATION_ERROR, "Loại phản hồi không hợp lệ.");
+        };
+    }
+
+    private static String feedbackTypeLabel(String type) {
+        return switch (type) {
+            case "NOT_ARRIVED" -> "Người chăm sóc chưa đến";
+            case "LATE" -> "Đến muộn";
+            case "QUALITY_ISSUE" -> "Chất lượng chưa hài lòng";
+            case "SATISFIED" -> "Hài lòng";
+            default -> "Phản hồi khác";
+        };
+    }
+
+    private static long computeLateMinutes(CaregiverTask task, LocalDateTime now) {
+        if (!STATUS_ASSIGNED.equals(task.getStatus())
+                || task.getCheckInTime() != null
+                || task.getPreferredStart() == null) {
+            return 0L;
+        }
+        if (!now.isAfter(task.getPreferredStart())) {
+            return 0L;
+        }
+        return Duration.between(task.getPreferredStart(), now).toMinutes();
     }
 
     private void verifyPatientAccess(Patient patient, CurrentActor actor) {

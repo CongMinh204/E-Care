@@ -80,6 +80,8 @@ public interface CaregiverTaskRepository extends JpaRepository<CaregiverTask, In
             """)
     List<CaregiverTask> findAllDetailedOrderByPreferredStartDesc();
 
+    boolean existsByCaregiverTaskTypeId(Integer taskTypeId);
+
     @Query("""
             select ct from CaregiverTask ct
             join fetch ct.caregiverTaskType
