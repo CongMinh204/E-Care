@@ -59,6 +59,8 @@ public enum ErrorCode {
     REEXAM_DATE_REQUIRED(HttpStatus.BAD_REQUEST, "A re-examination date is needed"),
     DEVICE_NOT_ASSIGNED(HttpStatus.NOT_FOUND, "The watch is not registered or not assigned to a patient"),
     ALERT_NOT_FOUND(HttpStatus.NOT_FOUND, "Alert not found or already handled"),
+    SYMPTOM_NOT_FOUND(HttpStatus.NOT_FOUND, "Symptom not found"),
+    DUPLICATE_SYMPTOM(HttpStatus.CONFLICT, "A symptom with this name already exists"),
     SYMPTOM_REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "Symptom report not found"),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found"),
     CAREGIVER_TASK_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "Caregiver task type not found"),
