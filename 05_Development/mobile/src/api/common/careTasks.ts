@@ -35,6 +35,9 @@ export interface CareTaskItem {
   checkInTime: string | null
   checkOutRequestedAt?: string | null
   checkOutTime: string | null
+  customerFeedbackType?: 'NOT_ARRIVED' | 'LATE' | 'QUALITY_ISSUE' | 'SATISFIED' | 'OTHER' | string | null
+  customerFeedbackMessage?: string | null
+  customerFeedbackAt?: string | null
   taskResult: string | null
   observations: string | null
   optionalMeasurements: string | null
@@ -76,14 +79,14 @@ export function cancelCareTask(id: number): Promise<CareTaskItem> {
   })
 }
 
-export function confirmCareTaskCheckIn(id: number): Promise<CareTaskItem> {
-  return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/confirm-check-in`, {
-    method: 'POST',
-  })
-}
+export type CareTaskFeedbackType = 'NOT_ARRIVED' | 'LATE' | 'QUALITY_ISSUE' | 'SATISFIED' | 'OTHER'
 
-export function confirmCareTaskCheckOut(id: number): Promise<CareTaskItem> {
-  return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/confirm-check-out`, {
+export function submitCareTaskFeedback(
+  id: number,
+  body: { feedbackType: CareTaskFeedbackType; message?: string },
+): Promise<CareTaskItem> {
+  return apiRequest<CareTaskItem>(`/api/v1/care-tasks/${id}/feedback`, {
     method: 'POST',
+    body,
   })
 }

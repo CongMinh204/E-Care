@@ -1,11 +1,12 @@
+import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import {
   cancelCareTask,
-  confirmCareTaskCheckIn,
-  confirmCareTaskCheckOut,
   fetchCareTasks,
+  submitCareTaskFeedback,
+  type CareTaskFeedbackType,
   type CareTaskItem,
 } from '../api/common/careTasks'
 import { ApiError } from '../api/client'
@@ -57,6 +58,35 @@ function formatHours(hours?: number): string {
   return Number.isInteger(hours) ? `${hours} giờ` : `${hours.toFixed(1).replace(/\.0$/, '')} giờ`
 }
 
+const FEEDBACK_OPTIONS: Array<{
+  type: CareTaskFeedbackType
+  label: string
+  tone: 'danger' | 'warn' | 'ok' | 'neutral'
+}> = [
+  { type: 'NOT_ARRIVED', label: 'Người chăm sóc chưa đến', tone: 'danger' },
+  { type: 'LATE', label: 'Đến muộn', tone: 'warn' },
+  { type: 'QUALITY_ISSUE', label: 'Chưa hài lòng', tone: 'warn' },
+  { type: 'SATISFIED', label: 'Hài lòng', tone: 'ok' },
+  { type: 'OTHER', label: 'Khác', tone: 'neutral' },
+]
+
+function feedbackLabel(type?: string | null): string {
+  switch (type) {
+    case 'NOT_ARRIVED':
+      return 'Người chăm sóc chưa đến'
+    case 'LATE':
+      return 'Đến muộn'
+    case 'QUALITY_ISSUE':
+      return 'Chưa hài lòng'
+    case 'SATISFIED':
+      return 'Hài lòng'
+    case 'OTHER':
+      return 'Phản hồi khác'
+    default:
+      return type ?? ''
+  }
+}
+
 /** ND_TrangThaiDichVu (Elderly) & NN_DichVu (Family Member) — UC-29, UC-34. */
 export function CareServicesScreen({ navigation }: any) {
   const { user } = useAuth()
@@ -70,8 +100,12 @@ export function CareServicesScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
-  const [confirmingId, setConfirmingId] = useState<number | null>(null)
   const [expandedId, setExpandedId] = useState<number | null>(null)
+
+  const [feedbackTaskId, setFeedbackTaskId] = useState<number | null>(null)
+  const [feedbackType, setFeedbackType] = useState<CareTaskFeedbackType>('NOT_ARRIVED')
+  const [feedbackMessage, setFeedbackMessage] = useState('')
+  const [submittingFeedback, setSubmittingFeedback] = useState(false)
 
   const selectedPatientId = isFamily ? patientState.selected?.patientId : undefined
 
@@ -139,48 +173,47 @@ export function CareServicesScreen({ navigation }: any) {
     )
   }
 
-  const handleConfirmCheckIn = (task: CareTaskItem) => {
-    confirmAction(
-      'Xác nhận người chăm sóc đã đến',
-      `Xác nhận ${task.assignedCaregiverName ?? 'người chăm sóc'} đã đến nhà và bắt đầu dịch vụ "${task.taskName}"?`,
-      () => {
-        void (async () => {
-          setConfirmingId(task.id)
-          try {
-            await confirmCareTaskCheckIn(task.id)
-            showNotice('Đã xác nhận Check-in', 'Ca chăm sóc đã chính thức bắt đầu.')
-            await loadTasks()
-          } catch (e) {
-            showNotice('Không thể xác nhận', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
-          } finally {
-            setConfirmingId(null)
-          }
-        })()
-      },
-      'Xác nhận đã đến',
-    )
+  const openFeedbackForm = (task: CareTaskItem) => {
+    if (feedbackTaskId === task.id) {
+      setFeedbackTaskId(null)
+      return
+    }
+    const defaultType: CareTaskFeedbackType =
+      (task.customerFeedbackType as CareTaskFeedbackType) ||
+      (task.status === 'Completed' ? 'SATISFIED' : 'NOT_ARRIVED')
+    setFeedbackTaskId(task.id)
+    setFeedbackType(defaultType)
+    setFeedbackMessage(task.customerFeedbackMessage ?? '')
   }
 
-  const handleConfirmCheckOut = (task: CareTaskItem) => {
-    confirmAction(
-      'Xác nhận hoàn thành dịch vụ',
-      `Xác nhận ${task.assignedCaregiverName ?? 'người chăm sóc'} đã hoàn thành dịch vụ "${task.taskName}"?`,
-      () => {
-        void (async () => {
-          setConfirmingId(task.id)
-          try {
-            await confirmCareTaskCheckOut(task.id)
-            showNotice('Đã xác nhận hoàn thành', 'Cảm ơn bạn đã xác nhận Check-out dịch vụ chăm sóc.')
-            await loadTasks()
-          } catch (e) {
-            showNotice('Không thể xác nhận', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
-          } finally {
-            setConfirmingId(null)
-          }
-        })()
-      },
-      'Xác nhận hoàn thành',
-    )
+  const handleSubmitFeedback = async (task: CareTaskItem) => {
+    if (feedbackType === 'OTHER' && !feedbackMessage.trim()) {
+      showNotice('Thiếu nội dung', 'Vui lòng nhập nội dung phản hồi.')
+      return
+    }
+    setSubmittingFeedback(true)
+    try {
+      await submitCareTaskFeedback(task.id, {
+        feedbackType,
+        message: feedbackMessage.trim() || undefined,
+      })
+      setFeedbackTaskId(null)
+      setFeedbackMessage('')
+      showNotice(
+        'Đã gửi phản hồi',
+        feedbackType === 'SATISFIED'
+          ? 'Cảm ơn bạn đã chia sẻ đánh giá về dịch vụ.'
+          : 'Phản hồi của bạn đã được chuyển ngay đến bộ phận điều phối (Staff) để hỗ trợ xử lý.',
+      )
+      await loadTasks()
+    } catch (e) {
+      showNotice(
+        'Không thể gửi phản hồi',
+        e instanceof ApiError ? e.message || t(errorKey(e.code)) : t('error.UNKNOWN'),
+      )
+    } finally {
+      setSubmittingFeedback(false)
+    }
   }
 
   const handleReorder = (task: CareTaskItem) => {
@@ -317,38 +350,27 @@ export function CareServicesScreen({ navigation }: any) {
                         Người chăm sóc: {task.assignedCaregiverName ?? 'Đã phân công'}
                       </Text>
 
-                      {task.checkInRequestedAt && (
-                        <View style={styles.confirmBox}>
-                          <Text style={styles.confirmTitle}>
-                            Người chăm sóc đã đến (lúc {formatTimeOnly(task.checkInRequestedAt)})
+                      <View style={styles.inlineActionRow}>
+                        <Pressable
+                          style={[styles.cancelBtn, cancellingId === task.id && styles.disabled]}
+                          disabled={cancellingId === task.id}
+                          onPress={() => confirmCancel(task)}
+                        >
+                          <Text style={styles.cancelBtnText}>
+                            {cancellingId === task.id ? 'Đang hủy...' : 'Hủy yêu cầu'}
                           </Text>
-                          <Text style={styles.confirmDesc}>
-                            Vui lòng xác nhận nếu người chăm sóc đã có mặt tại nhà để bắt đầu tính giờ.
-                          </Text>
-                          <Pressable
-                            style={[
-                              styles.confirmBtn,
-                              confirmingId === task.id && styles.disabled,
-                            ]}
-                            disabled={confirmingId === task.id}
-                            onPress={() => handleConfirmCheckIn(task)}
-                          >
-                            <Text style={styles.confirmBtnText}>
-                              {confirmingId === task.id ? 'Đang xác nhận...' : 'Xác nhận đã đến (Check-in)'}
-                            </Text>
-                          </Pressable>
-                        </View>
-                      )}
+                        </Pressable>
 
-                      <Pressable
-                        style={[styles.cancelBtn, cancellingId === task.id && styles.disabled]}
-                        disabled={cancellingId === task.id}
-                        onPress={() => confirmCancel(task)}
-                      >
-                        <Text style={styles.cancelBtnText}>
-                          {cancellingId === task.id ? 'Đang hủy...' : 'Hủy yêu cầu'}
-                        </Text>
-                      </Pressable>
+                        <Pressable
+                          style={styles.feedbackTriggerBtn}
+                          onPress={() => openFeedbackForm(task)}
+                        >
+                          <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.textMuted} />
+                          <Text style={styles.feedbackTriggerText}>
+                            {task.customerFeedbackType ? 'Sửa phản hồi' : 'Phản hồi'}
+                          </Text>
+                        </Pressable>
+                      </View>
                     </View>
                   )}
 
@@ -361,39 +383,15 @@ export function CareServicesScreen({ navigation }: any) {
                         </Text>
                       </View>
 
-                      {task.checkOutRequestedAt && (
-                        <View style={styles.confirmBoxGreen}>
-                          <Text style={styles.confirmTitleGreen}>
-                            Chờ xác nhận hoàn thành (lúc {formatTimeOnly(task.checkOutRequestedAt)})
-                          </Text>
-                          {!!task.taskResult && (
-                            <Text style={styles.resultLine}>
-                              <Text style={styles.bold}>Kết quả báo cáo: </Text>
-                              {task.taskResult}
-                            </Text>
-                          )}
-                          {!!task.observations && (
-                            <Text style={styles.resultLine}>
-                              <Text style={styles.bold}>Quan sát: </Text>
-                              {task.observations}
-                            </Text>
-                          )}
-                          <Pressable
-                            style={[
-                              styles.confirmBtnGreen,
-                              confirmingId === task.id && styles.disabled,
-                            ]}
-                            disabled={confirmingId === task.id}
-                            onPress={() => handleConfirmCheckOut(task)}
-                          >
-                            <Text style={styles.confirmBtnText}>
-                              {confirmingId === task.id
-                                ? 'Đang xác nhận...'
-                                : 'Xác nhận hoàn thành (Check-out)'}
-                            </Text>
-                          </Pressable>
-                        </View>
-                      )}
+                      <Pressable
+                        style={styles.feedbackTriggerBtn}
+                        onPress={() => openFeedbackForm(task)}
+                      >
+                        <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.textMuted} />
+                        <Text style={styles.feedbackTriggerText}>
+                          {task.customerFeedbackType ? 'Sửa phản hồi' : 'Gửi phản hồi (nếu có sự cố)'}
+                        </Text>
+                      </Pressable>
                     </View>
                   )}
 
@@ -437,14 +435,114 @@ export function CareServicesScreen({ navigation }: any) {
                           onPress={() => setExpandedId(isExpanded ? null : task.id)}
                         >
                           <Text style={styles.toggleBtnText}>
-                            {isExpanded ? 'Thu gọn chi tiết' : 'Xem chi tiết'}
+                            {isExpanded ? 'Thu gọn' : 'Xem chi tiết'}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          style={styles.feedbackTriggerBtn}
+                          onPress={() => openFeedbackForm(task)}
+                        >
+                          <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.textMuted} />
+                          <Text style={styles.feedbackTriggerText}>
+                            {task.customerFeedbackType ? 'Sửa phản hồi' : 'Phản hồi'}
                           </Text>
                         </Pressable>
                         <Pressable
                           style={styles.reorderBtn}
                           onPress={() => handleReorder(task)}
                         >
-                          <Text style={styles.reorderBtnText}>Đặt lại dịch vụ này</Text>
+                          <Text style={styles.reorderBtnText}>Đặt lại</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Existing customer feedback summary (if submitted) */}
+                  {task.customerFeedbackType && feedbackTaskId !== task.id && (
+                    <View
+                      style={[
+                        styles.feedbackSummaryBox,
+                        task.customerFeedbackType === 'SATISFIED'
+                          ? styles.feedbackSummaryOk
+                          : styles.feedbackSummaryWarn,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.feedbackSummaryTitle,
+                          task.customerFeedbackType === 'SATISFIED'
+                            ? styles.feedbackSummaryTitleOk
+                            : styles.feedbackSummaryTitleWarn,
+                        ]}
+                      >
+                        Phản hồi của bạn: {feedbackLabel(task.customerFeedbackType)}
+                        {task.customerFeedbackAt ? ` (${formatTimeOnly(task.customerFeedbackAt)})` : ''}
+                      </Text>
+                      {!!task.customerFeedbackMessage && (
+                        <Text style={styles.feedbackSummaryMsg}>{task.customerFeedbackMessage}</Text>
+                      )}
+                    </View>
+                  )}
+
+                  {/* Optional 1-tap feedback form */}
+                  {feedbackTaskId === task.id && (
+                    <View style={styles.feedbackFormBox}>
+                      <Text style={styles.feedbackFormTitle}>Gửi phản hồi cho trung tâm (không bắt buộc)</Text>
+                      <View style={styles.feedbackChips}>
+                        {FEEDBACK_OPTIONS.map((opt) => {
+                          const active = feedbackType === opt.type
+                          return (
+                            <Pressable
+                              key={opt.type}
+                              style={[
+                                styles.feedbackChip,
+                                active && styles.feedbackChipActive,
+                                active && opt.tone === 'danger' && styles.feedbackChipDanger,
+                                active && opt.tone === 'ok' && styles.feedbackChipOk,
+                              ]}
+                              onPress={() => setFeedbackType(opt.type)}
+                            >
+                              <Text
+                                style={[
+                                  styles.feedbackChipText,
+                                  active && styles.feedbackChipTextActive,
+                                ]}
+                              >
+                                {opt.label}
+                              </Text>
+                            </Pressable>
+                          )
+                        })}
+                      </View>
+                      <TextInput
+                        style={styles.feedbackInput}
+                        value={feedbackMessage}
+                        onChangeText={setFeedbackMessage}
+                        multiline
+                        numberOfLines={2}
+                        textAlignVertical="top"
+                        placeholder={
+                          feedbackType === 'OTHER'
+                            ? 'Nhập nội dung bạn muốn phản hồi...'
+                            : 'Ghi chú thêm (không bắt buộc)...'
+                        }
+                      />
+                      <View style={styles.feedbackActions}>
+                        <Pressable
+                          style={styles.feedbackCancelBtn}
+                          disabled={submittingFeedback}
+                          onPress={() => setFeedbackTaskId(null)}
+                        >
+                          <Text style={styles.feedbackCancelText}>Đóng</Text>
+                        </Pressable>
+                        <Pressable
+                          style={[styles.feedbackSubmitBtn, submittingFeedback && styles.disabled]}
+                          disabled={submittingFeedback}
+                          onPress={() => void handleSubmitFeedback(task)}
+                        >
+                          <Text style={styles.feedbackSubmitText}>
+                            {submittingFeedback ? 'Đang gửi...' : 'Gửi phản hồi'}
+                          </Text>
                         </Pressable>
                       </View>
                     </View>
@@ -541,38 +639,88 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   inProgressText: { color: '#92400e', fontSize: 14, fontWeight: '600' },
-  confirmBox: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#93c5fd',
+  inlineActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  feedbackTriggerBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.md,
     borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: '#f8fafc',
+  },
+  feedbackTriggerText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+  feedbackSummaryBox: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: 10,
+    gap: 3,
+  },
+  feedbackSummaryOk: { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' },
+  feedbackSummaryWarn: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  feedbackSummaryTitle: { fontSize: 13, fontWeight: '700' },
+  feedbackSummaryTitleOk: { color: '#166534' },
+  feedbackSummaryTitleWarn: { color: '#991b1b' },
+  feedbackSummaryMsg: { fontSize: 13, color: colors.text, lineHeight: 18 },
+  feedbackFormBox: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: radius.md,
     padding: 12,
-    gap: 8,
+    gap: 10,
   },
-  confirmTitle: { fontSize: 14, fontWeight: '700', color: '#1e3a8a' },
-  confirmDesc: { fontSize: 13, color: '#1e40af', lineHeight: 19 },
-  confirmBtn: {
+  feedbackFormTitle: { fontSize: 13, fontWeight: '700', color: colors.text },
+  feedbackChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  feedbackChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: '#fff',
+  },
+  feedbackChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  feedbackChipDanger: { backgroundColor: '#dc2626', borderColor: '#dc2626' },
+  feedbackChipOk: { backgroundColor: '#15803d', borderColor: '#15803d' },
+  feedbackChipText: { fontSize: 12, fontWeight: '600', color: colors.text },
+  feedbackChipTextActive: { color: '#fff' },
+  feedbackInput: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: colors.text,
+    minHeight: 56,
+  },
+  feedbackActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  feedbackCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: '#fff',
+  },
+  feedbackCancelText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+  feedbackSubmitBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.md,
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: 11,
-    alignItems: 'center',
   },
-  confirmBoxGreen: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#86efac',
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 12,
-    gap: 8,
-  },
-  confirmTitleGreen: { fontSize: 14, fontWeight: '700', color: '#14532d' },
-  confirmBtnGreen: {
-    backgroundColor: '#15803d',
-    borderRadius: radius.md,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  confirmBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  feedbackSubmitText: { fontSize: 13, fontWeight: '700', color: '#fff' },
   resultBox: {
     backgroundColor: '#f8fafc',
     borderRadius: radius.md,

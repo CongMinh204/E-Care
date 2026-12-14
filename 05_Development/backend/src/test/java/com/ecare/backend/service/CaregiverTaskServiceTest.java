@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import com.ecare.backend.dto.caretask.CareTaskResponse;
 import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
 import com.ecare.backend.dto.caretask.NextAvailableResponse;
+import com.ecare.backend.dto.caretask.NotifyLateArrivalRequest;
+import com.ecare.backend.dto.caretask.SubmitCareTaskFeedbackRequest;
 import com.ecare.backend.entity.Caregiver;
 import com.ecare.backend.entity.CaregiverTask;
 import com.ecare.backend.entity.CaregiverTaskType;
@@ -241,7 +243,7 @@ class CaregiverTaskServiceTest {
     }
 
     @Test
-    void twoWayCheckInAndCheckOut_requiresElderlyOrFamilyConfirmation() {
+    void directCheckInCheckOut_andOptionalCustomerFeedback_alertsStaff() {
         LocalDateTime now = LocalDateTime.now().withNano(0);
         CaregiverTask task = new CaregiverTask();
         task.setId(703);
@@ -254,40 +256,89 @@ class CaregiverTaskServiceTest {
         task.setStatus(CaregiverTaskService.STATUS_ASSIGNED);
         task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(List.of(1), 100_000L, 100_000L, "Can nuoc am"));
 
+        User staffUser = new User();
+        staffUser.setUserId(2);
+        staffUser.setFullName("Staff One");
+        staffUser.setRole(UserRole.STAFF);
+        staffUser.setStatus(UserStatus.Active);
+
         when(caregiverRepository.findByUser_UserId(21)).thenReturn(Optional.of(cg1));
         when(caregiverTaskRepository.findDetailedById(703)).thenReturn(Optional.of(task));
         when(caregiverTaskRepository.save(any(CaregiverTask.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.findById(10)).thenReturn(Optional.of(elderlyUser));
+        when(userRepository.findByRoleInOrderByFullNameAsc(List.of(UserRole.STAFF))).thenReturn(List.of(staffUser));
         when(familyLinkRepository.findAcceptedByPatientIdOrderByIdAsc(100)).thenReturn(List.of());
         when(medicalRecordRepository.findByPatientPatientId(100)).thenReturn(Optional.empty());
 
         CurrentActor caregiverActor = new CurrentActor(21, "Caregiver", "127.0.0.1");
         CurrentActor elderlyActor = new CurrentActor(10, "Elderly", "127.0.0.1");
 
-        // 1. Caregiver requests check-in -> status stays Assigned with checkInRequestedAt set
-        var reqCi = service.checkIn(703, caregiverActor);
-        assertThat(reqCi.status()).isEqualTo(CaregiverTaskService.STATUS_ASSIGNED);
-        assertThat(reqCi.checkInRequestedAt()).isNotNull();
-        assertThat(reqCi.checkInTime()).isNull();
+        // 1. Caregiver checks in directly -> status becomes In Progress with checkInTime set
+        var checkedIn = service.checkIn(703, caregiverActor);
+        assertThat(checkedIn.status()).isEqualTo(CaregiverTaskService.STATUS_IN_PROGRESS);
+        assertThat(checkedIn.checkInTime()).isNotNull();
 
-        // 2. Elderly confirms check-in -> status becomes In Progress with checkInTime set
-        var confirmedCi = service.confirmCheckIn(703, elderlyActor);
-        assertThat(confirmedCi.status()).isEqualTo(CaregiverTaskService.STATUS_IN_PROGRESS);
-        assertThat(confirmedCi.checkInTime()).isNotNull();
-        assertThat(confirmedCi.checkInRequestedAt()).isNull();
+        // 2. Customer optionally submits feedback (e.g. NOT_ARRIVED) -> saved & alerts staff
+        var withFeedback = service.submitFeedback(
+                703,
+                new SubmitCareTaskFeedbackRequest("NOT_ARRIVED", "Chưa thấy người chăm sóc tới nhà"),
+                elderlyActor);
+        assertThat(withFeedback.customerFeedbackType()).isEqualTo("NOT_ARRIVED");
+        assertThat(withFeedback.customerFeedbackMessage()).isEqualTo("Chưa thấy người chăm sóc tới nhà");
+        assertThat(withFeedback.customerFeedbackAt()).isNotNull();
+        assertThat(withFeedback.requestNote()).isEqualTo("Can nuoc am");
 
-        // 3. Caregiver saves result & requests check-out -> status stays In Progress with checkOutRequestedAt set
+        // 3. Caregiver saves result & checks out directly -> status becomes Completed, feedback preserved
         task.setTaskResult("Da ho tro an uong day du");
-        var reqCo = service.checkOut(703, caregiverActor);
-        assertThat(reqCo.status()).isEqualTo(CaregiverTaskService.STATUS_IN_PROGRESS);
-        assertThat(reqCo.checkOutRequestedAt()).isNotNull();
-        assertThat(reqCo.checkOutTime()).isNull();
+        var checkedOut = service.checkOut(703, caregiverActor);
+        assertThat(checkedOut.status()).isEqualTo(CaregiverTaskService.STATUS_COMPLETED);
+        assertThat(checkedOut.checkOutTime()).isNotNull();
+        assertThat(checkedOut.customerFeedbackType()).isEqualTo("NOT_ARRIVED");
+    }
 
-        // 4. Elderly confirms check-out -> status becomes Completed with checkOutTime set
-        var confirmedCo = service.confirmCheckOut(703, elderlyActor);
-        assertThat(confirmedCo.status()).isEqualTo(CaregiverTaskService.STATUS_COMPLETED);
-        assertThat(confirmedCo.checkOutTime()).isNotNull();
-        assertThat(confirmedCo.checkOutRequestedAt()).isNull();
+    @Test
+    void lateArrival_alertsStaffOnceAndAllowsStaffToNotifyFamily() {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        CaregiverTask lateTask = new CaregiverTask();
+        lateTask.setId(704);
+        lateTask.setPatient(patient);
+        lateTask.setCaregiverTaskType(taskType);
+        lateTask.setRequestedBy(elderlyUser);
+        lateTask.setAssignedCaregiver(cg1);
+        lateTask.setPreferredStart(now.minusMinutes(25));
+        lateTask.setPreferredEnd(now.plusMinutes(35));
+        lateTask.setStatus(CaregiverTaskService.STATUS_ASSIGNED);
+        lateTask.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(List.of(1), 100_000L, 100_000L, null));
+
+        User staffUser = new User();
+        staffUser.setUserId(2);
+        staffUser.setFullName("Staff One");
+        staffUser.setRole(UserRole.STAFF);
+        staffUser.setStatus(UserStatus.Active);
+
+        when(caregiverTaskRepository.findAllDetailedOrderByPreferredStartDesc()).thenReturn(List.of(lateTask));
+        when(userRepository.findByRoleInOrderByFullNameAsc(List.of(UserRole.STAFF))).thenReturn(List.of(staffUser));
+        when(userRepository.findAllById(anyCollection())).thenReturn(List.of(elderlyUser));
+        when(caregiverTaskRepository.save(any(CaregiverTask.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1st scheduler run alerts staff once
+        int firstRun = service.detectAndAlertLateTasks();
+        assertThat(firstRun).isEqualTo(1);
+        // 2nd scheduler run does not spam duplicate alert
+        int secondRun = service.detectAndAlertLateTasks();
+        assertThat(secondRun).isEqualTo(0);
+
+        // Staff notifies Elderly & Family of late arrival
+        when(caregiverTaskRepository.findDetailedById(704)).thenReturn(Optional.of(lateTask));
+        when(userRepository.findById(10)).thenReturn(Optional.of(elderlyUser));
+        when(familyLinkRepository.findAcceptedByPatientIdOrderByIdAsc(100)).thenReturn(List.of());
+        when(medicalRecordRepository.findByPatientPatientId(100)).thenReturn(Optional.empty());
+
+        var detail = service.notifyFamilyOfLateArrival(
+                704, new NotifyLateArrivalRequest(15, "Dang ket xe"), new CurrentActor(2, "Staff", "127.0.0.1"));
+        assertThat(detail.isLate()).isTrue();
+        assertThat(detail.lateMinutes()).isGreaterThanOrEqualTo(25L);
+        assertThat(detail.lateNotifiedAt()).isNotNull();
     }
 
     private static Caregiver makeCaregiver(int id, int userId, String name) {

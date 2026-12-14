@@ -70,7 +70,6 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
       titleKey: 'page.staff.doctorSchedules.title',
       subtitleKey: 'page.staff.doctorSchedules.subtitle',
     },
-    { path: '/staff/reports', labelKey: 'menu.staff.reports', icon: 'chart' },
     { path: '/staff/doctor-reports', labelKey: 'menu.staff.doctorReports', icon: 'chart' },
     { path: '/staff/accounts', labelKey: 'menu.staff.accounts', icon: 'user' },
     { path: '/staff/thresholds', labelKey: 'menu.staff.thresholds', icon: 'sliders' },

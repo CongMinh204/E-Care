@@ -112,12 +112,7 @@ export function CaregiverTasksScreen({ navigation }: any) {
         </View>
       ) : (
         list.map((task) => {
-          const meta =
-            task.status === 'Assigned' && task.checkInRequestedAt
-              ? { label: 'Chờ xác nhận Check-in', bg: '#fef3c7', fg: '#b45309' }
-              : task.status === 'In Progress' && task.checkOutRequestedAt
-                ? { label: 'Chờ xác nhận Check-out', bg: '#ede9fe', fg: '#6d28d9' }
-                : STATUS_META[task.status] ?? STATUS_META.Assigned
+          const meta = STATUS_META[task.status] ?? STATUS_META.Assigned
           return (
             <Pressable
               key={task.id}
