@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Icon } from '../components/Icon'
 import { errorMessage, useI18n } from '../i18n/context'
 import type { AccountInput } from '../types/account'
 import type { Role } from '../types/auth'
@@ -44,9 +45,8 @@ export function AccountForm({ roles, editingRole, initial, onSubmit, onCancel }:
   }
 
   return (
-    <form className="st-card st-panel" onSubmit={handleSubmit} noValidate>
-      <h3>{t(editingRole ? 'account.formEdit' : 'account.formCreate')}</h3>
-
+    <form className="st-dialog-form" onSubmit={handleSubmit} noValidate>
+      <div className="st-dialog-grid">
       <div className="st-field">
         <label htmlFor="acc-role">{t('account.role')}</label>
         {roles.length > 1 && !editingRole ? (
@@ -71,7 +71,7 @@ export function AccountForm({ roles, editingRole, initial, onSubmit, onCancel }:
       {(ROLE_FIELDS[role] ?? []).map((field) => {
         const label = field.required ? t(field.labelKey) : `${t(field.labelKey)} ${t('account.optional')}`
         return field.kind === 'textarea' ? (
-          <div className="st-field" key={`${role}-${field.key}`}>
+          <div className="st-field st-field--wide" key={`${role}-${field.key}`}>
             <label htmlFor={`acc-${field.key}`}>{label}</label>
             <textarea id={`acc-${field.key}`} className="st-input st-textarea" rows={3}
               value={form[field.key]} onChange={(e) => set(field.key, e.target.value)} />
@@ -81,15 +81,17 @@ export function AccountForm({ roles, editingRole, initial, onSubmit, onCancel }:
             type={field.kind === 'number' ? 'number' : 'text'} onChange={(v) => set(field.key, v)} />
         )
       })}
+      </div>
 
       {error && <div className="st-msg st-msg--err" role="alert">{error}</div>}
 
-      <div className="st-toolbar">
-        <button type="submit" className="st-btn" disabled={saving}>
-          {t(saving ? 'account.saving' : 'account.save')}
-        </button>
-        <button type="button" className="st-btn st-btn--ghost" onClick={onCancel} disabled={saving}>
+      <div className="st-dialog-actions">
+        <button type="button" className="st-dialog-cancel" onClick={onCancel} disabled={saving}>
           {t('account.cancel')}
+        </button>
+        <button type="submit" className="st-dialog-ok" disabled={saving}>
+          <Icon name="tick" size={18} />
+          {t(saving ? 'account.saving' : 'account.save')}
         </button>
       </div>
     </form>

@@ -136,6 +136,18 @@
   background: #188a66;
 }
 
+.layout-doctor--staff {
+  background: #1f5fd6;
+}
+
+.layout-doctor--staff:hover {
+  background: #1a52bb;
+}
+
+.layout-doctor--staff .layout-doctor-avatar {
+  color: #1f5fd6;
+}
+
 .layout-doctor-avatar {
   width: 48px;
   height: 48px;

@@ -28,6 +28,8 @@ export function WebLayout() {
   // Department (Doctor.specialty) and room shown on a doctor's card; the login answer does not carry them.
   const [doctorInfo, setDoctorInfo] = useState<{ department: string; room: string } | null>(null)
   const isDoctor = user?.role === 'DOCTOR'
+  // Doctor and Staff have the green profile block at the top of the sidebar.
+  const hasCard = isDoctor || user?.role === 'STAFF'
   useEffect(() => {
     if (!isDoctor) return
     let active = true
@@ -87,17 +89,17 @@ export function WebLayout() {
           <span className="layout-brand-name">{t('app.name')}</span>
         </div>
 
-        {isDoctor && (
-          // Doctor profile block at the top of the sidebar: who is signed in, department and room.
-          <NavLink to="/profile" className="layout-doctor">
+        {hasCard && (
+          // Profile block at the top of the sidebar: who is signed in; a doctor also has department and room.
+          <NavLink to="/profile" className={isDoctor ? 'layout-doctor' : 'layout-doctor layout-doctor--staff'}>
             <span className="layout-doctor-avatar">{initials(user.fullName)}</span>
             <span className="layout-doctor-name">{displayName}</span>
             <span className="layout-doctor-chip">
-              <Icon name="stethoscope" size={13} />
-              {t('role.DOCTOR')}
-              {doctorInfo?.department && ` · ${doctorInfo.department}`}
+              <Icon name={isDoctor ? 'stethoscope' : 'user'} size={13} />
+              {t(`role.${user.role}`)}
+              {isDoctor && doctorInfo?.department && ` · ${doctorInfo.department}`}
             </span>
-            {doctorInfo?.room && (
+            {isDoctor && doctorInfo?.room && (
               <span className="layout-doctor-room">{t('role.doctorRoom').replace('{s}', doctorInfo.room)}</span>
             )}
           </NavLink>
@@ -116,7 +118,7 @@ export function WebLayout() {
           ))}
         </nav>
 
-        {!isDoctor && (
+        {!hasCard && (
           <NavLink to="/profile" className="layout-user">
             <span className="layout-avatar">{initials(user.fullName)}</span>
             <span className="layout-user-text">

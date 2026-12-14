@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchAccount, listAccounts, createAccount, setAccountLocked, updateAccount } from '../api/common/accounts'
 import { normalizeSearch } from '../app/header-search'
 import { useAuth } from '../app/auth-context'
+import { Modal } from '../components/Modal'
 import { errorMessage, useI18n } from '../i18n/context'
 import { Avatar, Chip, IconPlus, IconSearch } from '../staff/StaffUi'
 import type { AccountInput, AccountStatus, AccountSummary, CreatedAccount } from '../types/account'
@@ -138,79 +139,81 @@ export function AccountManagementPage() {
       {message && <div className={message.ok ? 'st-msg st-msg--ok' : 'st-msg st-msg--err'}>{message.text}</div>}
       {loadError && <div className="st-msg st-msg--err">{t('account.loadFailed')} {loadError}</div>}
 
-      <div className="st-split">
-        <div className="st-card st-table-wrap">
-          <table className="st-table">
-            <thead>
-              <tr>
-                <th>{t('account.col.name')}</th>
-                <th>{t('account.col.phone')}</th>
-                <th>{t('account.col.email')}</th>
-                <th>{t('profile.cccd')}</th>
-                <th>{t('account.col.role')}</th>
-                <th>{t('account.col.status')}</th>
-                <th>{t('account.col.actions')}</th>
+      <div className="st-card st-table-wrap">
+        <table className="st-table">
+          <thead>
+            <tr>
+              <th>{t('account.col.name')}</th>
+              <th>{t('account.col.phone')}</th>
+              <th>{t('account.col.email')}</th>
+              <th>{t('profile.cccd')}</th>
+              <th>{t('account.col.role')}</th>
+              <th>{t('account.col.status')}</th>
+              <th>{t('account.col.actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={7} className="st-empty">{t('account.empty')}</td></tr>
+            )}
+            {shown.map((a) => (
+              <tr key={a.userId}>
+                <td><span className="st-patient"><Avatar name={a.fullName} /><strong>{a.fullName}</strong></span></td>
+                <td>{a.phone}</td>
+                <td>{a.email ?? '—'}</td>
+                <td>{a.cccd}</td>
+                <td>{t(`role.${a.role as 'DOCTOR'}`)}</td>
+                <td>
+                  <Chip tone={a.status === 'Active' ? 'green' : 'grey'}>{t(`account.status.${a.status}`)}</Chip>
+                </td>
+                <td>
+                  <button type="button" className="st-link" onClick={() => void startEdit(a)}>{t('account.edit')}</button>
+                  {' · '}
+                  <button type="button" className="st-link" onClick={() => void toggleLock(a)}>
+                    {t(a.status === 'Active' ? 'account.lock' : 'account.unlock')}
+                  </button>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {shown.length === 0 && (
-                <tr><td colSpan={7} className="st-empty">{t('account.empty')}</td></tr>
-              )}
-              {shown.map((a) => (
-                <tr key={a.userId}>
-                  <td><span className="st-patient"><Avatar name={a.fullName} /><strong>{a.fullName}</strong></span></td>
-                  <td>{a.phone}</td>
-                  <td>{a.email ?? '—'}</td>
-                  <td>{a.cccd}</td>
-                  <td>{t(`role.${a.role as 'DOCTOR'}`)}</td>
-                  <td>
-                    <Chip tone={a.status === 'Active' ? 'green' : 'grey'}>{t(`account.status.${a.status}`)}</Chip>
-                  </td>
-                  <td>
-                    <button type="button" className="st-link" onClick={() => void startEdit(a)}>{t('account.edit')}</button>
-                    {' · '}
-                    <button type="button" className="st-link" onClick={() => void toggleLock(a)}>
-                      {t(a.status === 'Active' ? 'account.lock' : 'account.unlock')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-        {panel.kind === 'none' && <div className="st-card st-panel st-muted">{t('account.hint')}</div>}
-        {panel.kind === 'create' && (
+      {panel.kind === 'create' && (
+        <Modal title={t('account.formCreate')} onClose={() => setPanel({ kind: 'none' })} closeOnBackdrop={false}>
           <AccountForm key="create" roles={roles} editingRole={null} initial={EMPTY_FORM}
             onSubmit={handleSubmit} onCancel={() => setPanel({ kind: 'none' })} />
-        )}
-        {panel.kind === 'edit' && (
+        </Modal>
+      )}
+      {panel.kind === 'edit' && (
+        <Modal title={t('account.formEdit')} onClose={() => setPanel({ kind: 'none' })} closeOnBackdrop={false}>
           <AccountForm key={`edit-${panel.userId}`} roles={roles} editingRole={panel.role} initial={panel.form}
             onSubmit={handleSubmit} onCancel={() => setPanel({ kind: 'none' })} />
-        )}
-        {panel.kind === 'created' && (
-          <div className="st-card st-panel">
-            <h3>{t('account.createdTitle')}</h3>
-            <div>{t('account.createdName')} <strong>{panel.created.account.account.fullName}</strong>
-              {' '}({panel.created.account.account.phone})</div>
-            <div className="st-field">
-              <label htmlFor="acc-temp">{t('account.tempPassword')}</label>
-              <input id="acc-temp" className="st-input" readOnly value={panel.created.temporaryPassword}
-                style={{ fontFamily: 'monospace', fontSize: 16 }} />
-            </div>
-            <div className="st-msg st-msg--err">{t('account.tempPasswordNote')}</div>
-            <div className="st-toolbar">
-              <button type="button" className="st-btn st-btn--ghost"
-                onClick={() => void copyPassword(panel.created.temporaryPassword)}>
-                {t(copied ? 'account.copied' : 'account.copy')}
-              </button>
-              <button type="button" className="st-btn" onClick={() => setPanel({ kind: 'none' })}>
-                {t('account.close')}
-              </button>
-            </div>
+        </Modal>
+      )}
+      {panel.kind === 'created' && (
+        <Modal title={t('account.createdTitle')} onClose={() => setPanel({ kind: 'none' })}>
+          <div>
+            {t('account.createdName')} <strong>{panel.created.account.account.fullName}</strong>
+            {' '}({panel.created.account.account.phone})
           </div>
-        )}
-      </div>
+          <div className="st-field">
+            <label htmlFor="acc-temp">{t('account.tempPassword')}</label>
+            <input id="acc-temp" className="st-input" readOnly value={panel.created.temporaryPassword}
+              style={{ fontFamily: 'monospace', fontSize: 16 }} />
+          </div>
+          <div className="st-msg st-msg--err">{t('account.tempPasswordNote')}</div>
+          <div className="st-dialog-actions">
+            <button type="button" className="st-dialog-cancel"
+              onClick={() => void copyPassword(panel.created.temporaryPassword)}>
+              {t(copied ? 'account.copied' : 'account.copy')}
+            </button>
+            <button type="button" className="st-dialog-ok" onClick={() => setPanel({ kind: 'none' })}>
+              {t('account.close')}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
