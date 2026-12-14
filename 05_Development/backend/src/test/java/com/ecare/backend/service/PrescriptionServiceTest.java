@@ -3,7 +3,6 @@ package com.ecare.backend.service;
 import com.ecare.backend.dto.prescription.CreatePrescriptionRequest;
 import com.ecare.backend.dto.prescription.PrescriptionItemRequest;
 import com.ecare.backend.dto.prescription.PrescriptionResponse;
-import com.ecare.backend.dto.prescription.UpdatePrescriptionRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.Medicine;
@@ -69,6 +68,8 @@ class PrescriptionServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(prescriptionRepository.findByIdForUpdate(any()))
+                .thenAnswer(inv -> prescriptionRepository.findById(inv.getArgument(0)));
         PatientAccessService accessService = new PatientAccessService(
                 patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         prescriptionService = new PrescriptionService(
@@ -150,7 +151,7 @@ class PrescriptionServiceTest {
         assertThat(generated).allSatisfy(d -> assertThat(d.getStatus()).isEqualTo("Pending"));
         assertThat(generated.getFirst().getScheduledAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 8, 0));
 
-        verify(auditLogService).record(
+        verify(auditLogService).recordInTransaction(
                 eq(300), eq("CREATE_PRESCRIPTION"), eq("Prescription"), eq(55L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
@@ -200,6 +201,8 @@ class PrescriptionServiceTest {
                 .startDate(LocalDate.of(2026, 12, 1)).status("Active").build();
         PrescriptionItem oldItem = PrescriptionItem.builder().prescription(old).medicineId(1).current(true)
                 .durationDays(30).build();
+        when(prescriptionRepository.findIdsForPatient(1)).thenReturn(List.of(7));
+        when(prescriptionRepository.findByIdForUpdate(7)).thenReturn(Optional.of(old));
         when(prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(1)).thenReturn(List.of(old));
         when(prescriptionItemRepository.findByPrescriptionPrescriptionId(7)).thenReturn(List.of(oldItem));
         when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -209,7 +212,34 @@ class PrescriptionServiceTest {
                 oneMedicine(30).getItems());
 
         assertThat(old.getStatus()).isEqualTo("Cancelled");
-        verify(medicationDoseRepository).deleteFutureDoses(eq(7), eq("Pending"), any(LocalDateTime.class));
+        var order = org.mockito.Mockito.inOrder(prescriptionRepository, prescriptionItemRepository,
+                medicationDoseRepository);
+        order.verify(prescriptionRepository).findByIdForUpdate(7);
+        order.verify(prescriptionItemRepository).findByPrescriptionPrescriptionId(7);
+        order.verify(medicationDoseRepository).deleteFutureDoses(eq(7), eq("Pending"), any(LocalDateTime.class));
+    }
+
+    @Test
+    void replacementRechecksStoppedStateAfterAcquiringThePrescriptionLock() {
+        Patient patient = samplePatient(1, 10);
+        Appointment appointment = sampleAppointment(100, patient, "Booked", LocalDateTime.of(2026, 12, 8, 9, 0));
+        appointment.setScheduledStart(LocalDateTime.of(2026, 12, 8, 9, 0));
+        Doctor examining = new Doctor();
+        examining.setDoctorId(10);
+        appointment.setDoctor(examining);
+        Prescription stopped = Prescription.builder().prescriptionId(7).patient(patient).doctorId(10)
+                .startDate(LocalDate.of(2026, 12, 1)).status("Cancelled").build();
+        when(prescriptionRepository.findIdsForPatient(1)).thenReturn(List.of(7));
+        when(prescriptionRepository.findByIdForUpdate(7)).thenReturn(Optional.of(stopped));
+        when(prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(1)).thenReturn(List.of(stopped));
+        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(prescriptionItemRepository.save(any(PrescriptionItem.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        prescriptionService.createForVisit(301, "127.0.0.1", appointment, "THA", oneMedicine(30).getItems());
+
+        verify(prescriptionItemRepository, never()).findByPrescriptionPrescriptionId(7);
+        verify(medicationDoseRepository, never()).deleteFutureDoses(eq(7), any(), any());
+        verify(prescriptionRepository, never()).save(stopped);
     }
 
     @Test
@@ -337,54 +367,6 @@ class PrescriptionServiceTest {
                 .isEqualTo(ErrorCode.VALIDATION_ERROR);
     }
 
-    @Test
-    void updatePrescriptionPreservesAndRetiresPreviousItemVersions() {
-        Patient patient = samplePatient(1, 10);
-        Prescription existing = Prescription.builder()
-                .prescriptionId(55)
-                .patient(patient)
-                .doctorId(10)
-                .appointmentId(100)
-                .startDate(LocalDate.now())
-                .status("Active")
-                .build();
-        PrescriptionItem itemWithHistory = PrescriptionItem.builder().itemId(71).prescription(existing).build();
-        PrescriptionItem itemWithoutHistory = PrescriptionItem.builder().itemId(72).prescription(existing).build();
-
-        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(existing));
-        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
-        when(doctorRepository.findDoctorFullName(10)).thenReturn(Optional.of("Dr. Minh"));
-        when(prescriptionItemRepository.findByPrescriptionPrescriptionId(55))
-                .thenReturn(List.of(itemWithHistory, itemWithoutHistory));
-        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(prescriptionItemRepository.save(any(PrescriptionItem.class))).thenAnswer(inv -> {
-            PrescriptionItem item = inv.getArgument(0);
-            item.setItemId(73);
-            return item;
-        });
-
-        UpdatePrescriptionRequest req = UpdatePrescriptionRequest.builder()
-                .diagnosis("Updated diagnosis")
-                .startDate(LocalDate.now().plusDays(1))
-                .items(List.of(PrescriptionItemRequest.builder()
-                        .medicineId(2).medicineName("Losartan").dosage("50").unit("mg")
-                        .frequencyPerDay(1).scheduleTimes("09:00").durationDays(2).build()))
-                .build();
-
-        CurrentActor doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
-        PrescriptionResponse res = prescriptionService.updatePrescription(doctor, 55, req);
-
-        assertThat(res.getDiagnosis()).isEqualTo("Updated diagnosis");
-        verify(medicationDoseRepository)
-                .deleteFutureDoses(
-                        eq(55), eq("Pending"), any(LocalDateTime.class));
-        verify(prescriptionItemRepository, never()).delete(itemWithHistory);
-        verify(prescriptionItemRepository, never()).delete(itemWithoutHistory);
-        assertThat(itemWithHistory.isCurrent()).isFalse();
-        assertThat(itemWithoutHistory.isCurrent()).isFalse();
-        verify(auditLogService).record(
-                eq(300), eq("UPDATE_PRESCRIPTION"), eq("Prescription"), eq(55L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
-    }
 
     @Test
     void createPrescriptionRejectsDuplicateMedicineWithinSameRequest() {
@@ -468,7 +450,7 @@ class PrescriptionServiceTest {
         verify(medicationDoseRepository)
                 .deleteFutureDoses(
                         eq(55), eq("Pending"), any(LocalDateTime.class));
-        verify(auditLogService).record(
+        verify(auditLogService).recordInTransaction(
                 eq(300), eq("STOP_PRESCRIPTION"), eq("Prescription"), eq(55L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
@@ -515,25 +497,6 @@ class PrescriptionServiceTest {
         verify(prescriptionRepository, never()).save(any(Prescription.class));
     }
 
-    @Test
-    void updatePrescriptionRejectsInactivePrescriptionWithoutChangingDoses() {
-        Patient patient = samplePatient(1, 10);
-        Prescription prescription = Prescription.builder()
-                .prescriptionId(55).patient(patient).status("Cancelled").build();
-        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(prescription));
-        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
-        UpdatePrescriptionRequest request = UpdatePrescriptionRequest.builder()
-                .startDate(LocalDate.of(2026, 12, 9))
-                .items(List.of(validMedicineRequest("Amlodipine"))).build();
-
-        assertThatThrownBy(() -> prescriptionService.updatePrescription(
-                new CurrentActor(300, "Doctor", "127.0.0.1"), 55, request))
-                .isInstanceOf(ApiException.class)
-                .extracting("errorCode").asString().isEqualTo("PRESCRIPTION_NOT_ACTIVE");
-
-        verify(medicationDoseRepository, never()).deleteFutureDoses(any(), anyString(), any());
-        verify(prescriptionRepository, never()).save(any(Prescription.class));
-    }
 
     @Test
     void createPrescriptionRejectsMedicineInAnotherActivePrescription() {
@@ -560,30 +523,6 @@ class PrescriptionServiceTest {
         verify(prescriptionRepository, never()).save(any(Prescription.class));
     }
 
-    @Test
-    void appendingMedicineToLegacyDuplicateItemsReportsDuplicateWithoutChangingHistory() {
-        Patient patient = samplePatient(1, 10);
-        Prescription prescription = Prescription.builder()
-                .prescriptionId(55).patient(patient).status("Active").build();
-        when(prescriptionRepository.findById(55)).thenReturn(Optional.of(prescription));
-        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
-        UpdatePrescriptionRequest request = UpdatePrescriptionRequest.builder()
-                .startDate(LocalDate.of(2026, 12, 9))
-                .items(List.of(
-                        validMedicineRequest("Giảm Huyết Áp"),
-                        validMedicineRequest(" giảm huyết áp "),
-                        validMedicineRequest("Aspirin (Aspirin pH8) 81mg")))
-                .build();
-
-        assertThatThrownBy(() -> prescriptionService.updatePrescription(
-                new CurrentActor(300, "Doctor", "127.0.0.1"), 55, request))
-                .isInstanceOf(ApiException.class)
-                .extracting("errorCode").asString().isEqualTo("DUPLICATE_MEDICINE");
-
-        verify(medicationDoseRepository, never()).deleteFutureDoses(any(), anyString(), any());
-        verify(prescriptionItemRepository, never()).delete(any(PrescriptionItem.class));
-        verify(prescriptionRepository, never()).save(any(Prescription.class));
-    }
 
     private PrescriptionItemRequest validMedicineRequest(String name) {
         return PrescriptionItemRequest.builder()

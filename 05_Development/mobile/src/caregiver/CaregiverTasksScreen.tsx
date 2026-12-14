@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   tabBtnActive: { backgroundColor: '#fff' },
   tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   tabTextActive: { color: colors.primary, fontWeight: '700' },
-  note: { fontSize: 13, color: colors.textMuted },
+  note: { fontSize: 14, color: colors.textMuted },
   emptyCard: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -191,9 +191,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  taskName: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
+  taskName: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontSize: 13, fontWeight: '700' },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  infoText: { flex: 1, fontSize: 13, color: colors.textMuted },
+  infoText: { flex: 1, fontSize: 14, color: colors.textMuted },
 })

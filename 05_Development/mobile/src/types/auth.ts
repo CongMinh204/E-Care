@@ -24,6 +24,7 @@ export interface UserInfo {
   email: string | null
   cccd: string
   phone: string
+  gender?: string | null
   role: Role
 }
 

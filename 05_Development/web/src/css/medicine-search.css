@@ -1,0 +1,14 @@
+.rx-picker { position: relative; }
+.rx-picker input { width: 100%; box-sizing: border-box; }
+.rx-picker input.rx-unpicked { border-color: #f79009; }
+.rx-options {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  background: var(--color-surface, #fff); border: 1px solid var(--color-input-border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12); max-height: 260px; overflow-y: auto;
+}
+.rx-option { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+.rx-option span { font-size: 12px; color: var(--color-muted); }
+.rx-option.active { background: var(--color-primary-soft); }
+.rx-option-empty { padding: 8px 10px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
+.rx-picker--compact .rx-option {padding:6px 9px;line-height:1.2;min-height:30px;}
+.rx-picker--compact .rx-option strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;}

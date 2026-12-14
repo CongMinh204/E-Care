@@ -28,9 +28,15 @@ a {
   color: inherit;
 }
 
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 button {
   cursor: pointer;
-  font-family: inherit;
 }
 
 button:disabled {

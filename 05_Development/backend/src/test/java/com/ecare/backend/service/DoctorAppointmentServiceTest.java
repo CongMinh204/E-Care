@@ -168,7 +168,7 @@ class DoctorAppointmentServiceTest {
         assertThat(result.symptoms()).isEqualTo("Đau đầu 3 ngày");
         assertThat(result.diagnosis()).isNull();
         assertThat(result.advice()).isEqualTo("Ăn nhạt");
-        verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("SAVE_EXAM_DRAFT"), eq("Appointment"), eq(50L), any(),
+        verify(auditLogService).recordInTransaction(eq(DOCTOR_USER_ID), eq("SAVE_EXAM_DRAFT"), eq("Appointment"), eq(50L), any(),
                 eq("1.1.1.1"));
     }
 
@@ -264,7 +264,7 @@ class DoctorAppointmentServiceTest {
         assertThat(saved.getValue().getAppointmentId()).isEqualTo(APPOINTMENT_ID);
         assertThat(saved.getValue().getSystolicBp()).isEqualTo(150);
         assertThat(saved.getValue().getIsSimulated()).isFalse();
-        verify(auditLogService).record(eq(DOCTOR_USER_ID), eq("RECORD_APPOINTMENT_RESULT"), eq("Appointment"),
+        verify(auditLogService).recordInTransaction(eq(DOCTOR_USER_ID), eq("RECORD_APPOINTMENT_RESULT"), eq("Appointment"),
                 eq(50L), any(), eq("1.1.1.1"));
     }
 

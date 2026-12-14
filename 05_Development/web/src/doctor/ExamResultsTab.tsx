@@ -139,7 +139,8 @@ export default function ExamResultsTab({ patientId }: Props) {
                     <td className="dr-nowrap">{a.doctorName ?? <span className="dr-muted">{t('results.unknown')}</span>}</td>
                     <td className="dr-nowrap">
                       <Chip tone={STATUS_TONE[a.status] ?? 'grey'}>
-                        {STATUS_TONE[a.status] ? t(statusKey) : a.status}
+                        {a.status === 'Booked' && a.checkInTime ? t('results.status.Waiting')
+                          : STATUS_TONE[a.status] ? t(statusKey) : a.status}
                       </Chip>
                     </td>
                     <td className="dr-note-cell" title={a.findings?.trim() || undefined}>

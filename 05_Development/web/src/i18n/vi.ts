@@ -81,6 +81,9 @@ export const vi = {
   'role.ADMINISTRATOR': 'Quản trị hệ thống',
   'role.doctorPrefix': 'BS.',
   'role.doctorRoom': 'Phòng {s}',
+  'role.short.DOCTOR': 'Bác sĩ',
+  'role.short.STAFF': 'Nhân viên',
+  'role.short.ADMINISTRATOR': 'Quản trị viên',
 
   'menu.doctor.patients': 'Bệnh nhân',
   'menu.doctor.appointments': 'Lịch khám',
@@ -399,6 +402,7 @@ export const vi = {
   'results.filter.Cancelled': 'Đã hủy',
   'results.filter.ALL': 'Tất cả',
   'results.status.Completed': 'Đã khám',
+  'results.status.Waiting': 'Chờ khám',
   'results.status.Booked': 'Đã đặt',
   'results.status.NoShow': 'Không đến',
   'results.status.Cancelled': 'Đã hủy',

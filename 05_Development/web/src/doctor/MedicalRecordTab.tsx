@@ -1,24 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import {
   addChronicCondition,
+  fetchLatestVitals,
   fetchMedicalRecord,
+  openMedicalRecordPdf,
   updateChronicCondition,
   updateMedicalRecord,
 } from '../api/doctor/medicalRecord'
 import { errorMessage, useI18n } from '../i18n/context'
-import type { ChronicCondition, MedicalRecord } from '../types/clinical'
-import { Chip, IconCheck } from './DoctorUi'
+import type { ChronicCondition, LatestVitals, MedicalRecord, PatientProfile } from '../types/clinical'
+import { Chip, IconCheck, IconPulse } from './DoctorUi'
 import { getMedicalRecordErrorMessage } from './clinicalErrors'
 
 interface Props {
   patientId: string
+  profile: PatientProfile | null
+  profileLoading: boolean
+  profileError: string
+  onRetryProfile: () => void
 }
 
 const CONDITION_PAGE_SIZE = 5
 
-function formatIsoDate(isoDate: string | null): string | null {
+function formatIsoDate(isoDate: string | null | undefined): string | null {
   if (!isoDate) return null
   const parts = isoDate.split('-')
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate
@@ -32,26 +38,13 @@ function severityTone(severity: string | null) {
   return 'green' as const
 }
 
-function hasRecordData(record: MedicalRecord | null): boolean {
-  if (!record) return false
-  return Boolean(
-    record.bloodType?.trim() ||
-    record.allergies?.trim() ||
-    record.pastDiagnoses?.trim() ||
-    record.heightCm !== null ||
-    record.weightKg !== null,
-  )
-}
-
-/** Doctor medical record & chronic conditions tab (UC-14, UC-15), 2-column layout matching prototype. */
-export default function MedicalRecordTab({ patientId }: Props) {
+/** One outpatient record; only the clinical history and chronic conditions are editable. */
+export default function MedicalRecordTab({ patientId, profile, profileLoading, profileError, onRetryProfile }: Props) {
   const { t } = useI18n()
 
-  // Left card: medical record form
   const [savedRecord, setSavedRecord] = useState<MedicalRecord | null>(null)
-  const [editingRecord, setEditingRecord] = useState(true)
+  const [editingRecord, setEditingRecord] = useState(false)
   const [allergies, setAllergies] = useState('')
-  const [weightKg, setWeightKg] = useState('')
   const [pastDiagnoses, setPastDiagnoses] = useState('')
 
   // Chronic conditions + modal form (add / edit)
@@ -68,70 +61,141 @@ export default function MedicalRecordTab({ patientId }: Props) {
   const [loading, setLoading] = useState(true)
   const [savingRecord, setSavingRecord] = useState(false)
   const [savingCondition, setSavingCondition] = useState(false)
-  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10))
+  const [todayIso] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }))
   const [conditionError, setConditionError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [recordRetry, setRecordRetry] = useState(0)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [latestVitals, setLatestVitals] = useState<LatestVitals | null>(null)
+  const [vitalsLoading, setVitalsLoading] = useState(true)
+  const [vitalsError, setVitalsError] = useState('')
+  const [openingPdf, setOpeningPdf] = useState(false)
+  const [pdfError, setPdfError] = useState('')
+  const recordDialog = useRef<HTMLDialogElement>(null)
+  const conditionDialog = useRef<HTMLDialogElement>(null)
+  const canEdit = !loading && !loadError && !profileLoading && !profileError && profile !== null
+
+  async function handleOpenPdf() {
+    if (openingPdf || !savedRecord || loading || loadError) return
+    setOpeningPdf(true)
+    setPdfError('')
+    try {
+      await openMedicalRecordPdf(patientId)
+    } catch (err) {
+      setPdfError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+    } finally {
+      setOpeningPdf(false)
+    }
+  }
 
   function fillFromRecord(record: MedicalRecord) {
     setAllergies(record.allergies ?? '')
-    setWeightKg(record.weightKg !== null ? String(record.weightKg) : '')
     setPastDiagnoses(record.pastDiagnoses ?? '')
     setConditions(record.chronicConditions)
     setConditionPage(1)
   }
 
   useEffect(() => {
+    let active = true
     fetchMedicalRecord(patientId)
       .then((data) => {
+        if (!active) return
         fillFromRecord(data)
         setSavedRecord(data)
-        setEditingRecord(!hasRecordData(data))
+        setEditingRecord(false)
         setError('')
       })
       .catch((err) => {
+        if (!active) return
         if (err instanceof ApiError && err.status === 404) {
           setSavedRecord(null)
-          setEditingRecord(true)
+          setEditingRecord(false)
+          setAllergies('')
+          setPastDiagnoses('')
           setConditions([])
           setConditionPage(1)
           setError('')
         } else {
-          setError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+          setLoadError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
         }
       })
       .finally(() => {
-        setLoading(false)
+        if (active) setLoading(false)
       })
+    return () => { active = false }
+  }, [patientId, recordRetry, t])
+
+  useEffect(() => {
+    let active = true
+    let pending = false
+    async function refreshVitals() {
+      if (document.hidden || pending) return
+      pending = true
+      try {
+        const reading = await fetchLatestVitals(patientId)
+        if (!active) return
+        setLatestVitals(reading)
+        setVitalsError('')
+      } catch (err) {
+        if (!active) return
+        setLatestVitals(null)
+        setVitalsError(`Không tải được dữ liệu. ${errorMessage(t, err)}`)
+      } finally {
+        pending = false
+        if (active) setVitalsLoading(false)
+      }
+    }
+    void refreshVitals()
+    const timer = window.setInterval(() => { void refreshVitals() }, 5000)
+    document.addEventListener('visibilitychange', refreshVitals)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshVitals)
+    }
   }, [patientId, t])
 
-  function handleCancelEdit() {
-    if (savedRecord) {
-      fillFromRecord(savedRecord)
+  useEffect(() => {
+    if (!editingRecord) return
+    const dialog = recordDialog.current
+    const opener = document.activeElement
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
+  }, [editingRecord])
+
+  useEffect(() => {
+    if (!showConditionModal) return
+    const dialog = conditionDialog.current
+    const opener = document.activeElement
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [showConditionModal])
+
+  function handleCancelEdit() {
+    if (savingRecord) return
+    setAllergies(savedRecord?.allergies ?? '')
+    setPastDiagnoses(savedRecord?.pastDiagnoses ?? '')
     setEditingRecord(false)
     setError('')
   }
 
   async function handleSaveRecord(e: FormEvent) {
     e.preventDefault()
-    if (!editingRecord) return
+    if (!editingRecord || !canEdit || savingRecord || savingCondition) return
 
     setError('')
     setSuccess('')
 
     const cleanAllergies = allergies.trim() || null
     const cleanPastDiagnoses = pastDiagnoses.trim() || null
-    const weightRaw = weightKg.trim()
-
-    if (weightRaw && !/^\d+(\.\d+)?$/.test(weightRaw)) {
-      setError('Cân nặng phải là số hợp lệ trong khoảng 30 – 120 kg.')
-      return
-    }
-
-    const parsedWeight = weightRaw ? Number(weightRaw) : null
-
-    if (!cleanAllergies && !cleanPastDiagnoses && parsedWeight === null) {
+    if (!cleanAllergies && !cleanPastDiagnoses && savedRecord?.weightKg == null) {
       setError('Vui lòng nhập ít nhất một thông tin hồ sơ y tế.')
       return
     }
@@ -151,11 +215,6 @@ export default function MedicalRecordTab({ patientId }: Props) {
       setError('Các chẩn đoán trước đây phải chứa chữ cái hợp lệ.')
       return
     }
-    if (parsedWeight !== null && (parsedWeight < 30 || parsedWeight > 120)) {
-      setError('Cân nặng phải nằm trong khoảng 30 – 120 kg.')
-      return
-    }
-
     setSavingRecord(true)
 
     try {
@@ -163,10 +222,11 @@ export default function MedicalRecordTab({ patientId }: Props) {
         bloodType: savedRecord?.bloodType ?? null,
         allergies: cleanAllergies,
         heightCm: savedRecord?.heightCm ?? null,
-        weightKg: parsedWeight,
+        weightKg: savedRecord?.weightKg ?? null,
         pastDiagnoses: cleanPastDiagnoses,
       })
-      fillFromRecord(updated)
+      setAllergies(updated.allergies ?? '')
+      setPastDiagnoses(updated.pastDiagnoses ?? '')
       setSavedRecord(updated)
       setEditingRecord(false)
       setSuccess('Đã lưu hồ sơ y tế.')
@@ -208,6 +268,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
 
   async function handleSaveCondition(e: FormEvent) {
     e.preventDefault()
+    if (!canEdit || savingRecord || savingCondition) return
     setConditionError('')
     const cleanName = conditionName.trim()
     if (cleanName === '') {
@@ -283,16 +344,20 @@ export default function MedicalRecordTab({ patientId }: Props) {
         setConditionPage(Math.max(1, Math.ceil(nextConditions.length / CONDITION_PAGE_SIZE)))
         setShowConditionModal(false)
         setSuccess('Đã thêm bệnh mạn tính.')
+        if (!savedRecord) {
+          try {
+            const record = await fetchMedicalRecord(patientId)
+            setSavedRecord(record)
+          } catch (err) {
+            setLoadError(errorMessage(t, err))
+          }
+        }
       }
     } catch (err) {
       setConditionError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
     } finally {
       setSavingCondition(false)
     }
-  }
-
-  if (loading) {
-    return <div className="dr-card dr-section">Đang tải hồ sơ y tế...</div>
   }
 
   const condTotalPages = Math.max(1, Math.ceil(conditions.length / CONDITION_PAGE_SIZE))
@@ -302,114 +367,208 @@ export default function MedicalRecordTab({ patientId }: Props) {
   const condFrom = conditions.length === 0 ? 0 : condStart + 1
   const condTo = Math.min(condStart + CONDITION_PAGE_SIZE, conditions.length)
 
+  const latestCompleted = savedRecord?.latestCompletedVisit ?? null
+  let arrival = 'Chưa ghi nhận'
+  if (latestCompleted?.checkInTime) {
+    const [date, time] = latestCompleted.checkInTime.split('T')
+    const [year, month, day] = date.split('-')
+    arrival = `${time.slice(0, 2)} giờ ${time.slice(3, 5)} phút, ngày ${day} tháng ${month} năm ${year}`
+  }
+  let age: number | null = null
+  if (profile?.dateOfBirth) {
+    const [year, month, day] = profile.dateOfBirth.split('-').map((part) => Number(part))
+    const [currentYear, currentMonth, currentDay] = todayIso.split('-').map((part) => Number(part))
+    age = currentYear - year
+    if (currentMonth < month || (currentMonth === month && currentDay < day)) age--
+  }
+  let vitalsMessage = 'Chưa có dữ liệu'
+  if (vitalsLoading) vitalsMessage = 'Đang tải chỉ số...'
+  else if (vitalsError) vitalsMessage = vitalsError
+  else if (latestVitals) vitalsMessage = 'Số đo đã lưu gần nhất'
+  let measuredAtLabel = ''
+  if (latestVitals) {
+    const [date, time] = latestVitals.measuredAt.split('T')
+    measuredAtLabel = `${time.slice(0, 5)} · ${formatIsoDate(date)}`
+  }
+  const busy = savingRecord || savingCondition
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {error && <div className="dr-card dr-section dr-msg dr-msg--err">{error}</div>}
-      {success && <div className="dr-card dr-section dr-msg dr-msg--ok">{success}</div>}
-
-      <div className="dr-cols dr-cols--record">
-        {/* Left card: Base medical record (Hồ sơ y tế nền) */}
-        <form className="dr-card dr-section" onSubmit={handleSaveRecord} noValidate>
-          <h3>Ghi nhận sau khám</h3>
-
-          <div className="dr-form-grid">
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="mr-allergies">Dị ứng</label>
-              <input id="mr-allergies" className="dr-input" value={allergies}
-                disabled={!editingRecord || savingRecord}
-                onChange={(e) => setAllergies(e.target.value)} placeholder="VD: Penicillin" />
-            </div>
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="mr-weight">Cân nặng (kg)</label>
-              <input id="mr-weight" type="text" inputMode="decimal" className="dr-input" value={weightKg}
-                disabled={!editingRecord || savingRecord}
-                onChange={(e) => setWeightKg(e.target.value)} placeholder="58" />
+    <div className="dr-record-page">
+      <article className="dr-card dr-record" aria-label="Bệnh án ngoại trú">
+        <header className="dr-record-header">
+          <div className="dr-record-header-top">
+            <strong className="dr-record-facility">Trung Tâm Y Tế: Chăm Sóc Người Cao Tuổi</strong>
+            <div className="dr-record-header-actions">
+              <div className="dr-record-code">Mã bệnh nhân:<strong>{profile?.patientCode ?? '—'}</strong></div>
+              <button type="button" className="dr-btn" disabled={openingPdf || loading || !!loadError || !savedRecord}
+                onClick={handleOpenPdf}>{openingPdf ? 'Đang mở...' : 'Xem / In PDF'}</button>
             </div>
           </div>
+          <h1>BỆNH ÁN NGOẠI TRÚ</h1>
+          {latestCompleted?.specialty && <p className="dr-record-department"><span>Chuyên khoa:</span> {latestCompleted.specialty}</p>}
+          {pdfError && <p role="alert" className="dr-danger">{pdfError}</p>}
+        </header>
 
-          <div className="dr-field">
-            <label className="dr-label" htmlFor="mr-past">Các chẩn đoán trước đây</label>
-            <textarea id="mr-past" className="dr-textarea" value={pastDiagnoses}
-              disabled={!editingRecord || savingRecord}
-              onChange={(e) => setPastDiagnoses(e.target.value)}
-              placeholder="Nhập các chẩn đoán trước đây" />
-          </div>
-
-          {!editingRecord ? (
-            <button type="button" className="dr-btn dr-btn--soft dr-btn--block"
-              onClick={() => { setEditingRecord(true); setSuccess(''); setError('') }}>
-              Cập nhật hồ sơ
-            </button>
-          ) : hasRecordData(savedRecord) ? (
-            <div className="dr-actions">
-              <button type="submit" className="dr-btn" style={{ flex: 1, height: 42 }} disabled={savingRecord}>
-                <IconCheck size={16} /> {savingRecord ? 'Đang lưu...' : 'Lưu hồ sơ'}
-              </button>
-              <button type="button" className="dr-btn dr-btn--soft" style={{ height: 42 }}
-                disabled={savingRecord} onClick={handleCancelEdit}>
-                Hủy
-              </button>
+        <section className="dr-record-section" aria-labelledby="mr-admin-heading">
+          <div className="dr-record-section-head"><h2 id="mr-admin-heading">Hành chính</h2></div>
+          <div className="dr-record-body">
+            {profileLoading ? <p className="dr-muted">Đang tải thông tin hành chính...</p> : profileError ? (
+              <div role="alert">
+                <p className="dr-danger">{profileError}</p>
+                <button type="button" className="dr-btn dr-btn--soft" onClick={onRetryProfile}>Thử lại</button>
+              </div>
+            ) : (
+              <dl className="dr-record-admin">
+                <div><dt>Họ và tên</dt><dd className="dr-record-patient-name">{profile?.fullName || 'Chưa ghi nhận'}</dd></div>
+                <div><dt>Ngày sinh / Tuổi</dt><dd>{formatIsoDate(profile?.dateOfBirth) ?? 'Chưa ghi nhận'}{age !== null && ` · ${age} tuổi`}</dd></div>
+                <div><dt>Giới tính</dt><dd>{profile?.gender === 'Male' ? 'Nam' : profile?.gender === 'Female' ? 'Nữ' : profile?.gender || 'Chưa ghi nhận'}</dd></div>
+                <div><dt>Số điện thoại</dt><dd>{profile?.phone || 'Chưa ghi nhận'}</dd></div>
+                <div className="dr-record-span2"><dt>Địa chỉ</dt><dd>{profile?.address || 'Chưa ghi nhận'}</dd></div>
+                <div className="dr-record-span2"><dt>Liên hệ khẩn cấp</dt><dd>{profile?.emergencyContact || 'Chưa ghi nhận'}</dd></div>
+                <div><dt>Bác sĩ phụ trách</dt><dd>{profile?.responsibleDoctorName || 'Chưa ghi nhận'}</dd></div>
+              </dl>
+            )}
+            <div className="dr-record-arrival"><span>Đến khám bệnh lúc:</span><strong>{arrival}</strong></div>
+            <div className="dr-record-referral">
+              <p><span>Chẩn đoán của nơi giới thiệu:</span> Không có</p>
+              <div className="dr-record-referral-options" role="img" aria-label="Tự đến, không có nơi giới thiệu">
+                <span><i aria-hidden="true" />Y tế</span>
+                <span><i className="dr-record-radio-selected" aria-hidden="true" />Tự đến</span>
+              </div>
             </div>
-          ) : (
-            <button type="submit" className="dr-btn dr-btn--block" disabled={savingRecord}>
-              <IconCheck size={16} /> {savingRecord ? 'Đang lưu...' : 'Lưu hồ sơ'}
-            </button>
-          )}
-        </form>
+          </div>
+        </section>
 
-        {/* Right card: Chronic conditions */}
-        <div className="dr-card dr-section">
-          <div className="dr-section__head">
-            <h3>Bệnh mạn tính</h3>
-            <button type="button" className="dr-btn dr-btn--soft" onClick={openAddConditionModal}>
+        <section className="dr-record-section" aria-labelledby="mr-reason-heading">
+          <div className="dr-record-section-head">
+            <h2 id="mr-reason-heading">Lý do đi khám</h2>
+            {latestCompleted && <span className="dr-record-meta">Lần đã khám gần nhất: {formatIsoDate(latestCompleted.scheduledStart.split('T')[0])}</span>}
+          </div>
+          <div className="dr-record-body">
+            {loading ? <p className="dr-muted">Đang tải lần khám...</p> : loadError ? (
+              <p className="dr-muted">Không tải được thông tin lần khám.</p>
+            ) : latestCompleted ? (
+              <p className="dr-record-text">{latestCompleted.reason || 'Chưa ghi nhận lý do đi khám.'}</p>
+            ) : <p className="dr-muted">Chưa có lần khám hoàn tất.</p>}
+          </div>
+        </section>
+
+        <section className="dr-record-section" aria-labelledby="mr-background-heading">
+          <div className="dr-record-section-head">
+            <h2 id="mr-background-heading">Hỏi bệnh</h2>
+            <button type="button" className="dr-btn dr-btn--soft"
+              disabled={!canEdit || busy}
+              onClick={() => { setEditingRecord(true); setSuccess(''); setError('') }}>Cập nhật hồ sơ</button>
+          </div>
+          <div className="dr-record-body">
+            {latestCompleted?.symptoms?.trim() && <div className="dr-record-history-block">
+              <div className="dr-record-label">Quá trình bệnh lý</div>
+              <p className="dr-record-text">{latestCompleted.symptoms}</p>
+            </div>}
+            <div className="dr-record-history-block">
+              <div className="dr-record-label">Tiền sử bệnh</div>
+              <p className="dr-record-text">{profileLoading ? 'Đang tải tiền sử bệnh...' : profileError ? 'Không tải được dữ liệu' : profile?.healthBackground || 'Chưa ghi nhận'}</p>
+            </div>
+            {loading ? <p className="dr-muted">Đang tải hồ sơ y tế...</p> : loadError ? (
+              <div role="alert">
+                <p className="dr-danger">{loadError}</p>
+                <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
+                  setLoading(true)
+                  setLoadError('')
+                  setRecordRetry((retry) => retry + 1)
+                }}>Thử lại hồ sơ</button>
+              </div>
+            ) : (
+              <div className="dr-record-clinical">
+                <div>
+                  <div className="dr-record-label dr-danger">Dị ứng cần lưu ý</div>
+                  <p className="dr-record-clinical-value dr-record-allergy">{savedRecord?.allergies || 'Chưa ghi nhận'}</p>
+                </div>
+                <div>
+                  <div className="dr-record-label">Các chẩn đoán trước đây</div>
+                  <p className="dr-record-clinical-value">{savedRecord?.pastDiagnoses || 'Chưa ghi nhận'}</p>
+                </div>
+              </div>
+            )}
+            {!editingRecord && error && <p role="alert" className="dr-danger">{error}</p>}
+            {success && <p role="status" className="dr-msg--ok">{success}</p>}
+          </div>
+        </section>
+
+        {latestCompleted && (latestCompleted.findings?.trim() || latestCompleted.diagnosis?.trim()) && (
+          <section className="dr-record-section" aria-labelledby="mr-exam-heading">
+            <div className="dr-record-section-head">
+              <h2 id="mr-exam-heading">Khám bệnh</h2>
+              <span className="dr-record-meta">Bác sĩ khám: {latestCompleted.doctorName}</span>
+            </div>
+            <div className="dr-record-body"><dl className="dr-record-exam-facts">
+              {latestCompleted.findings?.trim() && <><dt>Khám lâm sàng</dt><dd>{latestCompleted.findings}</dd></>}
+              {latestCompleted.diagnosis?.trim() && <><dt>Chẩn đoán</dt><dd><strong>{latestCompleted.diagnosis}</strong></dd></>}
+            </dl></div>
+          </section>
+        )}
+
+        <section className="dr-record-section" aria-labelledby="mr-vitals-heading">
+          <div className="dr-record-section-head">
+            <h2 id="mr-vitals-heading">Chỉ số</h2>
+            {latestVitals && <span className="dr-record-meta">Đo lúc: {measuredAtLabel}</span>}
+          </div>
+          <div className="dr-record-body">
+            <div className="dr-record-vitals">
+              <div className="dr-record-vital">
+                <div className="dr-record-label"><IconPulse size={18} /> Nhịp tim – HR</div>
+                <div className="dr-record-vital-value"><strong>{latestVitals?.heartRate ?? '—'}</strong><span>lần/phút</span></div>
+              </div>
+              <div className="dr-record-vital">
+                <div className="dr-record-label">SpO₂</div>
+                <div className="dr-record-vital-value"><strong>{latestVitals?.spo2 != null ? latestVitals.spo2.toLocaleString('vi-VN') : '—'}</strong><span>%</span></div>
+              </div>
+            </div>
+            <p className={vitalsError ? 'dr-record-vitals-status dr-danger' : 'dr-record-vitals-status dr-muted'} role={vitalsError ? 'alert' : undefined}>{vitalsMessage}</p>
+          </div>
+        </section>
+
+        {latestCompleted && (latestCompleted.conclusion?.trim() || latestCompleted.advice?.trim() || latestCompleted.suggestedReexamDate) && (
+          <section className="dr-record-section" aria-labelledby="mr-treatment-heading">
+            <div className="dr-record-section-head"><h2 id="mr-treatment-heading">Hướng điều trị và các chế độ tiếp theo</h2></div>
+            <div className="dr-record-body"><dl className="dr-record-exam-facts">
+              {latestCompleted.conclusion?.trim() && <><dt>Kết luận và hướng điều trị</dt><dd>{latestCompleted.conclusion}</dd></>}
+              {latestCompleted.advice?.trim() && <><dt>Lời dặn bệnh nhân</dt><dd>{latestCompleted.advice}</dd></>}
+              {latestCompleted.suggestedReexamDate && <><dt>Ngày tái khám đề nghị</dt><dd><strong>{formatIsoDate(latestCompleted.suggestedReexamDate)}</strong></dd></>}
+            </dl></div>
+          </section>
+        )}
+
+        <section className="dr-record-section" aria-labelledby="mr-conditions-heading">
+          <div className="dr-record-section-head">
+            <h2 id="mr-conditions-heading">Bệnh mạn tính <span className="dr-record-count">({conditions.length})</span></h2>
+            <button type="button" className="dr-btn dr-btn--soft" disabled={!canEdit || busy} onClick={openAddConditionModal}>
               + Thêm bệnh
             </button>
           </div>
-
-          <div className="dr-table-wrap">
-            <table className="dr-table">
-              <thead>
-                <tr>
-                  <th>Bệnh mạn tính</th>
-                  <th>Ngày chẩn đoán</th>
-                  <th>Mức độ</th>
-                  <th>Ghi chú</th>
-                  <th>Trạng thái</th>
-                  <th className="dr-table__right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleConditions.map((c) => (
-                  <tr key={c.conditionId}>
-                    <td className="dr-name-cell"><strong>{c.conditionName}</strong></td>
-                    <td className="dr-nowrap">{formatIsoDate(c.diagnosedDate) ?? <span className="dr-muted">Chưa rõ</span>}</td>
-                    <td className="dr-nowrap">
-                      {c.severity ? <Chip tone={severityTone(c.severity)}>{c.severity}</Chip> : <span className="dr-muted">—</span>}
-                    </td>
-                    <td className="dr-note-cell" title={c.notes?.trim() || undefined}>
-                      {c.notes?.trim() ? <span className="dr-clamp-2">{c.notes}</span> : <span className="dr-muted">Trống</span>}
-                    </td>
-                    <td className="dr-nowrap">
-                      <Chip tone={c.status === 'Active' ? 'blue' : 'green'}>
-                        {c.status === 'Active' ? 'Đang theo dõi' : 'Đã ổn định'}
-                      </Chip>
-                    </td>
-                    <td className="dr-table__right dr-nowrap">
-                      <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
-                        onClick={() => openEditConditionModal(c)}>
-                        Sửa
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {conditions.length === 0 && (
-                  <tr><td colSpan={6} className="dr-empty">Chưa có bệnh mạn tính nào.</td></tr>
-                )}
-              </tbody>
-            </table>
+          <div className="dr-record-conditions">
+            {loading ? <p className="dr-muted">Đang tải bệnh mạn tính...</p> : loadError ? <p className="dr-muted">Không tải được dữ liệu bệnh mạn tính.</p> : visibleConditions.map((condition) => (
+              <div className="dr-record-condition" key={condition.conditionId}>
+                <div className="dr-record-condition-head">
+                  <div className="dr-record-condition-main">
+                    <h3>{condition.conditionName}</h3>
+                    <div className="dr-record-condition-tags">
+                      <Chip tone={condition.status === 'Active' ? 'blue' : 'green'}>{condition.status === 'Active' ? 'Đang theo dõi' : 'Đã ổn định'}</Chip>
+                      <Chip tone={severityTone(condition.severity)}>{condition.severity ? `Mức độ ${condition.severity.toLowerCase()}` : 'Chưa rõ mức độ'}</Chip>
+                    </div>
+                  </div>
+                  <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
+                    disabled={!canEdit || busy} onClick={() => openEditConditionModal(condition)}
+                    aria-label={`Sửa bệnh ${condition.conditionName}`}>Sửa</button>
+                </div>
+                <p className="dr-record-condition-date">Chẩn đoán: {formatIsoDate(condition.diagnosedDate) ?? 'Chưa rõ'}</p>
+                <p className="dr-record-condition-note">{condition.notes?.trim() || 'Chưa có ghi chú'}</p>
+              </div>
+            ))}
+            {!loading && !loadError && conditions.length === 0 && <p className="dr-muted">Chưa có bệnh mạn tính nào.</p>}
           </div>
           {conditions.length > CONDITION_PAGE_SIZE && (
-            <div className="dr-pagination" style={{ margin: '0 -18px -18px', borderRadius: '0 0 14px 14px' }}>
+            <div className="dr-pagination">
               <span>
                 Hiển thị <strong>{condFrom}–{condTo}</strong> / <strong>{conditions.length}</strong> bệnh mạn tính
               </span>
@@ -432,19 +591,46 @@ export default function MedicalRecordTab({ patientId }: Props) {
               </div>
             </div>
           )}
-        </div>
-      </div>
+        </section>
+      </article>
+
+      {editingRecord && (
+        <dialog ref={recordDialog} className="dr-modal dr-record-modal" aria-labelledby="record-modal-title"
+          onCancel={(event) => { event.preventDefault(); handleCancelEdit() }}>
+          <form className="dr-record-edit-form" onSubmit={handleSaveRecord} noValidate>
+            <div className="dr-modal__head">
+              <h3 id="record-modal-title">Cập nhật hồ sơ</h3>
+              <button type="button" className="dr-modal__close" disabled={busy}
+                onClick={handleCancelEdit} aria-label="Đóng">✕</button>
+            </div>
+            <div className="dr-field">
+              <label className="dr-label" htmlFor="mr-allergies">Dị ứng</label>
+              <textarea id="mr-allergies" className="dr-textarea" value={allergies} rows={2} maxLength={2000}
+                disabled={busy} onChange={(e) => setAllergies(e.target.value)} placeholder="VD: Penicillin" />
+            </div>
+            <div className="dr-field">
+              <label className="dr-label" htmlFor="mr-past">Các chẩn đoán trước đây</label>
+              <textarea id="mr-past" className="dr-textarea" value={pastDiagnoses} rows={3} maxLength={2000}
+                disabled={busy} onChange={(e) => setPastDiagnoses(e.target.value)}
+                placeholder="Nhập các chẩn đoán trước đây" />
+            </div>
+            {error && <p role="alert" className="dr-danger">{error}</p>}
+            <div className="dr-record-actions">
+              <button type="button" className="dr-btn dr-btn--soft" disabled={busy} onClick={handleCancelEdit}>Hủy</button>
+              <button type="submit" className="dr-btn" disabled={busy || !canEdit}>
+                <IconCheck size={16} /> {savingRecord ? 'Đang lưu...' : 'Lưu hồ sơ'}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
 
       {showConditionModal && (
-        <div className="dr-modal-backdrop" onClick={closeConditionModal}>
-          <form
-            className="dr-modal"
-            onSubmit={handleSaveCondition}
-            onClick={(e) => e.stopPropagation()}
-            noValidate
-          >
+        <dialog ref={conditionDialog} className="dr-modal dr-record-modal" aria-labelledby="condition-modal-title"
+          onCancel={(event) => { event.preventDefault(); closeConditionModal() }}>
+          <form className="dr-record-modal-form" onSubmit={handleSaveCondition} noValidate>
             <div className="dr-modal__head">
-              <h3>{editingCondition ? 'Cập nhật bệnh mạn tính' : 'Thêm bệnh mạn tính'}</h3>
+              <h3 id="condition-modal-title">{editingCondition ? 'Cập nhật bệnh mạn tính' : 'Thêm bệnh mạn tính'}</h3>
               <button type="button" className="dr-modal__close" onClick={closeConditionModal} aria-label="Đóng">
                 ✕
               </button>
@@ -507,7 +693,7 @@ export default function MedicalRecordTab({ patientId }: Props) {
               </button>
             </div>
           </form>
-        </div>
+        </dialog>
       )}
     </div>
   )

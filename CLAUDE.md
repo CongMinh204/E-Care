@@ -80,7 +80,9 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - **Never edit a migration that has already been merged or run** (`V1`, `V2`, `V3`, …): Flyway checks the checksum and will fail. Every change is a **new** numbered file.
 - Before adding a migration, tell the team which version number you take, so two people do not use the same number. Run a new back-end version against the shared database only after its migration is merged to `main`.
 - The data is shared: do not delete or overwrite other people's test data; use fake data only, never real patient data.
-- Current files: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`), `V4__seed_sample_accounts.sql` (one sample account per role, phones 0900000001–0900000007, emails `<role>@ecare.test`, shared sample password listed in `SETUP.md`; skipped when the phone exists), `V5__unique_user_email.sql` (unique index on `User.email`, empty allowed), `V6__add_reset_token_failed_attempts.sql` (adds `PasswordResetToken.failed_attempts`).
+- Base migrations: `V1__init_schema.sql` (31 tables), `V2__seed_catalogs.sql` (catalog data), `V3__add_appointment_check_in.sql` (adds `Appointment.check_in_time DATETIME2(0) NULL`), `V4__seed_sample_accounts.sql` (one sample account per role, phones 0900000001–0900000007, emails `<role>@ecare.test`, shared sample password listed in `SETUP.md`; skipped when the phone exists), `V5__unique_user_email.sql` (unique index on `User.email`, empty allowed), `V6__add_reset_token_failed_attempts.sql` (adds `PasswordResetToken.failed_attempts`).
+- Canonical continuation aligned with `dev_dangpt`: `V7__add_user_cccd.sql`, `V8__add_appointment_reason.sql`, `V9__visit_queue_and_exam_note.sql`, `V10__add_medicine_catalog.sql`, `V11__link_prescription_items_to_medicine.sql`, then this branch's `V12__patient_review.sql`. The local Docker database was explicitly reset with owner approval on 2026-12-14 and migrated from V1 through V12. Existing databases with the earlier numbering need their own migration-history reconciliation; do not rename applied scripts or reset a shared database based on this local setup.
+- `V13__add_patient_video_room_name.sql` adds nullable `Patient.video_room_name` with a filtered unique index; the local Docker database is now at V13. The first authorized video-call request assigns `ecare-` plus 16 random lowercase letters/digits under the patient row lock. Later invitations reuse that saved room. Room allocation uses `PatientRepository.assignVideoRoomName`; ordinary entity updates cannot overwrite the column, so a concurrent profile save preserves it.
 - Test a migration that is not merged yet only on a private local database (see `SETUP.md` section 5). `EcareBackendApplicationTests` (starts the app and runs Flyway) runs only with `ECARE_DB_TESTS=true`.
 - Physical schema: 31 tables: `User`, `Staff`, `Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Patient`, `FamilyLink`, `PasswordResetToken`, `WorkSchedule`, `MedicalRecord`, `ChronicCondition`, `CarePlan`, `Appointment`, `Prescription`, `PrescriptionItem`, `MedicationDose`, `AlertThreshold`, `CaregiverTaskType`, `CaregiverTask`, `NursingCareOrder`, `Device`, `VitalReading`, `FallEvent`, `Symptom`, `SymptomReport`, `SymptomReportItem`, `Alert`, `Notification`, `AuditLog`, `SystemSetting` (plus `flyway_schema_history`).
 
@@ -115,6 +117,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - The table `NursingCareOrder` and its entity are still there (no migration drops them yet); do not build new features on them.
 
 **Medication**
+- Issued prescriptions are immutable. The responsible doctor explicitly stops a course and can create a new independent course from the Prescription tab. `appointmentId` is optional on creation; never attach an independent course to an old visit. Retain prior records, item versions and Taken/Missed doses. The visit-completion automatic-stop exception remains unchanged. PUT prescription editing is removed; `startDateEditable` remains false for response compatibility.
 - The elderly user confirms intake. The old rule that a nurse may confirm a dose while checked in on a care order is **obsolete**, because care orders were removed; who else may record a dose is not decided yet.
 - A dose not confirmed within the missed-dose time (default 30 min) becomes Missed and linked family members are notified (BR-05).
 
@@ -167,3 +170,193 @@ Main workflows (swimlane diagrams, 1.2.x): Account Registration and Booking, Pat
 3. Reports 4 and 7 and the task tracking sheet are not yet checked against the latest decisions above.
 4. Missing draw.io sources for three workflow diagrams (1.2.1b, 1.2.5, 1.2.7); a few old diagram files may be outdated (ask before deleting).
 5. Wave 3 mock-ups (Staff, Administrator).
+
+## 11. Connecting a new laptop and phone (Expo Go and Jitsi)
+
+This guide assumes the new laptop runs the backend, Web and Metro. The current Jitsi
+flow was verified on Android using Expo Go 58.0.5 with this Expo 58 project. A custom
+E-Care APK, ADB and wireless debugging are not required for this flow. Expo Go and a
+separately installed E-Care development APK keep separate login sessions.
+
+### Network requirements
+
+- Wi-Fi on either 2.4 GHz or 5 GHz can work. The devices must be able to reach each
+  other over the local network; matching the radio band is not the requirement.
+- Cellular **5G** is different from **5 GHz Wi-Fi**. A phone can share its cellular
+  connection through a Wi-Fi hotspot and the laptop can join it. Verify reachability
+  with the health check below, because hotspot/router isolation can vary.
+- A phone using cellular data and a laptop on an unrelated Wi-Fi network do not
+  share the LAN used by this guide. Guest Wi-Fi may also block device-to-device access.
+- Both devices need Internet access to the hosted Jitsi service. No public provider
+  callback or tunnel is required for the tested LAN flow.
+
+### 1. Prepare the laptop
+
+Transfer the correct working version of E-Care, including the Jitsi changes. Do not
+assume a fresh GitHub clone contains uncommitted or unpublished work. Respect the
+owner's approval requirement before committing or pushing anything.
+
+Install Java 21 and Node.js/npm compatible with the project's dependencies. Configure
+the backend's approved database connection privately; never put real credentials in
+this guide or source control. Use the existing approved schema and the migration
+workflow in section 5.
+
+### 2. Find the laptop's current Wi-Fi IPv4 address
+
+- Windows: run `ipconfig` and read the IPv4 address of the active Wi-Fi adapter.
+- Linux: run `ip -4 addr` and inspect the active Wi-Fi interface.
+- macOS: check the active Wi-Fi connection in Network settings.
+
+The examples below use **laptop `192.168.1.20`** and **phone `192.168.1.30`**.
+Replace both with the actual addresses. Do not reuse another developer's IP or pick
+the address of a Docker, VPN or disconnected adapter.
+
+### 3. Configure API addresses
+
+In `05_Development/mobile/.env`:
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://192.168.1.20:8080
+EXPO_PUBLIC_JITSI_BASE_URL=https://meet.jit.si
+```
+
+Inspect `.env.local` and other mode-specific local environment files for overrides.
+Remove stale API overrides so editing `.env` actually changes the effective address.
+Restart Metro and reload the project after changing environment configuration.
+
+**Why the phone must not use `localhost` or `127.0.0.1` for this LAN API:** these
+addresses always mean the device sending the request. On the laptop they reach the
+laptop; on the phone they reach the phone, where the E-Care backend is not running.
+Use the laptop's Wi-Fi IP for Mobile. ADB port forwarding is a separate development
+arrangement and is not needed or assumed here.
+
+When the Doctor opens Web on this same laptop, `05_Development/web/.env` can use:
+
+```dotenv
+VITE_API_URL=http://localhost:8080
+```
+
+Web and Mobile must reach **the same backend instance**, not merely databases with
+the same data: video invitations are kept in that instance's memory. The patient
+room name persists in SQL; restarting the backend clears invitations but keeps
+the saved room name. Keep backend
+`ECARE_JITSI_BASE_URL` and Mobile `EXPO_PUBLIC_JITSI_BASE_URL` aligned; both default to
+`https://meet.jit.si`. A custom host must be an HTTPS origin without credentials,
+path, query, fragment or trailing slash.
+
+### 4. Run the backend and Web
+
+The backend must listen on LAN port 8080, not only a loopback interface. For a
+connectivity test against an existing approved database, run from
+`05_Development/backend` using **one** of these commands:
+
+```powershell
+# Windows / PowerShell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.address=0.0.0.0 --server.port=8080 --spring.flyway.enabled=false"
+```
+
+```bash
+# Linux / macOS
+bash mvnw spring-boot:run "-Dspring-boot.run.arguments=--server.address=0.0.0.0 --server.port=8080 --spring.flyway.enabled=false"
+```
+
+These commands disable automatic migrations for this connectivity check. Keep
+Hibernate schema validation enabled. If the approved schema is missing or incompatible,
+follow section 5 rather than enabling unmerged migrations or changing tables by hand.
+
+In another terminal, from the repository root:
+
+```bash
+cd 05_Development/web
+npm ci
+npm run dev -- --port 5173 --strictPort
+```
+
+Open `http://localhost:5173` on the laptop. Its default origin matches the backend's
+default CORS configuration. This guide assumes local Web, not a hosted HTTPS frontend
+calling a private HTTP backend.
+
+### 5. Allow the new phone through the laptop firewall
+
+| Inbound TCP port | Purpose |
+|---|---|
+| `8080` | E-Care backend |
+| `8081` | Metro / Expo Go project |
+
+Restrict access to the actual phone's IP and the laptop's LAN interface. On Windows,
+allow Java and Node.js on the trusted Private network or create equivalent scoped
+inbound TCP rules. On Linux with UFW enabled, an example is:
+
+```bash
+sudo ufw allow proto tcp from 192.168.1.30 to 192.168.1.20 port 8080
+sudo ufw allow proto tcp from 192.168.1.30 to 192.168.1.20 port 8081
+```
+
+Use the real addresses, not these examples. A rule for the old phone's IP does not
+automatically cover a new phone. Do not disable the firewall to make the test pass.
+
+From the **phone's browser**, open:
+
+```text
+http://192.168.1.20:8080/actuator/health
+```
+
+Expect a JSON response with `status` equal to `UP`. This endpoint is public,
+unversioned and does not use the application response envelope. If it fails, resolve
+the IP, backend listener, firewall or network isolation before troubleshooting login.
+
+### 6. Start Metro in Expo Go mode
+
+In a third terminal, from the repository root:
+
+```bash
+cd 05_Development/mobile
+npm ci
+npx expo start --go --lan --clear
+```
+
+Stop an existing Metro on 8081 before starting another. If this workstation's
+transient `ecare-mobile-metro.service` is running, stop it with
+`systemctl --user stop ecare-mobile-metro.service` first. Do not assume that service
+exists on a different laptop.
+
+Install an Expo Go version compatible with SDK 58 from [Expo's download page](https://expo.dev/go).
+Open Expo Go on the phone and scan Metro's QR code. Confirm its address uses the new
+laptop's Wi-Fi IP. If Expo asks for account sign-in, use the same Expo account in
+Expo Go and Expo CLI; this is separate from the patient's E-Care account. On iOS,
+Expo Go also needs Local Network permission; iOS video calling has not been verified.
+
+The explicit `--go` flag matters because this project also includes `expo-dev-client`.
+Use `--dev-client` only when intentionally testing the separately installed development
+APK. Ordinary JS/TS edits do not require rebuilding an APK; adding native modules not
+bundled in Expo Go requires revisiting the development-build choice.
+
+### 7. Test the invitation and browser call
+
+1. Sign in to E-Care inside Expo Go as the intended Elderly patient and keep it visible.
+2. Sign in on Web as that patient's current responsible Doctor.
+3. Create a new video invitation and open its Jitsi room. Complete Jitsi's moderator
+   sign-in on the Doctor's browser if prompted. Close old rooms when starting a new test.
+4. On the phone, accept the invitation. The room opens in the browser; allow its camera
+   and microphone access. No Jitsi app installation is required.
+5. Verify picture and sound, then leave using Jitsi's meeting control. Closing the E-Care
+   invitation dialog is not a remote hangup command.
+
+### When changing devices or networks
+
+- New laptop or changed laptop IP: update the Mobile API address, check overrides,
+  restart Metro and scan its new QR code.
+- New phone or changed phone IP: update scoped firewall rules and sign in inside its
+  Expo Go installation. No E-Care APK build or ADB pairing is needed for this flow.
+- Backend health fails on the phone: check LAN reachability and TCP 8080 first.
+- Health works but Expo Go cannot load: check TCP 8081, the QR address, SDK compatibility
+  and Expo Go launch mode.
+- Expo Go opens but login reports a network error: check the effective API address,
+  especially a stale `localhost` value in `.env.local`.
+- Login works but no invitation appears: verify the Elderly role, foreground state,
+  responsible Doctor, same backend instance and a fresh invitation (pending lifetime is
+  60 seconds). Reopening an old Jitsi room does not create a new E-Care invitation.
+
+References: [Expo CLI launch modes](https://docs.expo.dev/more/expo-cli/),
+[Expo network troubleshooting](https://docs.expo.dev/troubleshooting/development-server-connection/),
+and [the project's tested Mobile setup](05_Development/mobile/README.md).

@@ -44,6 +44,12 @@ public class Patient {
     @Column(name = "patient_code", nullable = false, unique = true, length = 30)
     private String patientCode;
 
+    // Assigned explicitly so a stale profile save cannot overwrite the room.
+    @Size(max = 64)
+    @Nationalized
+    @Column(name = "video_room_name", length = 64, updatable = false)
+    private String videoRoomName;
+
     @NotNull
     @Column(name = "date_of_birth", nullable = false)
     private LocalDate dateOfBirth;

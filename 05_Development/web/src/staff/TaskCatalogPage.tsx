@@ -410,7 +410,7 @@ export default function TaskCatalogPage() {
             <label htmlFor="task-desc">Mô tả</label>
             <textarea
               id="task-desc"
-              className="st-input"
+              className="st-input st-textarea"
               rows={3}
               maxLength={MAX_DESCRIPTION_LEN}
               value={description}

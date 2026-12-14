@@ -3,10 +3,13 @@ package com.ecare.backend.service;
 import com.ecare.backend.dto.auth.LoginRequest;
 import com.ecare.backend.dto.auth.LoginResponse;
 import com.ecare.backend.dto.auth.UserInfoResponse;
+import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
+import com.ecare.backend.entity.UserRole;
 import com.ecare.backend.entity.UserStatus;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.security.JwtService;
@@ -21,15 +24,17 @@ public class AuthService {
     private static final String TARGET_USER = "User";
 
     private final UserRepository userRepository;
+    private final PatientRepository patientRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuditLogService auditLogService;
     /** Checked when the account does not exist, so a wrong account takes as long as a wrong password. */
     private final String dummyHash;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       JwtService jwtService, AuditLogService auditLogService) {
+    public AuthService(UserRepository userRepository, PatientRepository patientRepository,
+                       PasswordEncoder passwordEncoder, JwtService jwtService, AuditLogService auditLogService) {
         this.userRepository = userRepository;
+        this.patientRepository = patientRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.auditLogService = auditLogService;
@@ -68,13 +73,21 @@ public class AuthService {
         JwtService.IssuedToken token = jwtService.issue(user);
         auditLogService.record(user.getUserId(), AuditLogService.LOGIN, TARGET_USER,
                 user.getUserId().longValue(), "Login, " + platform, ipAddress);
-        return new LoginResponse(token.token(), token.expiresAt(), UserInfoResponse.from(user));
+        return new LoginResponse(token.token(), token.expiresAt(), userInfo(user));
     }
 
     public UserInfoResponse currentUser(AuthenticatedUser principal) {
         User user = userRepository.findById(principal.userId())
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
-        return UserInfoResponse.from(user);
+        return userInfo(user);
+    }
+
+    private UserInfoResponse userInfo(User user) {
+        String gender = null;
+        if (user.getRole() == UserRole.ELDERLY) {
+            gender = patientRepository.findByUserId(user.getUserId()).map(Patient::getGender).orElse(null);
+        }
+        return UserInfoResponse.from(user, gender);
     }
 
     /** The token is not revoked on the server: the app deletes it, and it expires by itself. */

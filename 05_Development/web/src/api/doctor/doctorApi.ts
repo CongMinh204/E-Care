@@ -186,7 +186,7 @@ const alertsOf = (watch: WatchDashboardDto, list: LiveAlertDto[]): DoctorAlert[]
     note: a.note ?? '',
     facts: [
       { kind: 'reading', label: 'Chi tiết', value: a.message },
-      { kind: 'threshold', label: 'Nguồn', value: 'Đồng hồ' },
+      { kind: 'threshold', label: 'Nguồn', value: 'Cảnh báo đã lưu' },
     ],
   }))
 }

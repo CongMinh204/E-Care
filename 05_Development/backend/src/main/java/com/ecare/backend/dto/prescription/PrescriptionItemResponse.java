@@ -16,6 +16,7 @@ public class PrescriptionItemResponse {
     @Builder.Default
     private boolean current = true;
     private String medicineName;
+    private String viName;
     private String dosage;
     private String unit;
     private Integer frequencyPerDay;

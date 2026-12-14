@@ -49,6 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -138,6 +139,7 @@ class ClinicalJpaQueriesTest {
         Patient otherPatient = patient(doctor, "P002");
         Appointment older = appointment(patient, doctor, LocalDateTime.of(2026, 12, 1, 9, 0));
         older.setStatus("Completed");
+        older.setCheckInTime(LocalDateTime.of(2026, 12, 1, 8, 25));
         older.setFindings("Stable");
         older.setConclusion("Continue treatment");
         older.setSuggestedReexamDate(LocalDate.of(2027, 1, 1));
@@ -150,11 +152,16 @@ class ClinicalJpaQueriesTest {
         assertThat(appointmentRepository.findRecentAppointments(patient.getPatientId())).containsExactly(
                 new AppointmentSummaryDto(newer.getAppointmentId(), doctor.getDoctorId(), "Bác sĩ Bình",
                         LocalDateTime.of(2026, 12, 8, 9, 0), LocalDateTime.of(2026, 12, 8, 9, 30),
-                        "Cancelled", null, null, null),
+                        "Cancelled", null, null, null, null),
                 new AppointmentSummaryDto(older.getAppointmentId(), doctor.getDoctorId(), "Bác sĩ Bình",
                         LocalDateTime.of(2026, 12, 1, 9, 0), LocalDateTime.of(2026, 12, 1, 9, 30),
-                        "Completed", "Stable", "Continue treatment", LocalDate.of(2027, 1, 1)));
+                        "Completed", "Stable", "Continue treatment", LocalDate.of(2027, 1, 1),
+                        LocalDateTime.of(2026, 12, 1, 8, 25)));
         assertThat(appointmentRepository.findRecentAppointments(-1)).isEmpty();
+        assertThat(appointmentRepository.findRecentAppointments(patient.getPatientId()))
+                .element(1)
+                .extracting(appointment -> appointment.checkInTime())
+                .isEqualTo(LocalDateTime.of(2026, 12, 1, 8, 25));
     }
 
     @Test
@@ -459,6 +466,82 @@ class ClinicalJpaQueriesTest {
         } else {
             assertThat(reloaded.getNursingCareOrder()).isNull();
         }
+    }
+
+    @Test
+    void latestSavedVitalsUseMeasurementTimeThenIdAndNeverAnotherPatient() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V001");
+        Patient otherPatient = patient(doctor, "V002");
+        LocalDateTime latestTime = LocalDateTime.of(2026, 12, 3, 8, 25);
+        savedVitals(patient, latestTime, 80, "97");
+        savedVitals(patient, latestTime, 85, "96.50");
+        savedVitals(patient, latestTime.minusDays(1), 70, "98");
+        savedVitals(otherPatient, latestTime.plusDays(2), 110, "90");
+        savedVitals(patient, latestTime.plusDays(3), null, null);
+        savedVitals(patient, latestTime.plusDays(4), 0, "0");
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = medicalRecordService.getLatestVitals(actor(doctor.getUser(), "Doctor"), patient.getPatientId());
+
+        assertThat(result.patientId()).isEqualTo(patient.getPatientId());
+        assertThat(result.heartRate()).isEqualTo(85);
+        assertThat(result.spo2()).isEqualByComparingTo("96.50");
+        assertThat(result.measuredAt()).isEqualTo(latestTime);
+    }
+
+    @Test
+    void latestSavedVitalsDoNotFillMissingMetricsFromOlderMeasurements() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V003");
+        LocalDateTime latestTime = LocalDateTime.of(2026, 12, 4, 9, 0);
+        savedVitals(patient, latestTime.minusDays(1), 80, "97");
+        savedVitals(patient, latestTime, 0, "95.50");
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = medicalRecordService.getLatestVitals(actor(doctor.getUser(), "Doctor"), patient.getPatientId());
+
+        assertThat(result.heartRate()).isNull();
+        assertThat(result.spo2()).isEqualByComparingTo("95.50");
+        assertThat(result.measuredAt()).isEqualTo(latestTime);
+    }
+
+    @Test
+    void latestSavedVitalsAreEmptyWhenOnlyOtherPatientsHaveReadings() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V004");
+        Patient otherPatient = patient(doctor, "V005");
+        savedVitals(otherPatient, LocalDateTime.of(2026, 12, 3, 8, 25), 80, "97");
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(medicalRecordService.getLatestVitals(
+                actor(doctor.getUser(), "Doctor"), patient.getPatientId())).isNull();
+    }
+
+    @Test
+    void latestSavedVitalsKeepValidHeartRateWithoutNonPositiveSpo2() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V006");
+        savedVitals(patient, LocalDateTime.of(2026, 12, 3, 8, 25), 78, "-1");
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = medicalRecordService.getLatestVitals(actor(doctor.getUser(), "Doctor"), patient.getPatientId());
+
+        assertThat(result.heartRate()).isEqualTo(78);
+        assertThat(result.spo2()).isNull();
+    }
+
+    private VitalReading savedVitals(Patient patient, LocalDateTime measuredAt, Integer heartRate, String spo2) {
+        VitalReading reading = new VitalReading();
+        reading.setPatient(patient);
+        reading.setMeasuredAt(measuredAt);
+        reading.setHeartRate(heartRate);
+        reading.setSpo2(spo2 == null ? null : new BigDecimal(spo2));
+        return entityManager.persist(reading);
     }
 
     @Test

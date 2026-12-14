@@ -75,8 +75,12 @@ public class MedicationDoseController {
             @PathVariable Integer patientId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(defaultValue = "false") boolean allTime,
             HttpServletRequest httpRequest) {
-        var adherence = medicationDoseService.getAdherence(CurrentActor.fromRequest(httpRequest), patientId, from, to);
+        var actor = CurrentActor.fromRequest(httpRequest);
+        var adherence = allTime
+                ? medicationDoseService.getAdherence(actor, patientId, from, to, true)
+                : medicationDoseService.getAdherence(actor, patientId, from, to);
 
         return ResponseEntity.ok(
                 ApiResponse.<MedicationAdherenceResponse>builder()

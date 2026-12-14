@@ -83,6 +83,9 @@ export const en: Record<MessageKey, string> = {
   'role.ADMINISTRATOR': 'System administration',
   'role.doctorPrefix': 'Dr.',
   'role.doctorRoom': 'Room {s}',
+  'role.short.DOCTOR': 'Doctor',
+  'role.short.STAFF': 'Staff',
+  'role.short.ADMINISTRATOR': 'Administrator',
 
   'menu.doctor.patients': 'Patients',
   'menu.doctor.appointments': 'Appointments',
@@ -401,6 +404,7 @@ export const en: Record<MessageKey, string> = {
   'results.filter.Cancelled': 'Cancelled',
   'results.filter.ALL': 'All',
   'results.status.Completed': 'Completed',
+  'results.status.Waiting': 'Waiting',
   'results.status.Booked': 'Booked',
   'results.status.NoShow': 'No-show',
   'results.status.Cancelled': 'Cancelled',

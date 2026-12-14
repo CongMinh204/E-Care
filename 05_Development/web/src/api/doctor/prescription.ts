@@ -4,7 +4,6 @@ import type {
   MedicationAdherence,
   MedicineOption,
   Prescription,
-  UpdatePrescriptionRequest,
 } from '../../types/clinical'
 
 export function fetchPrescriptions(patientId: string) {
@@ -19,16 +18,16 @@ export function createPrescription(body: CreatePrescriptionRequest) {
   return apiRequest<Prescription>('/api/v1/prescriptions', { method: 'POST', body })
 }
 
-export function updatePrescription(prescriptionId: number, body: UpdatePrescriptionRequest) {
-  return apiRequest<Prescription>(`/api/v1/prescriptions/${prescriptionId}`, { method: 'PUT', body })
-}
-
 export function stopPrescription(prescriptionId: number) {
   return apiRequest<Prescription>(`/api/v1/prescriptions/${prescriptionId}/stop`, { method: 'PATCH' })
 }
 
-export function fetchMedicationAdherence(patientId: string, from = '', to = '') {
-  return apiRequest<MedicationAdherence>(`/api/v1/patients/${patientId}/medication-adherence?from=${from}&to=${to}`)
+export function fetchMedicationAdherence(patientId: string, from = '', to = '', allTime = false) {
+  const query = new URLSearchParams()
+  if (from) query.set('from', from)
+  if (to) query.set('to', to)
+  if (allTime) query.set('allTime', 'true')
+  return apiRequest<MedicationAdherence>(`/api/v1/patients/${patientId}/medication-adherence?${query}`)
 }
 
 export function fetchMedicines(q = '') {

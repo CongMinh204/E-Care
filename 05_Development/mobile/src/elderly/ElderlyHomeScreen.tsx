@@ -14,6 +14,7 @@ import { isoWeekday, nowLocal } from '../components/dates';
 import { usePolling } from '../components/usePolling';
 import { useBookablePatients } from '../components/useBookablePatients';
 import { C } from '../components/vitalsTheme';
+import { MedicationSchedule } from './MedicationScreen';
 import { useI18n } from '../i18n/context';
 import type { MessageKey } from '../i18n/vi';
 import type { Appointment } from '../types/appointment';
@@ -49,8 +50,9 @@ const TILES: Tile[] = [
 ];
 
 /**
- * Home of an older adult (mock-up ND_TrangChu): greeting, next appointment, smart watch status and shortcuts.
- * The medicine cards of the mock-up come with the medication screens (built by another member).
+ * Home of an older adult (mock-up ND_TrangChu): greeting, today's medicines, next appointment, smart watch
+ * status and shortcuts.
+ * Today's medicines come first; vital signs are not repeated here and open from the "Chỉ số" tile.
  */
 export default function ElderlyHomeScreen({ navigation }: any) {
   const { t } = useI18n();
@@ -118,6 +120,9 @@ export default function ElderlyHomeScreen({ navigation }: any) {
       </SafeAreaView>
 
       <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}>
+        {/* Today's medicines (mock-up ND_TrangChu); vitals live on the Health screen, reached from the tiles. */}
+        <MedicationSchedule home people={people} />
+
         <View style={styles.sectionHead}>
           <Text style={styles.sectionTitle}>{t('home.upcoming')}</Text>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Appointments')} hitSlop={8}>

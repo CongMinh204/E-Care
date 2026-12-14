@@ -1,9 +1,11 @@
 package com.ecare.backend.repository;
 
 import com.ecare.backend.entity.Patient;
+import com.ecare.backend.dto.patient.PatientSummaryResponse;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,4 +45,22 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
                or replace(collate(u.fullName as Latin1_General_CI_AI), 'đ', 'd') like :pattern escape '\\'
             """)
     List<Integer> findIdsBySearch(@Param("pattern") String pattern);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Patient p where p.patientId = :patientId")
+    Optional<Patient> findByIdForUpdate(@Param("patientId") Integer patientId);
+
+    @Modifying
+    @Query("update Patient p set p.videoRoomName = :roomName where p.patientId = :patientId and p.videoRoomName is null")
+    void assignVideoRoomName(@Param("patientId") Integer patientId, @Param("roomName") String roomName);
+
+    @Query("""
+            select new com.ecare.backend.dto.patient.PatientSummaryResponse(
+                p.patientId, p.patientCode, u.fullName, u.phone, p.dateOfBirth,
+                p.gender, p.responsibleDoctorId, p.status)
+            from Patient p join User u on u.userId = p.userId
+            where p.responsibleDoctorId = :doctorId
+            order by p.patientCode, p.patientId
+            """)
+    List<PatientSummaryResponse> findSummariesForDoctor(@Param("doctorId") Integer doctorId);
 }

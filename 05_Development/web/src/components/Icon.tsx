@@ -1,6 +1,12 @@
 // Line icons used by the mock-up (24x24, stroke style).
 
 const PATHS = {
+  flag: <path d="M5 21V4c6-5 8 5 15 0v10c-7 5-9-5-15 0" />,
+  drop: <path d="M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z" />,
+  chevronRight: <path d="M9 6l6 6-6 6" />,
+  cam: <path d="M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 10l6-4v12l-6-4" />,
+  phone: <path d="M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q-1 3-6 1Q4 17 3 6q0-3 1-3z" />,
+  x: <path d="M6 6l12 12M6 18 18 6" />,
   heart: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />,
   user: (
     <>
