@@ -4,12 +4,14 @@ import com.ecare.backend.entity.MedicationDose;
 import com.ecare.backend.entity.Notification;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.PrescriptionItem;
+import com.ecare.backend.entity.Prescription;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
 import com.ecare.backend.repository.NotificationRepository;
 import com.ecare.backend.repository.NursingCareOrderRepository;
 import com.ecare.backend.repository.UserRepository;
+import com.ecare.backend.repository.PrescriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +45,8 @@ class MedicationSchedulerTest {
     private FamilyLinkRepository familyLinkRepository;
     @Mock
     private NursingCareOrderRepository nursingCareOrderRepository;
+    @Mock
+    private PrescriptionRepository prescriptionRepository;
 
     private MedicationScheduler scheduler;
 
@@ -53,7 +57,8 @@ class MedicationSchedulerTest {
                 notificationRepository,
                 userRepository,
                 familyLinkRepository,
-                nursingCareOrderRepository
+                nursingCareOrderRepository,
+                prescriptionRepository
         );
     }
 
@@ -144,6 +149,8 @@ class MedicationSchedulerTest {
 
         when(medicationDoseRepository.findByStatusAndScheduledAtBefore("Pending", expectedCutoff))
                 .thenReturn(List.of(overdue));
+        when(prescriptionRepository.findByIdForUpdate(55)).thenReturn(Optional.of(Prescription.builder().prescriptionId(55).build()));
+        when(medicationDoseRepository.markMissedIfPending(501L, expectedCutoff)).thenReturn(1);
         when(familyLinkRepository.findAcceptedFamilyMemberUsers(1)).thenReturn(List.of(family1, family2));
         when(notificationRepository.existsByRecipientUserUserIdAndNotificationTypeAndReferenceTypeAndReferenceId(
                 any(), eq(MedicationScheduler.TYPE_MEDICATION_MISSED), eq(MedicationScheduler.REF_MEDICATION_DOSE), eq(501L)))
@@ -168,6 +175,21 @@ class MedicationSchedulerTest {
         });
     }
 
+    @Test
+    void missedDoseJobSkipsAStalePendingReadAfterAnotherTransactionHandledIt() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 9, 8, 35);
+        MedicationDose stale = sampleDose(501L, samplePatient(1, 101), now.minusHours(1));
+        when(medicationDoseRepository.findByStatusAndScheduledAtBefore("Pending", now.minusMinutes(30)))
+                .thenReturn(List.of(stale));
+        when(prescriptionRepository.findByIdForUpdate(55)).thenReturn(Optional.of(Prescription.builder().prescriptionId(55).build()));
+        when(medicationDoseRepository.markMissedIfPending(501L, now.minusMinutes(30))).thenReturn(0);
+
+        scheduler.markMissedDosesAt(now);
+
+        verify(medicationDoseRepository, never()).save(any());
+        verify(notificationRepository, never()).save(any());
+    }
+
     private Patient samplePatient(int id, int userId) {
         return Patient.builder()
                 .patientId(id)
@@ -182,6 +204,7 @@ class MedicationSchedulerTest {
     private MedicationDose sampleDose(Long id, Patient patient, LocalDateTime scheduledAt) {
         PrescriptionItem item = PrescriptionItem.builder()
                 .itemId(77)
+                .prescription(Prescription.builder().prescriptionId(55).build())
                 .medicineName("Amlodipine")
                 .dosage("5")
                 .unit("mg")

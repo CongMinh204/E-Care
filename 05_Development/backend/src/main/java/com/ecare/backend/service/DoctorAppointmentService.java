@@ -225,7 +225,7 @@ public class DoctorAppointmentService {
             }
             appointment.setStatus(COMPLETED);
         }
-        auditLogService.record(user.userId(), request.complete() ? RECORD_APPOINTMENT_RESULT : SAVE_EXAM_DRAFT,
+        auditLogService.recordInTransaction(user.userId(), request.complete() ? RECORD_APPOINTMENT_RESULT : SAVE_EXAM_DRAFT,
                 TARGET, appointmentId.longValue(), null, ip);
         return toDetail(appointment);
     }

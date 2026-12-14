@@ -1,0 +1,8 @@
+dialog.patient-video { width: min(600px, calc(100vw - 40px)); max-height: 90vh; }
+.patient-video-invitation { margin-top: 16px; padding: 20px; background: #f1f5fb; border: 1px solid #dce5f2; border-radius: 12px; line-height: 1.6; }
+.patient-video-invitation > p:first-child { font-weight: 600; }
+.patient-video-invitation > [role="alert"] { color: #b91c1c; }
+.patient-video .ag-actions { margin-top: 16px; flex-wrap: wrap; }
+.patient-video .video-room-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; background: #1e5fd8; color: white; border-radius: 8px; text-decoration: none; font-weight: 600; }
+.patient-video .video-room-link:hover { background: #174cb0; }
+.patient-video .video-room-link:focus-visible { outline: 3px solid #80aaff; outline-offset: 3px; }

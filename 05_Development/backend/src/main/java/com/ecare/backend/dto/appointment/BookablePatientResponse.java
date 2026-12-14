@@ -11,6 +11,6 @@ import java.util.List;
  * @param maxUpcoming   how many upcoming appointments a patient may have at once
  * @param bookedDates   days (from today) on which the patient already has an appointment; only one per day
  */
-public record BookablePatientResponse(Integer patientId, String fullName, LocalDate dateOfBirth,
+public record BookablePatientResponse(Integer patientId, String fullName, LocalDate dateOfBirth, String gender,
                                       int upcomingCount, int maxUpcoming, List<LocalDate> bookedDates) {
 }

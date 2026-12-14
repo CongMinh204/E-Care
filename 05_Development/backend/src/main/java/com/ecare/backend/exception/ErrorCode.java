@@ -7,6 +7,14 @@ import org.springframework.http.HttpStatus;
  * The apps show their own translated text for each code; the message is for developers.
  */
 public enum ErrorCode {
+    VIDEO_CALL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Video calling is not configured"),
+    VIDEO_CALL_EXPIRED(HttpStatus.CONFLICT, "Video invitation expired or ended"),
+    VIDEO_CALL_BUSY(HttpStatus.CONFLICT, "A participant already has a pending video invitation"),
+    VIDEO_CALL_CAPACITY(HttpStatus.SERVICE_UNAVAILABLE, "Video invitation capacity reached"),
+    REMINDER_BOOKING_CHANGED(HttpStatus.CONFLICT, "Appointment changed or no longer available"),
+    REMINDER_DATE_PAST(HttpStatus.BAD_REQUEST, "Reminder date is in the past"),
+    REVIEW_CHANGED(HttpStatus.CONFLICT, "Review changed or no longer belongs to today"),
+    REVIEW_VISIT_CHANGED(HttpStatus.CONFLICT, "Completed visit missing or changed"),
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Some fields are missing or invalid"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong phone number, email or password"),
     INVALID_OTP(HttpStatus.BAD_REQUEST, "The code is wrong or has expired"),
@@ -24,6 +32,9 @@ public enum ErrorCode {
             "The prescription end date must not precede any medicine's final scheduled day"),
     MEDICINE_ALREADY_PRESCRIBED(HttpStatus.CONFLICT, "Medicine is already in an active prescription"),
     PRESCRIPTION_NOT_ACTIVE(HttpStatus.CONFLICT, "Only active prescriptions can be updated or stopped"),
+    PRESCRIPTION_DIAGNOSIS_LOCKED(HttpStatus.CONFLICT, "The prescription diagnosis cannot be changed"),
+    PRESCRIPTION_START_DATE_LOCKED(HttpStatus.CONFLICT, "The prescription start date can no longer be changed"),
+    PRESCRIPTION_ITEM_LOCKED(HttpStatus.CONFLICT, "An existing medicine's identity and unit cannot be changed"),
     APPOINTMENT_CANCELLED(HttpStatus.CONFLICT, "Cannot create prescription for a cancelled appointment"),
     APPOINTMENT_NOT_READY_FOR_PRESCRIPTION(HttpStatus.CONFLICT,
             "Appointment must be checked in or completed before creating a prescription"),

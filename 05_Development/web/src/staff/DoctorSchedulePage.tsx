@@ -90,7 +90,7 @@ export function DoctorSchedulePage() {
     if (doctorId === null) return
     let cancelled = false
     const loadKey = `${doctorId}|${week}`
-    
+
     fetchDoctorWeek(doctorId, week)
       .then((data) => {
         const cells = workingCells(data)

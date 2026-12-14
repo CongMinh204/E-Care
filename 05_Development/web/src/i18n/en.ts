@@ -399,6 +399,7 @@ export const en: Record<MessageKey, string> = {
   'results.filter.Cancelled': 'Cancelled',
   'results.filter.ALL': 'All',
   'results.status.Completed': 'Completed',
+  'results.status.Waiting': 'Waiting',
   'results.status.Booked': 'Booked',
   'results.status.NoShow': 'No-show',
   'results.status.Cancelled': 'Cancelled',

@@ -15,6 +15,7 @@ import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.FamilyMemberRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.StaffRepository;
+import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.AuthenticatedUser;
 import java.time.LocalDate;
@@ -172,6 +173,8 @@ public class ProfileService {
                             familyLinkRepository.findAcceptedPatients(user.getUserId()).size()))
                     .orElse(null);
         }
-        return new ProfileResponse(UserInfoResponse.from(user), doctor, staff, personal);
+        String gender = user.getRole() == UserRole.ELDERLY
+                ? patientRepository.findByUserId(user.getUserId()).map(Patient::getGender).orElse(null) : null;
+        return new ProfileResponse(UserInfoResponse.from(user, gender), doctor, staff, personal);
     }
 }

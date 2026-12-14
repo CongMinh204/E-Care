@@ -12,6 +12,7 @@ public record AppointmentSummaryDto(
         String status,
         String findings,
         String conclusion,
-        LocalDate suggestedReexamDate
+        LocalDate suggestedReexamDate,
+        LocalDateTime checkInTime
 ) {
 }

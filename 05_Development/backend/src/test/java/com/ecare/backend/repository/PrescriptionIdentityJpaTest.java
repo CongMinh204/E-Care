@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,8 +75,10 @@ class PrescriptionIdentityJpaTest {
 
         for (int revision = 1; revision <= 2; revision++) {
             service.updatePrescription(actor, created.getPrescriptionId(), UpdatePrescriptionRequest.builder()
-                    .startDate(LocalDate.now().plusDays(revision))
-                    .items(List.of(item(second.getMedicineId()))).build());
+                    .startDate(created.getStartDate())
+                    .items(List.of(PrescriptionItemRequest.builder().medicineId(second.getMedicineId())
+                            .dosage("1").unit("Viên").frequencyPerDay(1).scheduleTimes("07:30")
+                            .durationDays(15 + revision).instructions("Dữ liệu thử nghiệm").build())).build());
             entities.flush();
             entities.clear();
         }
@@ -87,7 +90,8 @@ class PrescriptionIdentityJpaTest {
         assertThat(reloaded.getItems()).filteredOn(row -> !row.isCurrent()).hasSize(2);
         assertThat(doses.findAllById(originalIds)).extracting(dose -> dose.getStatus())
                 .containsExactlyInAnyOrder("Taken", "Missed", "Pending");
-        assertThat(doses.count()).isEqualTo(6);
+        long todayDose = LocalTime.now().isBefore(LocalTime.of(7, 30)) ? 1 : 0;
+        assertThat(doses.count()).isEqualTo(3 + 6 + todayDose);
 
         // A retired medicine version must not block a new current prescription.
         assertThat(service.createPrescription(actor, CreatePrescriptionRequest.builder()

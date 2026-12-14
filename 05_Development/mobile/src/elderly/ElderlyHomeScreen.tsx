@@ -1,218 +1,266 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { AppState, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { fetchAppointments } from '../api/common/appointments';
-import { fetchProfile } from '../api/common/profile';
-import { fetchDashboard } from '../api/common/watch';
-import { useAuth } from '../auth/auth-context';
-import { AppointmentCard } from '../components/AppointmentCard';
 import { NotificationBell } from '../components/NotificationBell';
 import { ProfileAvatarButton } from '../components/ProfileAvatarButton';
-import { isoWeekday, nowLocal } from '../components/dates';
-import { usePolling } from '../components/usePolling';
-import { useBookablePatients } from '../components/useBookablePatients';
-import { C } from '../components/vitalsTheme';
-import { useI18n } from '../i18n/context';
-import type { MessageKey } from '../i18n/vi';
 import type { Appointment } from '../types/appointment';
-import type { Gender } from '../types/profile';
+import { Card } from '../components/Card';
+import { datePart, dayMonth, isoWeekday, timePart } from '../components/dates';
+import { useBookablePatients } from '../components/useBookablePatients';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { fetchDashboard } from '../api/common/watch';
+import { useAuth } from '../auth/auth-context';
+import { usePolling } from '../components/usePolling';
+import { useRecentHeartRate } from '../components/useRecentHeartRate';
+import { MedicationSchedule } from './MedicationScreen';
+import { C } from '../components/vitalsTheme';
+import {
+  MetricCard,
+  FallCard,
+  AccelCard,
+  RecentHeartRateSection,
+} from '../components/VitalsOverviewBlocks';
 
-/** "Nguyễn Thị Lan" -> "Lan" */
-const givenName = (fullName: string) => fullName.trim().split(/\s+/).pop() ?? '';
-
-/** Today as "Chủ Nhật, 06/12/2026" (weekday name in the current language). */
-function todayText(t: (key: MessageKey) => string): string {
-  const today = nowLocal().slice(0, 10); // yyyy-mm-dd
-  const [y, m, d] = today.split('-');
-  return `${t(`weekday.long.${isoWeekday(today)}` as MessageKey)}, ${d}/${m}/${y}`;
+function QuickActionButton({
+  icon,
+  iconColor,
+  iconBg,
+  label,
+  onPress,
+}: {
+  icon: any;
+  iconColor: string;
+  iconBg: string;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.78}
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#fff',
+        borderRadius: 14,
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: C.line,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 4,
+        elevation: 1,
+      }}
+    >
+      <View
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: 9,
+          backgroundColor: iconBg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={icon} size={17} color={iconColor} />
+      </View>
+      <Text
+        style={{
+          flexShrink: 1,
+          fontSize: 13.5,
+          fontWeight: '700',
+          color: C.text,
+        }}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
 }
 
-interface Tile {
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-  bg: string;
-  label: MessageKey;
-  route: string;
+const weekdays = ['', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
+
+function clinicTime() {
+  return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19);
 }
 
-/** Shortcuts of the mock-up ND_TrangChu. "Phản hồi bác sĩ" keeps the doctor's replies to symptom reports reachable. */
-const TILES: Tile[] = [
-  { icon: 'warning-outline', color: C.amber, bg: C.amberSoft, label: 'home.tile.fall', route: 'FallHistory' },
-  { icon: 'create-outline', color: C.blue, bg: C.blueSoft, label: 'home.tile.symptom', route: 'SymptomReport' },
-  { icon: 'chatbubbles-outline', color: C.green, bg: C.greenSoft, label: 'home.tile.reply', route: 'SymptomHistory' },
-  { icon: 'pulse', color: C.red, bg: C.redSoft, label: 'home.tile.vitals', route: 'Health' },
-  { icon: 'calendar-outline', color: C.blue, bg: C.blueSoft, label: 'home.tile.book', route: 'BookAppointment' },
-  { icon: 'heart-outline', color: C.green, bg: C.greenSoft, label: 'home.tile.service', route: 'RequestCareTask' },
-  { icon: 'people-outline', color: C.amber, bg: C.amberSoft, label: 'home.tile.family', route: 'FamilyLinks' },
-];
-
-/**
- * Home of an older adult (mock-up ND_TrangChu): greeting, next appointment, smart watch status and shortcuts.
- * The medicine cards of the mock-up come with the medication screens (built by another member).
- */
 export default function ElderlyHomeScreen({ navigation }: any) {
-  const { t } = useI18n();
   const { user } = useAuth();
+  const { data: d } = usePolling(fetchDashboard, 3000);
+  const { samples1m } = useRecentHeartRate(d);
+  const isMeasuring = !!(d?.online && d?.fingerOn);
   const people = useBookablePatients();
   const patientId = people.selected?.patientId;
-  const { data: watch, error: watchError } = usePolling(fetchDashboard, 5000);
-  const [gender, setGender] = useState<Gender | null>(null);
-  const [next, setNext] = useState<Appointment | null>(null);
+  const focused = useIsFocused();
+  const [now, setNow] = useState(clinicTime);
+  const [appointments, setAppointments] = useState<Appointment[] | null>(null);
+  const [appointmentError, setAppointmentError] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    fetchProfile()
-      .then((p) => setGender(p.personal?.gender ?? null))
-      .catch(() => setGender(null));
-  }, []);
+    if (!focused) return;
+    const tick = () => setNow(clinicTime());
+    tick();
+    const timer = setInterval(tick, 60000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        tick();
+        setRefresh(value => value + 1);
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [focused]);
 
-  // The next booked appointment that is not over yet; reloaded when the screen comes back into view.
-  useFocusEffect(
-    useCallback(() => {
-      if (patientId === undefined) return;
-      let cancelled = false;
-      fetchAppointments(patientId)
-        .then((list) => {
-          if (cancelled) return;
-          const now = nowLocal();
-          const upcoming = list
-            .filter((a) => a.status === 'Booked' && a.end >= now)
-            .sort((a, b) => a.start.localeCompare(b.start));
-          setNext(upcoming[0] ?? null);
-        })
-        .catch(() => !cancelled && setNext(null));
-      return () => {
-        cancelled = true;
-      };
-    }, [patientId]),
-  );
+  useEffect(() => {
+    if (!focused || patientId === undefined) return;
+    let active = true;
+    fetchAppointments(patientId).then(list => {
+      if (!active) return;
+      setAppointments(list);
+      setAppointmentError(false);
+    }).catch(() => {
+      if (active) setAppointmentError(true);
+    });
+    return () => { active = false; };
+  }, [focused, patientId, refresh]);
 
-  const greeting = t('home.hello')
-    .replace(/\{title\}/g, t(`home.title.${gender ?? 'OTHER'}` as MessageKey))
-    .replace('{name}', givenName(user?.fullName ?? ''))
-    .replace('  ', ' ');
 
-  const watchText = !watch
-    ? watchError
-      ? t('home.watch.none')
-      : ''
-    : watch.online
-      ? t('home.watch.online')
-      : t('home.watch.offline');
-  const watchOn = !!watch?.online;
+  const names = user?.fullName.trim().split(/\s+/) ?? [];
+  const title = user?.gender === 'Female' ? 'bà' : user?.gender === 'Male' ? 'ông' : '';
+  const greeting = title
+    ? `Chào ${title} ${names.at(-1)}, chúc ${title} một ngày khỏe!`
+    : `Xin chào ${names.at(-1) ?? ''}, chúc một ngày khỏe!`;
+  const today = datePart(now);
+  const next = appointments?.filter(a => a.status === 'Booked' && a.end >= now)
+    .sort((a, b) => a.start.localeCompare(b.start))[0];
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.blue }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.blue }}>
+      <ScrollView style={{ backgroundColor: C.bg }}>
         <View style={styles.header}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
+          {/* Opens the profile screen, where the user also logs out. */}
+          <ProfileAvatarButton />
+          <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.greeting}>{greeting}</Text>
-            <Text style={styles.date}>{todayText(t)}</Text>
+            <Text style={styles.date}>{weekdays[isoWeekday(today)]}, {today.split('-').reverse().join('/')}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <NotificationBell />
-            <ProfileAvatarButton />
-          </View>
+          <NotificationBell />
         </View>
-      </SafeAreaView>
-
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}>
-        <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>{t('home.upcoming')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Appointments')} hitSlop={8}>
-            <Text style={styles.link}>{t('home.seeAll')}</Text>
-          </Pressable>
-        </View>
-        <View style={styles.card}>
-          {next ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => navigation.navigate('AppointmentDetail', { appointment: next })}
-            >
-              <AppointmentCard appointment={next} />
-            </Pressable>
-          ) : (
-            <Text style={styles.empty}>{t('appointment.upcomingEmpty')}</Text>
-          )}
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.watchRow}>
-            <View style={styles.watchIcon}>
-              <Ionicons name="watch-outline" size={24} color={C.blue} />
+        <View style={styles.content}>
+          <MedicationSchedule home people={people} />
+          <Card style={styles.appointment}>
+            <View style={styles.row}>
+              <Text style={[styles.title, { flex: 1 }]}>Lịch khám sắp tới</Text>
+              <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => navigation.navigate('Appointments')}>
+                <Text style={styles.link}>Xem tất cả</Text>
+              </TouchableOpacity>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.watchTitle}>{t('home.watch')}</Text>
-              {watchText !== '' && (
-                <Text style={[styles.watchStatus, { color: watchOn ? C.green : C.sub }]}>{watchText}</Text>
-              )}
-            </View>
-          </View>
-          <Text style={styles.note}>{t('home.watch.note')}</Text>
-        </View>
-
-        <View style={styles.grid}>
-          {TILES.map((tile) => (
-            <TouchableOpacity
-              key={tile.route}
-              accessibilityRole="button"
-              activeOpacity={0.78}
-              onPress={() => navigation.navigate(tile.route)}
-              style={styles.tile}
-            >
-              <View style={[styles.tileIcon, { backgroundColor: tile.bg }]}>
-                <Ionicons name={tile.icon} size={22} color={tile.color} />
+            {people.error || appointmentError ? (
+              <Text style={styles.subtitle}>Chưa tải được lịch khám. Bấm “Xem tất cả” để kiểm tra lại.</Text>
+            ) : people.loading || (patientId !== undefined && !appointments) ? (
+              <Text style={styles.subtitle}>Đang tải lịch khám…</Text>
+            ) : patientId === undefined ? (
+              <Text style={styles.subtitle}>Chưa tìm thấy hồ sơ.</Text>
+            ) : next ? (
+              <View style={styles.row}>
+                <View style={styles.calendar}><Ionicons name="calendar-outline" color="#6142CE" size={22} /></View>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={styles.title}>{/^(BS\.?|Bác sĩ)\s/i.test(next.doctorName) ? next.doctorName : 'BS. ' + next.doctorName}</Text>
+                  <Text style={styles.subtitle}>{weekdays[isoWeekday(datePart(next.start))]}, {dayMonth(datePart(next.start))} lúc {timePart(next.start)}</Text>
+                </View>
               </View>
-              <Text style={styles.tileLabel}>{t(tile.label)}</Text>
-            </TouchableOpacity>
-          ))}
+            ) : <Text style={styles.subtitle}>Chưa có lịch khám sắp tới.</Text>}
+          </Card>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <QuickActionButton icon="calendar-outline" iconColor={C.blue} iconBg={C.blueSoft}
+              label="Đặt lịch khám" onPress={() => navigation.navigate('BookAppointment')} />
+            <QuickActionButton icon="heart-outline" iconColor={C.green} iconBg={C.greenSoft}
+              label="Đặt dịch vụ" onPress={() => navigation.navigate('RequestCareTask')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <QuickActionButton
+              icon="pulse"
+              iconColor={C.red}
+              iconBg={C.redSoft}
+              label="Chỉ số sức khoẻ"
+              onPress={() => navigation.navigate('Health')}
+            />
+            <QuickActionButton
+              icon="warning-outline"
+              iconColor={C.amber}
+              iconBg="#FEF3C7"
+              label="Lịch sử SOS"
+              onPress={() => navigation.navigate('FallHistory')}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <MetricCard
+              icon="pulse"
+              title="Nhịp tim"
+              unit="bpm"
+              m={d?.heartRate}
+              color={C.red}
+              measuring={isMeasuring}
+            />
+            <MetricCard
+              icon="water-outline"
+              title="SpO₂"
+              unit="%"
+              m={d?.spo2}
+              color={C.green}
+              measuring={isMeasuring}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <FallCard d={d} />
+            <AccelCard d={d} />
+          </View>
+
+          <RecentHeartRateSection samples={samples1m} />
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <QuickActionButton icon="create-outline" iconColor={C.blue} iconBg={C.blueSoft}
+              label="Báo triệu chứng" onPress={() => navigation.navigate('SymptomReport')} />
+            <QuickActionButton icon="chatbubbles-outline" iconColor={C.green} iconBg={C.greenSoft}
+              label="Phản hồi bác sĩ" onPress={() => navigation.navigate('SymptomHistory')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <QuickActionButton icon="people-outline" iconColor={C.blue} iconBg={C.blueSoft}
+              label="Người thân" onPress={() => navigation.navigate('FamilyLinks')} />
+          </View>
+
         </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-  },
-  greeting: { color: '#fff', fontSize: 19, fontWeight: '800', lineHeight: 26 },
-  date: { color: '#D6E3FF', fontSize: 14, fontWeight: '500', marginTop: 2 },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -6 },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: C.text },
-  link: { color: C.blue, fontWeight: '700', fontSize: 14 },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: C.line, gap: 10 },
-  empty: { color: C.sub, fontSize: 14 },
-  watchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  watchIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: C.blueSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  watchTitle: { fontSize: 16, fontWeight: '700', color: C.text },
-  watchStatus: { fontSize: 14, fontWeight: '600', marginTop: 2 },
-  note: { fontSize: 13, lineHeight: 19, color: C.sub },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: {
-    width: '47.8%',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: C.line,
-    padding: 14,
-    gap: 10,
-    minHeight: 96,
-    justifyContent: 'space-between',
-  },
-  tileIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tileLabel: { fontSize: 14.5, fontWeight: '700', color: C.text },
+  header: { backgroundColor: C.blue, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 56 },
+  greeting: { color: 'white', fontSize: 18, fontWeight: '700' },
+  date: { fontSize: 14, color: '#F0F6FF' },
+  dot: { position: 'absolute', right: 10, top: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF5050', borderWidth: 1, borderColor: C.blue },
+  content: { marginTop: -40, paddingHorizontal: 14, paddingBottom: 24, gap: 12 },
+  appointment: { paddingTop: 4, paddingHorizontal: 14, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { fontSize: 17, fontWeight: '700', color: C.text },
+  subtitle: { fontSize: 15, color: '#465775' },
+  action: { minHeight: 44, justifyContent: 'center' },
+  link: { color: '#174CB0', fontSize: 15, fontWeight: '700' },
+  calendar: { padding: 11, backgroundColor: '#EEEAFE', borderRadius: 12 },
+  overlay: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: '#14213D66' },
+  panel: { maxHeight: '78%', padding: 18, backgroundColor: 'white', borderRadius: 16 },
+  message: { gap: 5, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line },
 });

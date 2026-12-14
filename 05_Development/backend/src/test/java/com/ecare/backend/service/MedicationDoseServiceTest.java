@@ -14,6 +14,7 @@ import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
 import com.ecare.backend.repository.NursingCareOrderRepository;
 import com.ecare.backend.repository.PatientRepository;
+import com.ecare.backend.repository.PrescriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class MedicationDoseServiceTest {
@@ -53,15 +55,20 @@ class MedicationDoseServiceTest {
     private AppointmentRepository appointmentRepository;
     @Mock
     private AuditLogService auditLogService;
+    @Mock
+    private PrescriptionRepository prescriptionRepository;
 
     private MedicationDoseService medicationDoseService;
 
     @BeforeEach
     void setUp() {
+        lenient().when(medicationDoseRepository.findPrescriptionIdByDoseId(1001L)).thenReturn(Optional.of(55));
+        lenient().when(prescriptionRepository.findByIdForUpdate(55))
+                .thenReturn(Optional.of(Prescription.builder().prescriptionId(55).build()));
         PatientAccessService accessService = new PatientAccessService(
                 patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicationDoseService = new MedicationDoseService(
-                medicationDoseRepository, nursingCareOrderRepository, accessService, auditLogService);
+                medicationDoseRepository, nursingCareOrderRepository, accessService, auditLogService, prescriptionRepository);
     }
 
     @Test
@@ -78,7 +85,7 @@ class MedicationDoseServiceTest {
         assertThat(res.getStatus()).isEqualTo("Taken");
         assertThat(res.getConfirmedBy()).isEqualTo(101);
         assertThat(res.getConfirmedAt()).isNotNull();
-        verify(auditLogService).record(
+        verify(auditLogService).recordInTransaction(
                 eq(101), eq("CONFIRM_MEDICATION_DOSE"), eq("MedicationDose"), eq(1001L), anyString(), eq("127.0.0.1"));
     }
 

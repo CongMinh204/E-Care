@@ -21,6 +21,7 @@ public class PrescriptionResponse {
     private Integer appointmentId;
     private String diagnosis;
     private LocalDate startDate;
+    private boolean startDateEditable;
     private LocalDate endDate;
     private String notes;
     private String status;

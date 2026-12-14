@@ -1,734 +1,287 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { fetchMedicalRecord } from '../api/doctor/medicalRecord'
-import {
-  createPrescription,
-  fetchMedicationAdherence,
-  fetchMedicines,
-  fetchPrescriptions,
-  stopPrescription,
-  updatePrescription,
-} from '../api/doctor/prescription'
+import { fetchMedicationAdherence, fetchPrescriptions, stopPrescription } from '../api/doctor/prescription'
 import { errorMessage, useI18n } from '../i18n/context'
-import type {
-  AppointmentSummary,
-  MedicationAdherence,
-  MedicineOption,
-  Prescription,
-  PrescriptionItem,
-  PrescriptionItemRequest,
-} from '../types/clinical'
-import { Chip } from './DoctorUi'
+import type { AppointmentSummary, MedicationAdherence, Prescription } from '../types/clinical'
 import { getPrescriptionErrorMessage } from './clinicalErrors'
-import { currentPrescriptionItems, toItemRequest } from './prescriptionItems'
+import { IconCheck } from './DoctorUi'
+import { formatClinicDate } from './patientList'
+import { PrescriptionDetailsDialog } from './PrescriptionDetailsDialog'
+import { PrescriptionEditDialog } from './PrescriptionEditDialog'
+import { currentPrescriptionItems } from './prescriptionItems'
+import { PrescriptionMedicines } from './PrescriptionMedicines'
+import { getAdherenceRange, splitPrescriptions } from './prescriptionView'
+import type { AdherencePeriod } from './prescriptionView'
 
 interface Props {
   patientId: string
 }
 
-const DOSE_SLOTS = [
-  { key: 'morning', label: 'Sáng', time: '07:30' },
-  { key: 'noon', label: 'Trưa', time: '12:00' },
-  { key: 'afternoon', label: 'Chiều', time: '17:00' },
-  { key: 'evening', label: 'Tối', time: '19:30' },
-] as const
-
-function padQty(n: number) {
-  if (!Number.isInteger(n)) return String(Number(n.toFixed(1)))
-  return n > 0 && n < 10 ? `0${n}` : String(n)
+function PrescriptionState({ status }: { status: string }) {
+  const label = status === 'Active' ? 'Đang dùng' : status === 'Completed' ? 'Đã hoàn thành'
+    : status === 'Cancelled' ? 'Đã dừng' : status
+  return <span className={`dr-rx-badge dr-rx-badge--${status.toLowerCase()}`}>{label}</span>
 }
 
-function calcTotalQuantity(item: PrescriptionItem): string {
-  const rawDosage = Number(item.dosage.trim().replace(',', '.'))
-  const perDose = Number.isFinite(rawDosage) && rawDosage > 0 && rawDosage <= 20 ? rawDosage : 1
-  return padQty(perDose * item.frequencyPerDay * item.durationDays)
+function AppointmentLink({ id, appointments }: { id: number; appointments: AppointmentSummary[] }) {
+  const appointment = appointments.find(row => row.appointmentId === id)
+  return <Link className="dr-rx-visit" to={`/doctor/appointments/${id}`}>
+    Buổi khám {appointment ? formatClinicDate(appointment.scheduledStart) : `#${id}`} ↗
+  </Link>
 }
 
-function slotsFromScheduleTimes(scheduleTimes: string, frequencyPerDay: number): string[] {
-  const raw = scheduleTimes.split(',').map((s) => s.trim())
-  const matched = DOSE_SLOTS.filter((slot) => raw.includes(slot.time)).map((s) => s.key)
-  if (matched.length > 0) return matched
-  return DOSE_SLOTS.slice(0, Math.min(Math.max(1, frequencyPerDay), DOSE_SLOTS.length)).map((s) => s.key)
-}
-
-function formatDate(isoDate: string) {
-  const parts = isoDate.split('-')
-  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate
-}
-
-function apptStatusLabel(status: string) {
-  if (status === 'Completed') return 'Đã khám'
-  if (status === 'Booked') return 'Đã đặt'
-  if (status === 'CheckedIn') return 'Đã check-in'
-  return status
-}
-
-function statusChip(status: string) {
-  if (status === 'Active') return <Chip tone="green">Đang dùng</Chip>
-  if (status === 'Completed') return <Chip tone="blue">Hoàn thành</Chip>
-  return <Chip tone="grey">Đã dừng</Chip>
-}
-
-/** Doctor prescription & medication adherence tab (UC-18, UC-19, UC-22). */
+/** Keep patient-scoped requests, dialogs and drafts isolated when the route changes. */
 export default function PrescriptionTab({ patientId }: Props) {
+  return <PrescriptionContent key={patientId} patientId={patientId} />
+}
+
+function PrescriptionContent({ patientId }: Props) {
   const { t } = useI18n()
-
+  const listVersion = useRef(0)
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
-  const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [adherence, setAdherence] = useState<MedicationAdherence | null>(null)
+  const [listLoading, setListLoading] = useState(true)
+  const [listError, setListError] = useState<unknown>(null)
+  const [listRetry, setListRetry] = useState(0)
   const [appointments, setAppointments] = useState<AppointmentSummary[]>([])
-  const [medicines, setMedicines] = useState<MedicineOption[]>([])
-
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [appointmentError, setAppointmentError] = useState<unknown>(null)
+  const [appointmentRetry, setAppointmentRetry] = useState(0)
+  const [expanded, setExpanded] = useState<Set<number> | null>(null)
+  const [period, setPeriod] = useState<AdherencePeriod>('30d')
+  const [statsRetry, setStatsRetry] = useState(0)
+  const [stats, setStats] = useState<{ key: string; data?: MedicationAdherence; error?: unknown } | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [viewing, setViewing] = useState<number | null>(null)
+  const [stopping, setStopping] = useState<Prescription | null>(null)
   const [success, setSuccess] = useState('')
-
-  // Mode: 'append' adds/edits a medicine on the selected Active prescription; 'new' creates a new prescription
-  const [mode, setMode] = useState<'append' | 'new'>('append')
-  const [editingItemId, setEditingItemId] = useState<number | null>(null)
-  const [selectedEndDate, setSelectedEndDate] = useState('')
-
-  // New prescription header fields (only used when mode === 'new')
-  const [appointmentId, setAppointmentId] = useState('')
-  const [diagnosis, setDiagnosis] = useState('')
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [endDate, setEndDate] = useState('')
-
-  // Medicine item fields
-  const [medicineName, setMedicineName] = useState('')
-  const [selectedMedicineId, setSelectedMedicineId] = useState<number | null>(null)
-  const [showMedMenu, setShowMedMenu] = useState(false)
-  const [activeMedIdx, setActiveMedIdx] = useState(0)
-  const [dosage, setDosage] = useState('1')
-  const [unit, setUnit] = useState('Viên')
-  const [selectedSlots, setSelectedSlots] = useState<string[]>(['morning'])
-  const [durationDays, setDurationDays] = useState('30')
-  const [instructions, setInstructions] = useState('')
+  const [today] = useState(() => getAdherenceRange('7d', new Date()).to.slice(0, 10))
+  const statsKey = `${period}:${statsRetry}`
 
   useEffect(() => {
-    Promise.all([
-      fetchPrescriptions(patientId),
-      fetchMedicationAdherence(patientId),
-      fetchMedicalRecord(patientId).catch((err) => {
-        if (err instanceof ApiError && err.status === 404) return null
-        throw err
-      }),
-      fetchMedicines().catch(() => [] as MedicineOption[]),
-    ])
-      .then(([rxList, adh, record, medList]) => {
-        setPrescriptions(rxList)
-        setAdherence(adh)
-        setMedicines(medList)
-        const eligible = (record ? record.appointments : []).filter((a) => a.status !== 'Cancelled')
-        setAppointments(eligible)
+    let active = true
+    const version = ++listVersion.current
+    fetchPrescriptions(patientId).then(data => {
+      if (!active || version !== listVersion.current) return
+      setPrescriptions(data)
+      setListError(null)
+      setExpanded(previous => previous ?? new Set(splitPrescriptions(data).active.slice(0, 1).map(row => row.prescriptionId)))
+    }).catch(err => {
+      if (active && version === listVersion.current) setListError(err)
+    }).finally(() => {
+      if (active && version === listVersion.current) setListLoading(false)
+    })
+    return () => { active = false }
+  }, [patientId, listRetry])
 
-        const activeRx = rxList.find((r) => r.status === 'Active') ?? rxList[0] ?? null
-        setSelectedId(activeRx ? activeRx.prescriptionId : null)
-        setSelectedEndDate(activeRx?.endDate ?? '')
-        setMode(activeRx && activeRx.status === 'Active' ? 'append' : 'new')
-        setEditingItemId(null)
+  useEffect(() => {
+    let active = true
+    const range = getAdherenceRange(period, new Date())
+    fetchMedicationAdherence(patientId, range.from, range.to, range.allTime)
+      .then(data => { if (active) setStats({ key: statsKey, data }) })
+      .catch(error => { if (active) setStats({ key: statsKey, error }) })
+    return () => { active = false }
+  }, [patientId, period, statsKey])
 
-        const defaultAppt = eligible.find((a) => a.status === 'Completed') ?? eligible[0]
-        if (defaultAppt) {
-          setAppointmentId(String(defaultAppt.appointmentId))
-        }
-        setError('')
-      })
-      .catch((err) => {
-        setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
-      })
-      .finally(() => {
-        setLoading(false)
-      })
-  }, [patientId, t])
+  useEffect(() => {
+    let active = true
+    fetchMedicalRecord(patientId).then(data => {
+      if (active) { setAppointments(data.appointments); setAppointmentError(null) }
+    }).catch(err => {
+      if (!active) return
+      setAppointmentError(err instanceof ApiError && err.status === 404 ? null : err)
+    })
+    return () => { active = false }
+  }, [patientId, appointmentRetry])
 
-  const selectedRx = prescriptions.find((p) => p.prescriptionId === selectedId) ?? null
-  const currentItems = currentPrescriptionItems(selectedRx?.items ?? [])
-  const historicalItems = (selectedRx?.items ?? []).filter((item) => item.current === false)
-
-  function clearMedicineForm() {
-    setEditingItemId(null)
-    setMedicineName('')
-    setSelectedMedicineId(null)
-    setDosage('1')
-    setUnit('Viên')
-    setSelectedSlots(['morning'])
-    setDurationDays('30')
-    setInstructions('')
+  function applyPrescription(updated: Prescription) {
+    listVersion.current++
+    setPrescriptions(previous => previous.map(row => row.prescriptionId === updated.prescriptionId ? updated : row))
+    setListRetry(value => value + 1)
+    setStatsRetry(value => value + 1)
   }
 
-  // Open edit mode for an existing medicine item on the active prescription
-  function startEditItem(item: PrescriptionItem) {
-    setMode('append')
-    setEditingItemId(item.itemId)
-    setMedicineName(item.medicineName)
-    const catalogItem = medicines.find((medicine) => medicine.medicineId === item.medicineId)
-    setSelectedMedicineId(catalogItem?.medicineId ?? null)
-    if (catalogItem) setMedicineName(catalogItem.displayName)
-    setDosage(item.dosage)
-    setUnit(item.unit)
-    setSelectedSlots(slotsFromScheduleTimes(item.scheduleTimes, item.frequencyPerDay))
-    setDurationDays(String(item.durationDays))
-    setInstructions(item.instructions ?? '')
-    setError('')
-    setSuccess('')
-  }
+  const { active, history } = splitPrescriptions(prescriptions)
+  const currentStats = stats?.key === statsKey ? stats : null
+  const adherence = currentStats?.data
+  const hasCompletedDoses = Boolean(adherence && adherence.takenDoses + adherence.missedDoses > 0)
 
-  // Toggle morning/noon/afternoon/evening dose time slot
-  function toggleSlot(key: string) {
-    setSelectedSlots((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    )
-  }
-
-  async function refreshAdherence() {
-    try {
-      const adh = await fetchMedicationAdherence(patientId)
-      setAdherence(adh)
-    } catch {
-      // ignore adherence refresh error
-    }
-  }
-
-  // Submit handler: create new prescription, append medicine, or update edited item
-  async function handleAddMedicine(e: FormEvent) {
-    e.preventDefault()
-    setError('')
-    setSuccess('')
-
-    const cleanName = medicineName.trim()
-    const cleanDosage = dosage.trim()
-    const cleanUnit = unit.trim() || 'Viên'
-    const activeSlots = DOSE_SLOTS.filter((s) => selectedSlots.includes(s.key))
-    const cleanTimes = activeSlots.map((s) => s.time).join(',')
-    const cleanInstructions = instructions.trim()
-
-    if (cleanName === '') {
-      setError('Vui lòng chọn thuốc từ danh mục.')
-      return
-    }
-    if (!matchedMedicine) {
-      setError('Vui lòng chọn thuốc hợp lệ từ danh mục.')
-      return
-    }
-    if (cleanDosage === '') {
-      setError('Vui lòng nhập liều dùng.')
-      return
-    }
-    if (!/\p{L}/u.test(cleanUnit)) {
-      setError('Đơn vị tính phải chứa chữ cái hợp lệ (VD: Viên, Ống, Tuýp).')
-      return
-    }
-    if (activeSlots.length === 0) {
-      setError('Vui lòng chọn ít nhất một thời điểm uống thuốc.')
-      return
-    }
-    if (cleanInstructions === '') {
-      setError('Vui lòng nhập hướng dẫn sử dụng thuốc.')
-      return
-    }
-    if (cleanInstructions.length > 2000) {
-      setError('Hướng dẫn sử dụng không được vượt quá 2000 ký tự.')
-      return
-    }
-    if (!/\p{L}/u.test(cleanInstructions)) {
-      setError('Hướng dẫn sử dụng phải chứa chữ cái hợp lệ.')
-      return
-    }
-
-    const parsedDays = Number(durationDays)
-    if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 90) {
-      setError('Số ngày dùng phải nằm trong khoảng 1 – 90 ngày (theo Thông tư 26/2025/TT-BYT).')
-      return
-    }
-
-    // The backend checks overlap with other prescriptions; only check the current draft here.
-    const duplicateInDraft = mode === 'append' && currentItems.some(
-      (item) => item.itemId !== editingItemId
-        && item.medicineId === matchedMedicine.medicineId,
-    )
-    if (duplicateInDraft) {
-      setError(`Thuốc "${cleanName}" đã có trong đơn này.`)
-      return
-    }
-
-    const newItem: PrescriptionItemRequest = {
-      medicineId: matchedMedicine.medicineId,
-      medicineName: cleanName,
-      dosage: cleanDosage,
-      unit: cleanUnit,
-      frequencyPerDay: activeSlots.length,
-      scheduleTimes: cleanTimes,
-      durationDays: parsedDays,
-      instructions: cleanInstructions,
-    }
-
-    setSaving(true)
-
-    try {
-      if (mode === 'append' && selectedRx && selectedRx.status === 'Active') {
-        const nextItems: PrescriptionItemRequest[] = editingItemId
-          ? currentItems.map((item) => (item.itemId === editingItemId ? newItem : toItemRequest(item)))
-          : [...currentItems.map((item) => toItemRequest(item)), newItem]
-
-        const updated = await updatePrescription(selectedRx.prescriptionId, {
-          diagnosis: selectedRx.diagnosis,
-          startDate: selectedRx.startDate,
-          endDate: selectedEndDate || null,
-          notes: selectedRx.notes,
-          items: nextItems,
-        })
-        setPrescriptions(prescriptions.map((p) => (p.prescriptionId === updated.prescriptionId ? updated : p)))
-        setSuccess(editingItemId ? 'Đã cập nhật thuốc trong đơn.' : 'Đã thêm thuốc vào đơn đang dùng.')
-      } else {
-        if (appointmentId.trim() === '') {
-          setError('Vui lòng chọn hoặc nhập mã buổi khám.')
-          setSaving(false)
-          return
-        }
-        const created = await createPrescription({
-          patientId: Number(patientId),
-          appointmentId: Number(appointmentId),
-          diagnosis: diagnosis.trim() || null,
-          startDate,
-          endDate: endDate || null,
-          notes: null,
-          items: [newItem],
-        })
-        setPrescriptions([created, ...prescriptions])
-        setSelectedId(created.prescriptionId)
-        setSelectedEndDate(created.endDate ?? '')
-        setMode('append')
-        setSuccess('Đã tạo đơn thuốc mới và sinh lịch uống thuốc.')
-      }
-
-      clearMedicineForm()
-      await refreshAdherence()
-    } catch (err) {
-      setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // Remove a single medicine from the active prescription (UC-19)
-  async function handleRemoveItem(itemToRemove: PrescriptionItem) {
-    if (!selectedRx || selectedRx.status !== 'Active') return
-    setError('')
-    setSuccess('')
-
-    if (currentItems.length <= 1) {
-      setError('Đơn thuốc phải có ít nhất 1 thuốc. Hãy bấm "Dừng đơn" nếu muốn hủy toàn bộ đơn này.')
-      return
-    }
-
-    setSaving(true)
-    try {
-      const remaining = currentItems
-        .filter((item) => item.itemId !== itemToRemove.itemId)
-        .map((item) => toItemRequest(item))
-      const updated = await updatePrescription(selectedRx.prescriptionId, {
-        diagnosis: selectedRx.diagnosis,
-        startDate: selectedRx.startDate,
-        endDate: selectedEndDate || null,
-        notes: selectedRx.notes,
-        items: remaining,
-      })
-      setPrescriptions(prescriptions.map((p) => (p.prescriptionId === updated.prescriptionId ? updated : p)))
-      if (editingItemId === itemToRemove.itemId) {
-        clearMedicineForm()
-      }
-      setSuccess(`Đã bỏ thuốc "${itemToRemove.medicineName}" khỏi đơn.`)
-      await refreshAdherence()
-    } catch (err) {
-      setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // Stop the active prescription and cancel all future pending doses (UC-19)
-  async function handleStopPrescription(rx: Prescription) {
-    setError('')
-    setSuccess('')
-    try {
-      const stopped = await stopPrescription(rx.prescriptionId)
-      setPrescriptions(prescriptions.map((p) => (p.prescriptionId === stopped.prescriptionId ? stopped : p)))
-      clearMedicineForm()
-      setMode('new')
-      setSuccess('Đã dừng đơn thuốc và hủy các liều chưa uống trong tương lai.')
-      await refreshAdherence()
-    } catch (err) {
-      setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
-    }
-  }
-
-  if (loading) {
-    return <div className="dr-card dr-section">Đang tải đơn thuốc...</div>
-  }
-
-  const canEditSelected = Boolean(selectedRx && selectedRx.status === 'Active')
-  const matchedMedicine = medicines.find((m) => m.medicineId === selectedMedicineId) ?? null
-  const medQuery = medicineName.trim().toLowerCase()
-  const filteredMedicines = medicines
-    .filter(
-      (m) =>
-        medQuery === '' ||
-        m.displayName.toLowerCase().includes(medQuery) ||
-        m.innName.toLowerCase().includes(medQuery) ||
-        (m.brandName?.toLowerCase().includes(medQuery) ?? false),
-    )
-    .slice(0, 8)
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {error && <div role="alert" className="dr-card dr-section dr-msg dr-msg--err">{error}</div>}
-      {success && <div className="dr-card dr-section dr-msg dr-msg--ok">{success}</div>}
-
-      <div className="dr-cols dr-cols--rx">
-        {/* Left column: Selected prescription + history + adherence */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {selectedRx ? (
-            <div className="dr-card dr-section">
-              <div className="dr-section__head">
-                <h3>Đơn thuốc {formatDate(selectedRx.startDate)}</h3>
-                <div className="dr-actions">
-                  {statusChip(selectedRx.status)}
-                  {canEditSelected && (
-                    <button type="button" className="dr-btn dr-btn--danger" disabled={saving}
-                      onClick={() => handleStopPrescription(selectedRx)}>
-                      Dừng đơn
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="dr-table-wrap">
-                <table className="dr-table">
-                  <thead>
-                    <tr>
-                      <th>Thuốc điều trị &amp; Cách dùng</th>
-                      <th className="dr-table__right">Số lượng</th>
-                      {canEditSelected && <th className="dr-table__right">Thao tác</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentItems.map((item, idx) => (
-                      <tr key={item.itemId}>
-                        <td>
-                          <div><strong>{idx + 1}. {item.medicineName}</strong></div>
-                          <div style={{ fontSize: 13, color: 'var(--dr-sub)', marginTop: 4, lineHeight: 1.45 }}>
-                            {item.dosage} {item.unit}/lần · {padQty(item.frequencyPerDay)} lần/ngày ({item.scheduleTimes}) · {padQty(item.durationDays)} ngày
-                            {item.instructions?.trim() ? ` — ${item.instructions}` : ''}
-                          </div>
-                        </td>
-                        <td className="dr-table__right dr-nowrap">
-                          <strong>× {calcTotalQuantity(item)} {item.unit}</strong>
-                        </td>
-                        {canEditSelected && (
-                          <td className="dr-table__right dr-nowrap">
-                            <div style={{ display: 'inline-flex', gap: 6 }}>
-                              <button type="button" className="dr-btn dr-btn--soft dr-btn--sm" disabled={saving}
-                                onClick={() => startEditItem(item)}>
-                                Sửa
-                              </button>
-                              <button type="button" className="dr-btn dr-btn--soft dr-btn--sm" disabled={saving}
-                                onClick={() => handleRemoveItem(item)}>
-                                Bỏ
-                              </button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {historicalItems.length > 0 && (
-                <details>
-                  <summary>Thuốc đã thay thế hoặc bỏ ({historicalItems.length})</summary>
-                  <ul>
-                    {historicalItems.map((item) => (
-                      <li key={item.itemId}>{item.medicineName} — {item.dosage} {item.unit}/lần · {item.scheduleTimes} · {item.durationDays} ngày</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-
-              {(selectedRx.diagnosis || selectedRx.endDate) && (
-                <p className="dr-foot">
-                  {selectedRx.diagnosis && (
-                    <span className="dr-rx-diagnosis">Chẩn đoán: {selectedRx.diagnosis}.</span>
-                  )}
-                  {selectedRx.endDate ? `${selectedRx.diagnosis ? ' ' : ''}Hiệu lực đến ${formatDate(selectedRx.endDate)}.` : ''}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="dr-card dr-section dr-empty">
-              Bệnh nhân chưa có đơn thuốc nào. Tạo đơn mới ở khung bên phải.
-            </div>
-          )}
-
-          {/* Switch between prescriptions if more than 1 */}
-          {prescriptions.length > 1 && (
-            <div className="dr-card dr-section">
-              <h3>Các đơn thuốc ({prescriptions.length})</h3>
-              <div className="dr-filters">
-                {prescriptions.map((p) => (
-                  <button key={p.prescriptionId} type="button"
-                    className={`dr-pill ${p.prescriptionId === selectedId ? 'dr-pill--on' : ''}`}
-                    onClick={() => {
-                      setSelectedId(p.prescriptionId)
-                      setSelectedEndDate(p.endDate ?? '')
-                      clearMedicineForm()
-                      setEditingItemId(null)
-                      setMode(p.status === 'Active' ? 'append' : 'new')
-                    }}>
-                    #{p.prescriptionId} · {formatDate(p.startDate)} ({p.status === 'Active' ? 'Đang dùng' : 'Đã dừng'})
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Medication adherence summary (UC-22) */}
-          {adherence && (
-            <div className="dr-card dr-section">
-              <div className="dr-section__head">
-                <h3>Thống kê tuân thủ uống thuốc (30 ngày gần nhất)</h3>
-                <Chip tone={adherence.adherenceRate >= 80 ? 'green' : 'amber'}>
-                  {adherence.adherenceRate}% tuân thủ
-                </Chip>
-              </div>
-              <div className="dr-tiles">
-                <div className="dr-tile">
-                  <div><small>Tổng số liều</small><strong>{adherence.totalDoses}</strong></div>
-                </div>
-                <div className="dr-tile">
-                  <div><small>Đã uống (Taken)</small><strong style={{ color: '#16875a' }}>{adherence.takenDoses}</strong></div>
-                </div>
-                <div className="dr-tile">
-                  <div><small>Bỏ lỡ (Missed)</small><strong style={{ color: '#c0392b' }}>{adherence.missedDoses}</strong></div>
-                </div>
-                <div className="dr-tile">
-                  <div><small>Chờ uống (Pending)</small><strong>{adherence.pendingDoses}</strong></div>
-                </div>
-              </div>
-            </div>
-          )}
+  return <div className="dr-rx-page">
+    {success && <p className="dr-rx-success" role="status"><IconCheck />{success}</p>}
+    <section className="dr-card dr-rx-adherence" aria-labelledby="rx-adherence-title">
+      <div className="dr-rx-heading-row">
+        <h3 id="rx-adherence-title">Tuân thủ dùng thuốc</h3>
+        <div className="dr-rx-ranges" role="group" aria-label="Khoảng thời gian thống kê">
+          {([['7d', '7 ngày'], ['30d', '30 ngày'], ['all', 'Tất cả']] as const).map(([value, label]) =>
+            <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}>
+              {label}</button>)}
         </div>
-
-        {/* Right column: Add/Edit medicine or New prescription form */}
-        <form className="dr-card dr-section" onSubmit={handleAddMedicine} noValidate>
-          <div className="dr-section__head">
-            <h3>
-              {editingItemId
-                ? 'Sửa thuốc trong đơn'
-                : mode === 'append'
-                  ? 'Thêm thuốc vào đơn'
-                  : 'Kê đơn thuốc mới'}
-            </h3>
-            {canEditSelected && !editingItemId && (
-              <button type="button" className="dr-btn dr-btn--soft"
-                onClick={() => setMode(mode === 'append' ? 'new' : 'append')}>
-                {mode === 'append' ? '+ Đơn mới' : 'Thêm vào đơn hiện tại'}
-              </button>
-            )}
-          </div>
-
-          {mode === 'append' && selectedRx && (
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="rx-existing-end">Hiệu lực đến (nếu có)</label>
-              <input id="rx-existing-end" type="date" className="dr-input" value={selectedEndDate}
-                min={selectedRx.startDate} onChange={(event) => setSelectedEndDate(event.target.value)} />
-            </div>
-          )}
-
-          {mode === 'new' && !editingItemId && (
-            <>
-              <div className="dr-field">
-                <label className="dr-label" htmlFor="rx-appt">Buổi khám *</label>
-                {appointments.length > 0 ? (
-                  <select id="rx-appt" className="dr-input" value={appointmentId}
-                    onChange={(e) => setAppointmentId(e.target.value)} required>
-                    <option value="">Chọn buổi khám</option>
-                    {appointments.map((a) => (
-                      <option key={a.appointmentId} value={a.appointmentId}>
-                        #{a.appointmentId} · {formatDate(a.scheduledStart.slice(0, 10))} ({apptStatusLabel(a.status)})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input id="rx-appt" type="number" className="dr-input" value={appointmentId}
-                    onChange={(e) => setAppointmentId(e.target.value)} placeholder="Nhập mã buổi khám" required />
-                )}
-              </div>
-
-              <div className="dr-field">
-                <label className="dr-label" htmlFor="rx-diag">Chẩn đoán</label>
-                <input id="rx-diag" className="dr-input" value={diagnosis}
-                  onChange={(e) => setDiagnosis(e.target.value)} placeholder="VD: Tăng huyết áp, tiểu đường type 2" />
-              </div>
-
-              <div className="dr-form-grid">
-                <div className="dr-field">
-                  <label className="dr-label" htmlFor="rx-start">Ngày bắt đầu *</label>
-                  <input id="rx-start" type="date" className="dr-input" value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)} required />
-                </div>
-                <div className="dr-field">
-                  <label className="dr-label" htmlFor="rx-end">Hiệu lực đến</label>
-                  <input id="rx-end" type="date" className="dr-input" value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)} />
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Medicine name input with catalog autocomplete & keyboard navigation */}
-          <div className="dr-field dr-ac">
-            <label className="dr-label" htmlFor="rx-med">Tên thuốc *</label>
-            <input
-              id="rx-med"
-              className="dr-input"
-              autoComplete="off"
-              value={medicineName}
-              onFocus={() => {
-                setShowMedMenu(true)
-                setActiveMedIdx(0)
-              }}
-              onBlur={() => setShowMedMenu(false)}
-              onChange={(e) => {
-                setMedicineName(e.target.value)
-                setSelectedMedicineId(null)
-                setShowMedMenu(true)
-                setActiveMedIdx(0)
-              }}
-              // Keyboard navigation: ArrowDown/ArrowUp to move highlight, Enter to pick
-              onKeyDown={(e) => {
-                if (filteredMedicines.length === 0) return
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault()
-                  setShowMedMenu(true)
-                  setActiveMedIdx((i) => (i + 1) % filteredMedicines.length)
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault()
-                  setShowMedMenu(true)
-                  setActiveMedIdx((i) => (i - 1 + filteredMedicines.length) % filteredMedicines.length)
-                } else if (e.key === 'Enter' && showMedMenu) {
-                  const picked = filteredMedicines[Math.min(activeMedIdx, filteredMedicines.length - 1)]
-                  if (picked) {
-                    e.preventDefault()
-                    setMedicineName(picked.displayName)
-                    setSelectedMedicineId(picked.medicineId)
-                    setUnit(picked.defaultUnit)
-                    setShowMedMenu(false)
-                  }
-                }
-              }}
-              placeholder="VD: Paracetamol 500mg hoặc Paracetamol (Hapacol) 500mg"
-              required
-            />
-            {showMedMenu && (
-              <div className="dr-ac__menu">
-                {filteredMedicines.length > 0 ? (
-                  filteredMedicines.map((m, idx) => (
-                    <button
-                      key={m.medicineId}
-                      type="button"
-                      className={`dr-ac__item${idx === activeMedIdx ? ' dr-ac__item--on' : ''}`}
-                      onMouseEnter={() => setActiveMedIdx(idx)}
-                      // Use onMouseDown + preventDefault so clicking an option fires before input onBlur closes the menu
-                      onMouseDown={(e) => {
-                        e.preventDefault()
-                        setMedicineName(m.displayName)
-                        setSelectedMedicineId(m.medicineId)
-                        setUnit(m.defaultUnit)
-                        setShowMedMenu(false)
-                      }}
-                    >
-                      <strong>{m.displayName}</strong>
-                      <small>{m.route} · {m.defaultUnit}</small>
-                    </button>
-                  ))
-                ) : (
-                  <div className="dr-ac__item" style={{ cursor: 'default', color: 'var(--dr-sub)' }}>
-                    Không tìm thấy thuốc phù hợp trong danh mục.
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="dr-form-grid">
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="rx-dosage">Liều mỗi lần *</label>
-              <input id="rx-dosage" className="dr-input" value={dosage}
-                onChange={(e) => setDosage(e.target.value)} placeholder="VD: 1" required />
-            </div>
-            <div className="dr-field">
-              <label className="dr-label" htmlFor="rx-unit">Đơn vị *</label>
-              <input id="rx-unit" className="dr-input" value={unit} disabled readOnly />
-            </div>
-          </div>
-
-          <div className="dr-field">
-            <label className="dr-label" htmlFor="rx-days">Số ngày dùng (tối đa 90) *</label>
-            <input id="rx-days" type="number" min={1} max={90} className="dr-input" value={durationDays}
-              onChange={(e) => setDurationDays(e.target.value)} required />
-          </div>
-
-          <div className="dr-field">
-            <label className="dr-label">Thời điểm uống *</label>
-            <div className="dr-filters">
-              {DOSE_SLOTS.map((slot) => {
-                const on = selectedSlots.includes(slot.key)
-                return (
-                  <button
-                    key={slot.key}
-                    type="button"
-                    className={`dr-pill${on ? ' dr-pill--on' : ''}`}
-                    onClick={() => toggleSlot(slot.key)}
-                  >
-                    {on ? '✓ ' : ''}{slot.label} ({slot.time})
-                  </button>
-                )
-              })}
-            </div>
-            <p className="dr-foot">
-              {selectedSlots.length > 0
-                ? `${selectedSlots.length} lần/ngày · Nhắc lúc: ${DOSE_SLOTS.filter((s) => selectedSlots.includes(s.key)).map((s) => s.time).join(', ')}`
-                : 'Chọn ít nhất 1 buổi uống thuốc.'}
-            </p>
-          </div>
-
-          <div className="dr-field">
-            <label className="dr-label" htmlFor="rx-inst">Hướng dẫn *</label>
-            <input id="rx-inst" className="dr-input" value={instructions}
-              onChange={(e) => setInstructions(e.target.value)} placeholder="VD: Uống sau ăn sáng" required />
-          </div>
-
-          {editingItemId ? (
-            <div className="dr-actions">
-              <button type="submit" className="dr-btn" style={{ flex: 1, height: 42 }} disabled={saving}>
-                {saving ? 'Đang lưu...' : 'Cập nhật thuốc'}
-              </button>
-              <button type="button" className="dr-btn dr-btn--soft" style={{ height: 42 }}
-                disabled={saving} onClick={clearMedicineForm}>
-                Hủy
-              </button>
-            </div>
-          ) : (
-            <button type="submit" className="dr-btn dr-btn--block" disabled={saving}>
-              {saving ? 'Đang lưu...' : mode === 'append' ? '+ Thêm vào đơn' : '+ Tạo đơn thuốc'}
-            </button>
-          )}
-        </form>
       </div>
+      {!currentStats ? <p className="dr-rx-muted">Đang tải thống kê...</p> : currentStats.error ? (
+        <div className="dr-rx-error" role="alert">
+          <p>Không tải được thống kê. {errorMessage(t, currentStats.error)}</p>
+          <button type="button" className="dr-btn dr-btn--soft"
+            onClick={() => setStatsRetry(value => value + 1)}>Thử lại thống kê</button>
+        </div>
+      ) : adherence && <>
+        <p className="dr-rx-range-note">{formatClinicDate(adherence.from)} – {formatClinicDate(adherence.to)}
+          {' · Tính theo ngày dự kiến uống'}</p>
+        <div className="dr-rx-stats">
+          <div className="dr-rx-stat dr-rx-stat--rate"><small>Tỷ lệ tuân thủ</small>
+            <strong>{hasCompletedDoses ? `${adherence.adherenceRate}%` : '—'}</strong>
+            {!hasCompletedDoses && <small>Chưa có dữ liệu</small>}</div>
+          <div className="dr-rx-stat"><small>Tổng lượt dùng thuốc</small><strong>{adherence.totalDoses}</strong></div>
+          <div className="dr-rx-stat dr-rx-stat--taken"><small>Đã uống</small><strong>{adherence.takenDoses}</strong></div>
+          <div className="dr-rx-stat dr-rx-stat--missed"><small>Bỏ lỡ</small><strong>{adherence.missedDoses}</strong></div>
+          <div className="dr-rx-stat"><small>Chờ uống</small><strong>{adherence.pendingDoses}</strong></div>
+        </div>
+      </>}
+    </section>
+
+    {listLoading ? <p className="dr-card dr-section">Đang tải đơn thuốc...</p> : listError ? (
+      <div className="dr-card dr-section dr-rx-error" role="alert">
+        <p>Không tải được danh sách đơn thuốc. {errorMessage(t, listError)}</p>
+        <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
+          setListLoading(true); setListRetry(value => value + 1)
+        }}>Thử lại danh sách</button>
+      </div>
+    ) : <>
+      {appointmentError && <div className="dr-rx-metadata-error" role="status">
+        Chưa tải được ngày buổi khám; bạn vẫn có thể xem đơn theo mã buổi khám.
+        <button type="button" className="dr-link-btn" onClick={() => setAppointmentRetry(value => value + 1)}>
+          Thử lại ngày buổi khám</button>
+      </div>}
+      <section aria-labelledby="rx-active-title">
+        <div className="dr-rx-heading-row dr-rx-group-head">
+          <h3 id="rx-active-title">Các đơn đang dùng <span className="dr-rx-count">{active.length}</span></h3>
+          <span className="dr-rx-muted">Hiển thị theo từng đơn</span>
+        </div>
+        {active.length === 0 ? <div className="dr-card dr-empty">Không có đơn thuốc đang dùng.</div>
+          : active.map(prescription => {
+            const items = currentPrescriptionItems(prescription.items)
+            const open = expanded?.has(prescription.prescriptionId) ?? false
+            return <article className="dr-card dr-rx-card" key={prescription.prescriptionId}>
+              <div className="dr-rx-card-head">
+                <div><div className="dr-rx-card-title">
+                  <h4>Đơn #{prescription.prescriptionId}</h4><PrescriptionState status={prescription.status} />
+                </div><p className="dr-rx-muted">
+                  {prescription.diagnosis ? `${prescription.diagnosis} · ` : ''}
+                  Bắt đầu {formatClinicDate(prescription.startDate)}</p></div>
+                <div className="dr-rx-card-actions">
+                  <AppointmentLink id={prescription.appointmentId} appointments={appointments} />
+                  <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
+                    onClick={() => { setSuccess(''); setEditing(prescription.prescriptionId) }}>Sửa đơn</button>
+                  <button type="button" className="dr-btn dr-rx-stop dr-btn--sm"
+                    onClick={() => { setSuccess(''); setStopping(prescription) }}>Dừng đơn</button>
+                  <button type="button" className="dr-rx-toggle" aria-expanded={open}
+                    aria-controls={`rx-items-${prescription.prescriptionId}`}
+                    aria-label={`${open ? 'Thu gọn' : 'Mở danh sách thuốc'} đơn #${prescription.prescriptionId}`}
+                    onClick={() => setExpanded(previous => {
+                      const next = new Set(previous)
+                      if (next.has(prescription.prescriptionId)) next.delete(prescription.prescriptionId)
+                      else next.add(prescription.prescriptionId)
+                      return next
+                    })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg></button>
+                </div>
+              </div>
+              <div id={`rx-items-${prescription.prescriptionId}`} hidden={!open}>
+                <PrescriptionMedicines items={items} startDate={prescription.startDate} today={today} />
+                <div className="dr-rx-card-foot"><span>{prescription.doctorName || 'Chưa ghi nhận bác sĩ kê đơn'}</span></div>
+              </div>
+            </article>
+          })}
+      </section>
+      <section className="dr-card dr-rx-history" aria-labelledby="rx-history-title">
+        <div className="dr-rx-heading-row">
+          <h3 id="rx-history-title">Lịch sử đơn thuốc <span className="dr-rx-count">{history.length}</span></h3>
+          <span className="dr-rx-muted">Ngày bắt đầu mới nhất trước</span>
+        </div>
+        <div className="dr-table-wrap"><table className="dr-table">
+          <thead><tr><th>Đơn thuốc</th><th>Ngày bắt đầu</th><th>Buổi khám</th><th>Thuốc</th><th>Trạng thái</th><th></th></tr></thead>
+          <tbody>{history.map(prescription => <tr key={prescription.prescriptionId}>
+            <td><strong>#{prescription.prescriptionId}</strong></td>
+            <td>{formatClinicDate(prescription.startDate)}</td>
+            <td><AppointmentLink id={prescription.appointmentId} appointments={appointments} /></td>
+            <td>{currentPrescriptionItems(prescription.items).length}</td>
+            <td><PrescriptionState status={prescription.status} /></td>
+            <td><button type="button" className="dr-link-btn"
+              onClick={() => setViewing(prescription.prescriptionId)}>Xem chi tiết →</button></td>
+          </tr>)}
+            {history.length === 0 && <tr><td colSpan={6} className="dr-empty">Chưa có lịch sử đơn thuốc.</td></tr>}
+          </tbody>
+        </table></div>
+      </section>
+    </>}
+
+    {editing !== null && <PrescriptionEditDialog key={editing} patientId={patientId} prescriptionId={editing}
+      onClose={() => { setEditing(null); setListRetry(value => value + 1) }}
+      onSaved={updated => {
+        applyPrescription(updated); setEditing(null); setSuccess('Đã cập nhật đơn thuốc.')
+        setExpanded(previous => new Set(previous).add(updated.prescriptionId))
+      }} />}
+    {viewing !== null && <PrescriptionDetailsDialog key={viewing} patientId={patientId} prescriptionId={viewing}
+      appointments={appointments} onClose={() => setViewing(null)} />}
+    {stopping && <StopPrescriptionDialog key={stopping.prescriptionId} prescription={stopping}
+      onStart={() => { listVersion.current++ }} onClose={() => setStopping(null)}
+      onStopped={updated => {
+        applyPrescription(updated); setStopping(null)
+        setSuccess('Đã dừng đơn thuốc và hủy các cữ chờ uống trong tương lai.')
+      }} />}
+  </div>
+}
+
+function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped }: {
+  prescription: Prescription
+  onStart: () => void
+  onClose: () => void
+  onStopped: (prescription: Prescription) => void
+}) {
+  const { t } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const alive = useRef(true)
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    alive.current = true
+    const element = dialog.current
+    const opener = document.activeElement
+    element?.showModal()
+    return () => {
+      alive.current = false
+      element?.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [])
+
+  async function stop() {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError('')
+    onStart()
+    try {
+      const updated = await stopPrescription(prescription.prescriptionId)
+      if (alive.current) onStopped(updated)
+    } catch (err) {
+      if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
+    } finally {
+      pending.current = false
+      if (alive.current) setBusy(false)
+    }
+  }
+
+  return <dialog ref={dialog} className="dr-modal dr-rx-dialog dr-rx-stop-dialog" aria-labelledby="rx-stop-title"
+    onCancel={event => { event.preventDefault(); if (!pending.current) onClose() }}>
+    <div className="dr-rx-dialog-head"><h2 id="rx-stop-title">Dừng đơn #{prescription.prescriptionId}?</h2>
+      <button type="button" className="dr-modal__close" aria-label="Đóng xác nhận" disabled={busy} onClick={onClose}>×</button></div>
+    <p>Các cữ chờ uống trong tương lai của đơn này sẽ bị hủy. Các cữ đã uống và bỏ lỡ vẫn được giữ trong lịch sử.</p>
+    {error && <p role="alert" className="dr-rx-error">{error}</p>}
+    <div className="dr-rx-dialog-actions">
+      <button type="button" className="dr-btn dr-btn--soft" disabled={busy} onClick={onClose}>Quay lại</button>
+      <button type="button" className="dr-btn dr-btn--danger" disabled={busy} onClick={stop}>
+        {busy ? 'Đang dừng...' : 'Xác nhận dừng đơn'}</button>
     </div>
-  )
+  </dialog>
 }

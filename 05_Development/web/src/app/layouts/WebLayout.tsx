@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { fetchProfile } from '../../api/common/auth'
 import { initials } from '../../common/initials'
@@ -7,12 +7,15 @@ import { Icon } from '../../components/Icon'
 import { useI18n } from '../../i18n/context'
 import type { MessageKey } from '../../i18n/vi'
 import { useAuth } from '../auth-context'
+import { HeaderSearchContext } from '../header-search'
 import { MENUS, isWebRole } from '../menus'
 import '../../css/WebLayout.css'
 
 /** What a page gets from `useOutletContext`: sets a title that depends on loaded data (e.g. a doctor's name). */
 export interface HeaderContext {
   setHeaderTitle: (title: string) => void
+  /** Slot in the header where the doctor patient list puts its tools (null on other pages). */
+  patientTools: HTMLDivElement | null
 }
 
 /** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
@@ -20,6 +23,8 @@ export function WebLayout() {
   const { user, logout } = useAuth()
   const { t } = useI18n()
   const location = useLocation()
+  const isPatientList = location.pathname === '/doctor/patients'
+  const [patientTools, setPatientTools] = useState<HTMLDivElement | null>(null)
   const navigate = useNavigate()
   // Title set by the current page; only valid for the path it was set on.
   const [custom, setCustom] = useState<{ path: string; title: string } | null>(null)
@@ -44,6 +49,12 @@ export function WebLayout() {
       active = false
     }
   }, [isDoctor])
+  const [search, setSearch] = useState({ path: location.pathname, query: '' })
+  const query = search.path === location.pathname ? search.query : ''
+  const searchValue = useMemo(
+    () => ({ query, setQuery: (next: string) => setSearch({ path: location.pathname, query: next }) }),
+    [query, location.pathname],
+  )
 
   if (!user || !isWebRole(user.role)) return null
   const menu = MENUS[user.role]
@@ -152,16 +163,19 @@ export function WebLayout() {
             ) : (
               <>
                 <h1>{t(titleKey)}</h1>
-                {subtitleKey && <div className="layout-subtitle">{t(subtitleKey)}</div>}
+                {subtitleKey && !isPatientList && <div className="layout-subtitle">{t(subtitleKey)}</div>}
               </>
             )}
           </div>
           <div className="layout-header-tools">
+            {isPatientList && <div className="ag-tools" ref={setPatientTools} />}
             <NotificationBell />
           </div>
         </header>
         <main className="layout-content">
-          <Outlet context={{ setHeaderTitle } satisfies HeaderContext} />
+          <HeaderSearchContext.Provider value={searchValue}>
+            <Outlet context={{ setHeaderTitle, patientTools } satisfies HeaderContext} />
+          </HeaderSearchContext.Provider>
         </main>
       </div>
     </div>

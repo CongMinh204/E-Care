@@ -9,6 +9,7 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.MedicationDoseRepository;
 import com.ecare.backend.repository.NursingCareOrderRepository;
+import com.ecare.backend.repository.PrescriptionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ public class MedicationDoseService {
     private final NursingCareOrderRepository nursingCareOrderRepository;
     private final PatientAccessService patientAccessService;
     private final AuditLogService auditLogService;
+    private final PrescriptionRepository prescriptionRepository;
 
     @Transactional(readOnly = true)
     public List<MedicationDoseResponse> listDoses(CurrentActor actor, Integer patientId,
@@ -65,6 +67,11 @@ public class MedicationDoseService {
 
     @Transactional
     public MedicationDoseResponse confirmDose(CurrentActor actor, Long doseId) {
+        // Lock the course before loading the dose so a waiting request cannot use a stale Pending entity.
+        Integer prescriptionId = medicationDoseRepository.findPrescriptionIdByDoseId(doseId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medication dose not found"));
+        prescriptionRepository.findByIdForUpdate(prescriptionId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Prescription not found"));
         MedicationDose dose = medicationDoseRepository.findById(doseId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medication dose not found"));
 
@@ -81,7 +88,7 @@ public class MedicationDoseService {
 
         MedicationDose saved = medicationDoseRepository.save(dose);
 
-        auditLogService.record(
+        auditLogService.recordInTransaction(
                 actor.userId(),
                 "CONFIRM_MEDICATION_DOSE",
                 "MedicationDose",
@@ -95,12 +102,27 @@ public class MedicationDoseService {
     @Transactional(readOnly = true)
     public MedicationAdherenceResponse getAdherence(CurrentActor actor, Integer patientId,
             LocalDateTime from, LocalDateTime to) {
+        return getAdherence(actor, patientId, from, to, false);
+    }
+
+    @Transactional(readOnly = true)
+    public MedicationAdherenceResponse getAdherence(CurrentActor actor, Integer patientId,
+            LocalDateTime from, LocalDateTime to, boolean allTime) {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
         patientAccessService.requireCanViewPrescriptionsAndAdherence(actor, patient);
 
-        LocalDate today = LocalDate.now();
+        if (allTime && from != null) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "allTime must not be combined with from");
+        }
+        // Preserve existing callers' default range; the new all-time option uses clinic dates.
+        LocalDate today = allTime ? LocalDate.now(AppointmentService.CLINIC_ZONE) : LocalDate.now();
         LocalDateTime effectiveFrom = from != null ? from : today.minusDays(30).atStartOfDay();
         LocalDateTime effectiveTo = to != null ? to : today.atTime(LocalTime.of(23, 59, 59));
+        if (allTime) {
+            LocalDateTime earliest = medicationDoseRepository.findEarliestScheduledAt(patientId, effectiveTo);
+            effectiveFrom = earliest == null ? effectiveTo.toLocalDate().atStartOfDay()
+                    : earliest.toLocalDate().atStartOfDay();
+        }
         validateRange(effectiveFrom, effectiveTo);
 
         List<MedicationDose> doses = medicationDoseRepository
@@ -192,6 +214,7 @@ public class MedicationDoseService {
                 .prescriptionItemId(item == null ? null : item.getItemId())
                 .patientId(dose.getPatient().getPatientId())
                 .medicineName(item == null ? null : item.getMedicineName())
+                .viName(item == null ? null : item.getViName())
                 .dosage(item == null ? null : item.getDosage())
                 .unit(item == null ? null : item.getUnit())
                 .instructions(item == null ? null : item.getInstructions())

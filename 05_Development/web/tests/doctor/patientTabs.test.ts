@@ -5,6 +5,14 @@ import { PatientTabs } from '../../src/doctor/DoctorUi'
 import { PATIENT_TABS } from '../../src/doctor/doctorFormat'
 
 describe('patient appointment history navigation', () => {
+  it('replaces care-plan navigation with an independent threshold entry', () => {
+    const html = renderToStaticMarkup(createElement(PatientTabs, { active: 'thresholds' }))
+
+    expect(html).not.toContain('Kế hoạch')
+    expect(html.match(/>Ngưỡng cảnh báo<\/button>/g)).toHaveLength(1)
+    expect(html).toContain('class="dr-tab dr-tab--on">Ngưỡng cảnh báo</button>')
+  })
+
   it('places a dedicated history tab immediately after prescriptions', () => {
     const prescriptionIndex = PATIENT_TABS.findIndex((tab) => tab.key === 'rx')
 

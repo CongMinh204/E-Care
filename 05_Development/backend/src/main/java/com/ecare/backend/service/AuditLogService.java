@@ -47,11 +47,18 @@ public class AuditLogService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Integer actorUserId, String actionType, String targetEntity, Long targetId,
             String details, String ipAddress) {
-        LocalDateTime now = LocalDateTime.now();
-        if (actionType.startsWith(VIEW_PREFIX) && auditLogRepository.existsRecent(
-                actorUserId, actionType, targetEntity, targetId, now.minusMinutes(VIEW_REPEAT_MINUTES))) {
+        if (actionType.startsWith(VIEW_PREFIX) && auditLogRepository.existsRecent(actorUserId, actionType,
+                targetEntity, targetId, LocalDateTime.now().minusMinutes(VIEW_REPEAT_MINUTES))) {
             return;
         }
+        recordInTransaction(actorUserId, actionType, targetEntity, targetId, details, ipAddress);
+    }
+
+    /** Successful mutations must roll back their audit entry together with their data change. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordInTransaction(Integer actorUserId, String actionType, String targetEntity, Long targetId,
+                                    String details, String ipAddress) {
+        LocalDateTime now = LocalDateTime.now();
         AuditLog entry = new AuditLog();
         entry.setActorUserId(actorUserId);
         entry.setActionType(actionType);

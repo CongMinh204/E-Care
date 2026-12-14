@@ -103,7 +103,7 @@ public class AppointmentService {
                             .distinct()
                             .toList(); // already sorted by the query
                     return new BookablePatientResponse(p.getPatientId(), names.get(p.getUserId()),
-                            p.getDateOfBirth(), upcoming, MAX_UPCOMING, bookedDates);
+                            p.getDateOfBirth(), p.getGender(), upcoming, MAX_UPCOMING, bookedDates);
                 })
                 .toList();
     }

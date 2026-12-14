@@ -5,14 +5,16 @@ import { AppointmentListScreen } from '../elderly/AppointmentListScreen'
 import { BookAppointmentScreen } from '../elderly/BookAppointmentScreen'
 import { CareServicesScreen } from '../elderly/CareServicesScreen'
 import ElderlyHomeScreen from '../elderly/ElderlyHomeScreen'
+import { MedicationScreen } from '../elderly/MedicationScreen'
+import { PrescriptionScreen } from '../elderly/PrescriptionScreen'
 import FallHistoryScreen from '../elderly/FallHistoryScreen'
 import { FamilyLinksScreen } from '../elderly/FamilyLinksScreen'
 import HealthScreen from '../elderly/HealthScreen'
 import { RequestCareTaskScreen } from '../elderly/RequestCareTaskScreen'
 import SymptomHistoryScreen from '../elderly/SymptomHistoryScreen'
 import SymptomReportScreen from '../elderly/SymptomReportScreen'
-import { ComingSoonScreen } from '../components/ComingSoonScreen'
 import { EditProfileScreen } from '../common/EditProfileScreen'
+import { IncomingVideoCall } from '../elderly/IncomingVideoCall'
 import { NotificationsScreen } from '../common/NotificationsScreen'
 import { ProfileScreen } from '../common/ProfileScreen'
 import { useI18n } from '../i18n/context'
@@ -30,17 +32,17 @@ function ElderlyTabs() {
       <Tab.Screen
         name="Home"
         component={ElderlyHomeScreen}
-        options={{ title: t('tab.home'), headerShown: false, tabBarIcon: tabIcon('home-outline') }}
+        options={{ title: 'Trang chủ', headerShown: false, tabBarIcon: tabIcon('home-outline') }}
       />
       <Tab.Screen
         name="Medication"
-        component={ComingSoonScreen}
-        options={{ title: t('tab.medication'), tabBarIcon: tabIcon('medkit-outline') }}
+        component={MedicationScreen}
+        options={{ title: 'Lịch uống thuốc', tabBarLabel: 'Thuốc', tabBarIcon: tabIcon('medkit-outline') }}
       />
       <Tab.Screen
         name="Appointments"
         component={AppointmentListScreen}
-        options={{ title: t('appointment.listTitle'), tabBarLabel: t('tab.appointments'), tabBarIcon: tabIcon('calendar-outline') }}
+        options={{ title: 'Lịch khám', tabBarLabel: 'Lịch khám', tabBarIcon: tabIcon('calendar-outline') }}
       />
       <Tab.Screen
         name="Services"
@@ -55,8 +57,11 @@ function ElderlyTabs() {
 export function ElderlyNavigator() {
   const { t } = useI18n()
   return (
+    <>
+    <IncomingVideoCall />
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Prescriptions" component={PrescriptionScreen} options={{ title: 'Đơn thuốc' }} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
       <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile.title') }} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('profile.editTitle') }} />
@@ -73,5 +78,6 @@ export function ElderlyNavigator() {
       <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ title: 'Triệu chứng và phản hồi' }} />
       <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ title: 'Báo triệu chứng' }} />
     </Stack.Navigator>
+    </>
   )
 }

@@ -26,7 +26,8 @@ function Chip({ text, fg, bg }: { text: string; fg: string; bg: string }) {
 }
 
 const icon = (t: string) =>
-  t === 'SPO2_LOW' ? 'water-outline' : t === 'HEART_RATE_HIGH' ? 'pulse' : 'warning-outline';
+  t === 'SPO2_LOW' || t === 'SPO2' ? 'water-outline'
+    : t === 'HEART_RATE_HIGH' || t === 'HEART_RATE' ? 'pulse' : 'warning-outline';
 
 export default function AlertsScreen() {
   const { t } = useI18n();

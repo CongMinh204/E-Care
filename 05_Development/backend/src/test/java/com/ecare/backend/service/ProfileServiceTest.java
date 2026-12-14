@@ -26,6 +26,7 @@ import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.FamilyMemberRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.StaffRepository;
+import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.AuthenticatedUser;
 import java.time.LocalDate;
@@ -109,6 +110,21 @@ class ProfileServiceTest {
         verify(userRepository).save(staff);
         verify(auditLogService).record(eq(2), eq(AuditLogService.PROFILE_UPDATE), eq("User"), eq(2L),
                 anyString(), eq(IP));
+    }
+
+    @Test
+    void elderlyProfileUpdateKeepsBothCccdAndGender() {
+        User user = account(6, UserRole.ELDERLY);
+        user.setCccd("012345678901");
+        Patient patient = new Patient();
+        patient.setGender("Female");
+        when(userRepository.findById(6)).thenReturn(Optional.of(user));
+        when(patientRepository.findByUserId(6)).thenReturn(Optional.of(patient));
+
+        var response = service.updateProfile(principal(user), new UpdateProfileRequest("New", null), IP);
+
+        assertThat(response.user().cccd()).isEqualTo("012345678901");
+        assertThat(response.user().gender()).isEqualTo("Female");
     }
 
     @Test

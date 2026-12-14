@@ -50,6 +50,23 @@ export interface AppointmentSummary {
   findings: string | null
   conclusion: string | null
   suggestedReexamDate: string | null
+  checkInTime?: string | null
+}
+
+export interface LatestCompletedVisit {
+  appointmentId: number
+  doctorId: number
+  doctorName: string
+  specialty: string
+  scheduledStart: string
+  checkInTime?: string | null
+  reason?: string | null
+  symptoms?: string | null
+  findings?: string | null
+  diagnosis?: string | null
+  conclusion?: string | null
+  advice?: string | null
+  suggestedReexamDate?: string | null
 }
 
 export interface MedicalRecord {
@@ -63,6 +80,14 @@ export interface MedicalRecord {
   updatedBy: number | null
   chronicConditions: ChronicCondition[]
   appointments: AppointmentSummary[]
+  latestCompletedVisit?: LatestCompletedVisit | null
+}
+
+export interface LatestVitals {
+  patientId: number
+  heartRate?: number | null
+  spo2?: number | null
+  measuredAt: string
 }
 
 export interface UpdateMedicalRecordRequest {
@@ -116,6 +141,7 @@ export interface UpdateCarePlanRequest {
 }
 
 export interface PrescriptionItemRequest {
+  itemId?: number
   medicineId: number
   medicineName: string
   dosage: string
@@ -165,6 +191,7 @@ export interface Prescription {
   appointmentId: number
   diagnosis: string | null
   startDate: string
+  startDateEditable?: boolean
   endDate: string | null
   notes: string | null
   status: 'Active' | 'Completed' | 'Cancelled' | string

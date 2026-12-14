@@ -1,5 +1,6 @@
 package com.ecare.backend.service;
 
+import com.ecare.backend.controller.AppointmentController;
 import com.ecare.backend.dto.appointment.AppointmentResponse;
 import com.ecare.backend.dto.appointment.CreateAppointmentRequest;
 import com.ecare.backend.dto.appointment.DaySlotsResponse;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -80,6 +82,29 @@ class AppointmentServiceTest {
         patient.setPatientId(PATIENT_ID);
         patient.setUserId(ELDERLY_USER_ID);
         day = LocalDate.now(AppointmentService.CLINIC_ZONE).plusDays(3);
+    }
+
+    @Test
+    void familyPatientResponseIncludesGenderFromLinkedPatient() {
+        var family = new AuthenticatedUser(9, "Family", UserRole.FAMILY_MEMBER);
+        User account = new User();
+        account.setUserId(ELDERLY_USER_ID);
+        account.setFullName("Test Patient");
+        patient.setGender("Female");
+        patient.setDateOfBirth(LocalDate.of(1952, 4, 12));
+        when(familyLinkRepository.findAcceptedPatients(family.userId())).thenReturn(List.of(patient));
+        when(userRepository.findAllById(List.of(ELDERLY_USER_ID))).thenReturn(List.of(account));
+
+        var response = new AppointmentController(service, org.mockito.Mockito.mock(AppointmentCancelService.class),
+                org.mockito.Mockito.mock(VisitResultPdfService.class)).bookablePatients(family);
+        var payload = JsonMapper.builder().build().valueToTree(response.getBody()).path("payload");
+        assertThat(payload.size()).isEqualTo(1);
+        assertThat(payload.get(0).path("patientId").asInt()).isEqualTo(PATIENT_ID);
+        assertThat(payload.get(0).path("fullName").asString()).isEqualTo("Test Patient");
+        assertThat(payload.get(0).path("gender").asString()).isEqualTo("Female");
+        assertThat(payload.get(0).path("upcomingCount").asInt()).isZero();
+        assertThat(payload.get(0).path("maxUpcoming").asInt()).isPositive();
+        assertThat(payload.get(0).path("bookedDates").isArray()).isTrue();
     }
 
     @Test

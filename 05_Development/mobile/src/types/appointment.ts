@@ -2,6 +2,7 @@
 // Date-times are the center's local time without a zone, e.g. "2026-12-14T09:30:00".
 
 export interface BookablePatient {
+  gender?: string | null
   patientId: number
   fullName: string
   /** yyyy-MM-dd */

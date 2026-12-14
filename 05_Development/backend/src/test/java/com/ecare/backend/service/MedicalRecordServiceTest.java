@@ -8,6 +8,7 @@ import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
 import com.ecare.backend.entity.ChronicCondition;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
+import com.ecare.backend.entity.VitalReading;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
@@ -16,6 +17,7 @@ import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicalRecordRepository;
 import com.ecare.backend.repository.PatientRepository;
+import com.ecare.backend.repository.VitalReadingRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +56,8 @@ class MedicalRecordServiceTest {
     private AppointmentRepository appointmentRepository;
     @Mock
     private AuditLogService auditLogService;
+    @Mock
+    private VitalReadingRepository vitalReadingRepository;
 
     private MedicalRecordService medicalRecordService;
 
@@ -61,7 +67,7 @@ class MedicalRecordServiceTest {
                 patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicalRecordService = new MedicalRecordService(
                 medicalRecordRepository, chronicConditionRepository, accessService,
-                appointmentRepository, auditLogService);
+                appointmentRepository, auditLogService, vitalReadingRepository);
     }
 
     @Test
@@ -281,6 +287,60 @@ class MedicalRecordServiceTest {
 
         assertThat(edited.getConditionName()).isEqualTo("Diabetes");
         assertThat(edited.getStatus()).isEqualTo("Resolved");
+    }
+
+    @Test
+    void responsibleDoctorAndAcceptedFamilyReadSavedVitalsWithoutAMedicalRecordOrDevice() {
+        Patient patient = samplePatient(1, 10);
+        VitalReading reading = new VitalReading();
+        reading.setPatient(patient);
+        reading.setHeartRate(78);
+        reading.setSpo2(new BigDecimal("96.50"));
+        reading.setMeasuredAt(LocalDateTime.of(2026, 12, 3, 8, 25));
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
+        when(vitalReadingRepository.findLatestForPatient(eq(1), any())).thenReturn(List.of(reading));
+
+        for (CurrentActor actor : List.of(
+                new CurrentActor(300, "Doctor", "127.0.0.1"),
+                new CurrentActor(201, "Family Member", "127.0.0.1"))) {
+            var response = medicalRecordService.getLatestVitals(actor, 1);
+            assertThat(response.patientId()).isEqualTo(1);
+            assertThat(response.heartRate()).isEqualTo(78);
+            assertThat(response.spo2()).isEqualByComparingTo("96.50");
+            verify(auditLogService).record(eq(actor.userId()), eq("VIEW_VITAL_READING"),
+                    eq("Patient"), eq(1L), anyString(), eq("127.0.0.1"));
+        }
+        verifyNoInteractions(medicalRecordRepository);
+    }
+
+    @Test
+    void savedVitalsRejectUnauthorizedActorsBeforeQueryingMeasurements() {
+        when(patientRepository.findById(1)).thenReturn(Optional.of(samplePatient(1, 10)));
+        when(doctorRepository.findDoctorIdByUserId(301)).thenReturn(Optional.of(99));
+
+        for (CurrentActor actor : List.of(
+                new CurrentActor(301, "Doctor", "127.0.0.1"),
+                new CurrentActor(500, "Staff", "127.0.0.1"),
+                new CurrentActor(101, "Elderly", "127.0.0.1"),
+                new CurrentActor(202, "Family Member", "127.0.0.1"))) {
+            assertThatThrownBy(() -> medicalRecordService.getLatestVitals(actor, 1))
+                    .isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        }
+        verifyNoInteractions(vitalReadingRepository, auditLogService);
+    }
+
+    @Test
+    void savedVitalsForMissingPatientRemainNotFound() {
+        when(patientRepository.findById(999)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> medicalRecordService.getLatestVitals(
+                new CurrentActor(300, "Doctor", "127.0.0.1"), 999))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+        verifyNoInteractions(vitalReadingRepository);
     }
 
     private Patient samplePatient(int id, int doctorId) {

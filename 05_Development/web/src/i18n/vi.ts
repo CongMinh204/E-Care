@@ -397,6 +397,7 @@ export const vi = {
   'results.filter.Cancelled': 'Đã hủy',
   'results.filter.ALL': 'Tất cả',
   'results.status.Completed': 'Đã khám',
+  'results.status.Waiting': 'Chờ khám',
   'results.status.Booked': 'Đã đặt',
   'results.status.NoShow': 'Không đến',
   'results.status.Cancelled': 'Đã hủy',

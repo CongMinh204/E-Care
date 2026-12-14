@@ -6,14 +6,15 @@ import {
   fetchDashboard,
   type Dashboard,
   type Metric,
-  type MinuteSample,
 } from "../api/common/watch";
 import { useAuth } from "../auth/auth-context";
 import { usePolling } from "../components/usePolling";
 import { useRecentHeartRate, getHrStats } from "../components/useRecentHeartRate";
-import { useI18n } from "../i18n/context";
+import { MedicationSummary } from "./MedicationSummary";
+import type { useBookablePatients } from "../components/useBookablePatients";
 import { NotificationBell } from "../components/NotificationBell";
 import { C } from "../components/vitalsTheme";
+import { ageFrom } from "../components/dates";
 import { Card } from "../components/Card";
 import Badge from "../components/Badge";
 
@@ -21,16 +22,11 @@ const PURPLE = "#6B4FC8";
 const MAX_HISTORY_ITEMS = 30;
 const PREVIEW_LIMIT = 5;
 
-/** "Trần Văn Hùng" -> "VH" (last two words). */
-const userInitials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((w) => w.charAt(0))
-    .join("")
-    .toUpperCase();
+function userInitials(name: string) {
+  const words = name.trim().split(/\s+/);
+  const last = words.length > 1 ? words[words.length - 1].charAt(0) : "";
+  return (words[0].charAt(0) + last).toUpperCase();
+}
 
 const hhmm = (t: number | string) =>
   new Date(t).toLocaleTimeString("vi-VN", {
@@ -175,7 +171,8 @@ function AccelCard({ d }: { d?: Dashboard | null }) {
   );
 }
 
-function RecentHeartRateSection({ samples }: { samples: MinuteSample[] }) {
+function RecentHeartRateSection({ dashboard }: { dashboard: Dashboard | null }) {
+  const { samples1m: samples } = useRecentHeartRate(dashboard);
   const [expanded, setExpanded] = useState(false);
 
   const cappedSamples = useMemo(
@@ -349,14 +346,23 @@ function RecentHeartRateSection({ samples }: { samples: MinuteSample[] }) {
   );
 }
 
-export default function HomeScreen({ navigation }: any) {
-  const { t } = useI18n();
+export default function HomeScreen({ navigation, people }: {
+  navigation: { navigate: (screen: string) => void };
+  people: ReturnType<typeof useBookablePatients>;
+}) {
+  const openPrescriptions = () => {
+    people.reload();
+    navigation.navigate("FamilyPrescriptions");
+  };
   const { user } = useAuth();
-  const { data: d, error } = usePolling(fetchDashboard, 3000);
-  const updated = d?.updatedAt ? hhmm(d.updatedAt) : "--:--";
+  const name = user?.fullName.trim().split(/\s+/).pop();
+  const greeting = user?.gender === "Female" ? "Chào chị" : user?.gender === "Male" ? "Chào anh" : "Chào";
+  const patient = people.selected;
+  const title = patient?.gender === "Female" ? "Bà " : patient?.gender === "Male" ? "Ông " : "";
+  const { data: dashboard, error } = usePolling(fetchDashboard, 3000);
+  const d = !error && dashboard && dashboard.patient.patientId === patient?.patientId ? dashboard : null;
   const isMeasuring = !!(d?.online && d?.fingerOn);
-
-  const { samples1m } = useRecentHeartRate(d);
+  const watchStatus = d?.online ? "Đang theo dõi" : d ? "Ngoại tuyến" : "Chưa có dữ liệu";
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -388,56 +394,73 @@ export default function HomeScreen({ navigation }: any) {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>
-              {user?.fullName}
+              {name ? `${greeting} ${name}` : "Xin chào"}
             </Text>
             <Text style={{ color: "#D6E3FF" }}>
               Theo dõi người thân của bạn
             </Text>
           </View>
+          <TouchableOpacity
+            accessibilityLabel="Cảnh báo"
+            accessibilityRole="button"
+            onPress={() => navigation.navigate("Alerts")}
+            style={{
+              backgroundColor: "#3B74E0",
+              padding: 12,
+              borderRadius: 14,
+            }}
+          >
+            <Ionicons name="notifications-outline" size={22} color="#fff" />
+            {!!d?.openAlertCount && (
+              <View
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  right: 8,
+                  width: 9,
+                  height: 9,
+                  borderRadius: 5,
+                  backgroundColor: "#FF5A4F",
+                }}
+              />
+            )}
+          </TouchableOpacity>
           <NotificationBell />
         </View>
       </SafeAreaView>
 
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
-        <Card style={{ padding: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 23,
-                backgroundColor: C.blueSoft,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ color: C.blue, fontWeight: "800" }}>
-                {d?.patient.initials ?? "--"}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 17, fontWeight: "800", color: C.text }}>
-                {d?.patient.name ?? "..."}
-              </Text>
-              <Text style={{ color: C.sub, fontSize: 13 }}>
-                {d
-                  ? `${d.patient.age !== null ? `${d.patient.age} tuổi · ` : ""}Đo lúc ${updated} từ đồng hồ`
-                  : (error ?? "Đang tải...")}
-              </Text>
-            </View>
-          </View>
-          <View style={{ marginTop: 8 }}>
-            <Badge
-              status={d?.online ? "NORMAL" : "NONE"}
-              label={
-                error
-                  ? error
-                  : d?.online
-                    ? "Đang theo dõi"
-                    : "Đồng hồ ngoại tuyến"
-              }
-            />
-          </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 44, backgroundColor: C.blue }} />
+        <Card style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          {patient ? (
+            <>
+              <View style={{
+                width: 52, height: 52, borderRadius: 26, backgroundColor: C.blueSoft,
+                alignItems: "center", justifyContent: "center",
+              }}>
+                <Text style={{ color: C.blue, fontSize: 18, fontWeight: "800" }}>
+                  {userInitials(patient.fullName)}
+                </Text>
+              </View>
+              <View style={{ flexGrow: 1, flexBasis: 110, gap: 3 }}>
+                <Text style={{ fontSize: 18, fontWeight: "800", color: C.text }}>
+                  {title}{patient.fullName}
+                </Text>
+                <Text style={{ color: C.sub, fontSize: 14 }}>
+                  {ageFrom(patient.dateOfBirth)} tuổi
+                  {d?.updatedAt ? ` · Đo lúc ${hhmm(d.updatedAt)} từ đồng hồ` : ""}
+                </Text>
+              </View>
+              <View style={{ marginLeft: "auto" }}>
+                <Badge status={d?.online ? "NORMAL" : "NONE"} label={watchStatus} />
+              </View>
+            </>
+          ) : (
+            <Text style={{ color: C.sub }}>
+              {people.loading ? "Đang tải người thân…" : people.error
+                ? "Chưa tải được người thân." : "Chưa có người thân đã liên kết."}
+            </Text>
+          )}
         </Card>
 
         <View style={{ flexDirection: "row", gap: 10 }}>
@@ -464,7 +487,7 @@ export default function HomeScreen({ navigation }: any) {
           <AccelCard d={d} />
         </View>
 
-        <RecentHeartRateSection samples={samples1m} />
+        <RecentHeartRateSection key={`heart-rate-${d?.patient.patientId}`} dashboard={d} />
 
         {d?.openAlert && (
           <TouchableOpacity
@@ -495,30 +518,34 @@ export default function HomeScreen({ navigation }: any) {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity
-          onPress={() => navigation.navigate("Appointments")}
-          activeOpacity={0.8}
-        >
-          <Card
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              padding: 14,
-            }}
-          >
-            <Ionicons name="calendar-outline" size={22} color={C.blue} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>
-                {t("home.appointmentsShortcut")}
+        {people.selected ? (
+          <MedicationSummary key={`medication-${people.selected.patientId}`} patient={people.selected} onOpen={openPrescriptions} />
+        ) : (
+          <TouchableOpacity accessibilityRole="button" onPress={openPrescriptions}>
+            <Card title="Tuân thủ thuốc hôm nay">
+              <Text style={{ color: C.sub, fontSize: 14 }}>
+                {people.loading ? "Đang tải người thân…" : people.error
+                  ? "Chưa tải được người thân. Bấm để thử lại."
+                  : "Chưa có người thân đã liên kết."}
               </Text>
-              <Text style={{ color: C.sub, fontSize: 13 }}>
-                {t("home.appointmentsShortcutHint")}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={C.sub} />
-          </Card>
-        </TouchableOpacity>
+            </Card>
+          </TouchableOpacity>
+        )}
+
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <TouchableOpacity accessibilityRole="button" style={{ flex: 1 }} onPress={() => navigation.navigate("Appointments")}>
+            <Card style={{ alignItems: "center", gap: 8, padding: 12 }}>
+              <Ionicons name="calendar-outline" size={24} color={PURPLE} />
+              <Text style={{ fontSize: 15, fontWeight: "700", color: C.text }}>Lịch khám</Text>
+            </Card>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={{ flex: 1 }} onPress={openPrescriptions}>
+            <Card style={{ alignItems: "center", gap: 8, padding: 12 }}>
+              <Ionicons name="document-text-outline" size={24} color="#A95B00" />
+              <Text style={{ fontSize: 15, fontWeight: "700", color: C.text }}>Đơn thuốc</Text>
+            </Card>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity onPress={() => navigation.navigate('FamilyLinks')} activeOpacity={0.8}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

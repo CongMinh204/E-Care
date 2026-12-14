@@ -15,6 +15,23 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Integer> {
+    @Query("""
+            select a from Appointment a
+            where a.patient.patientId = :patientId and a.doctor.doctorId = :doctorId
+              and a.status = 'Booked' and a.scheduledStart >= :now
+            order by a.scheduledStart, a.appointmentId
+            limit 1
+            """)
+    Optional<Appointment> findNextBooking(Integer patientId, Integer doctorId, LocalDateTime now);
+
+    @Query("""
+            select a from Appointment a
+            where a.patient.patientId = :patientId and a.status = 'Completed'
+            order by a.scheduledStart desc, a.appointmentId desc
+            limit 1
+            """)
+    Optional<Appointment> findLatestCompletedForPatient(@Param("patientId") Integer patientId);
+
 
     @Query("""
             select new com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto(
@@ -22,7 +39,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
                 a.status,
                 case when a.status = 'Completed' then a.findings else null end,
                 case when a.status = 'Completed' then a.conclusion else null end,
-                a.suggestedReexamDate)
+                a.suggestedReexamDate, a.checkInTime)
             from Appointment a
             join a.doctor d
             join d.user u
@@ -30,6 +47,16 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
             order by a.scheduledStart desc
             """)
     List<AppointmentSummaryDto> findRecentAppointments(@Param("patientId") Integer patientId);
+
+    @Query("""
+            select a from Appointment a join fetch a.patient p
+            where p.responsibleDoctorId = :doctorId
+              and (a.status = 'Completed'
+                or (a.status = 'Booked' and a.doctor.doctorId = :doctorId and a.scheduledStart >= :todayStart))
+            order by a.scheduledStart, a.appointmentId
+            """)
+    List<Appointment> findForDoctorPatientList(@Param("doctorId") Integer doctorId,
+                                              @Param("todayStart") LocalDateTime todayStart);
 
     /** The doctor has seen the patient: a visit with this doctor that was checked in (waiting, in exam or done). */
     @Query("select count(a) > 0 from Appointment a where a.doctor.doctorId = :doctorId "
