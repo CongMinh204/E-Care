@@ -28,9 +28,9 @@ E-Care (Elderly Care Center) is a web + mobile platform attached to a **medical 
 |---|---|---|
 | Elderly | Mobile | The patient: reminders, confirms medication, views vitals, reports symptoms, requests caregiver tasks, family link, confirms/cancels fall and SOS on the watch. |
 | Family Member | Mobile | Linked to patients by phone number (the other side accepts). Follows vitals, alerts, prescriptions, adherence and appointment results; books appointments; requests caregiver tasks. |
-| Doctor | Web | Medical records, care plans, personal thresholds, prescriptions, appointment results, alerts, symptom reports, care orders, proposals. Has a working schedule. |
+| Doctor | Web | Medical records, care plans, personal thresholds, prescriptions, appointment results, alerts, symptom reports, proposals. Has a working schedule. |
 | Staff | Web | Creates Doctor/Nurse/Caregiver accounts, **checks in patients**, registers devices, enters **doctors'** working schedules, assigns the responsible doctor, configures default thresholds and the symptom and caregiver-task catalogs, views operation reports. |
-| Nurse | Mobile | Care orders from doctors (assigned automatically), performs them, records results. No working schedule. |
+| Nurse | Mobile | **Care orders were removed (2026-12-13, team decision):** the account and role stay, but the mobile app has no nurse screens now and the duties are not defined yet. No working schedule. |
 | Caregiver | Mobile | Caregiver tasks (assigned automatically), check-in/out, results. No working schedule. |
 | Administrator | Web | Creates **Staff** accounts, views audit log and statistics. The role of an account cannot be changed after creation. |
 | Smart Watch (simulated) | Device | Sends abnormal readings, fall events, SOS; applies personal thresholds and the confirmation time on the watch. |
@@ -93,13 +93,14 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - Each role has its own table linked 1-1 to `User` (`Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Staff`). No Administrator table: it is a role value in `User` only.
 - Password rule **BR-22**: at least 8 characters with an uppercase letter, a number and a special character.
 - Login (UC-01) by phone number or email. Email is optional but, when given, **unique** (like the phone number; `UQ_User_email` from V5, upper/lower case ignored). Checks in order: account exists, password, status Active, platform.
-- Audit log for login: `LOGIN`, `LOGIN_FAILED` (only for an existing account, because `AuditLog.actor_user_id` is NOT NULL), `LOGOUT`.
+- Audit log for login: `LOGIN`, `LOGIN_FAILED`, `LOGOUT`. `LOGIN_FAILED` is also kept for a phone/email that matches no account (V16: `actor_user_id` may be empty; `attempted_identifier` keeps the typed text masked, e.g. `0900***001`).
+- Audit log for investigation (UC-51, V16): `AuditLog.patient_id` links an entry to the patient it touches (filter "who viewed this patient's record"). A `VIEW_*` entry of a doctor who is not the responsible doctor gets the mark `[NOT_RESPONSIBLE]` in `details`. Prescription, medical record, chronic condition and care plan changes write `field: 'before' -> 'after'` in `details`. The responsible-doctor change is `RESPONSIBLE_DOCTOR_CHANGE` (old name `PATIENT_DOCTOR_CHANGE` was renamed by V16) and names the old and new doctor. `ACCOUNT_LOCK`/`ACCOUNT_UNLOCK` name the account. Admin screen has ready-made views (record access, logins, prescriptions, doctor change, lock/unlock) and a failed-login overview (5 failures in 5 minutes = suspicious). No automatic alert or lock for now.
 - Password reset (UC-03) uses a 6-digit OTP, valid 10 min, max 5 wrong tries, resend after 60 s (defaults in code). Channel by role: **email** for employees (Doctor, Staff, Administrator, Nurse, Caregiver, created with an email by Staff/Admin) and Family Member; **SMS to the phone** for Elderly (real SMS not connected yet; the code is only logged). Employee and Family Member accounts therefore need an email. Mail settings come from `ECARE_MAIL_*` environment variables.
 - Accounts are locked, not deleted; Staff/Admin "reset password" gives a temporary password shown once (decided, not built yet).
 
 **Tables and naming**
 - `Appointment` (a medical appointment with its result: `findings`, `conclusion`, notes; keeps `scheduled_by` FK to `User`, has `scheduled_end` and `check_in_time`; no `measurements` column, numbers go in `findings`) and `MedicalRecord` (one per patient). The name `Examination` is retired everywhere. Use "medical appointment" in text.
-- `CaregiverTask`, `CaregiverTaskType` (column `caregiver_task_type_id`), `NursingCareOrder`. Use "Caregiver Task" for caregiver work.
+- `CaregiverTask`, `CaregiverTaskType` (column `caregiver_task_type_id`). `NursingCareOrder` stays in the database and entity code but is no longer used by any screen or API (see "Care orders removed" below). Use "Caregiver Task" for caregiver work.
 - `AuditLog` and `PasswordResetToken` are kept. `DeviceType`, `Permission`, `RolePermission`, `MedicalServiceProposal` are dropped.
 - `WorkSchedule` is a **doctor's** shift only.
 
@@ -107,13 +108,17 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - Patients and families **self-book** a free doctor slot; the system confirms automatically; if several doctors have earlier free slots, the patient chooses the doctor. Staff do not arrange appointments manually.
 - **Staff assign the responsible doctor** (BR-01: exactly one responsible doctor at a time).
 - Staff enter only doctors' working schedules. Nurse and Caregiver have **no** working schedule.
-- Caregiver tasks and nurse care orders are **auto-assigned** by the system to whoever is free (busy = checked in). No claiming. Caregiver task booking shows only free slots. A caregiver task can be cancelled only **before** check-in (UC-29).
+- Caregiver tasks are **auto-assigned** by the system to whoever is free (busy = checked in). No claiming. Caregiver task booking shows only free slots. A caregiver task can be cancelled only **before** check-in (UC-29).
 - The doctor's recommended frequency and re-examination date are only **notes**; the patient books normally.
 - **UC-65 Check In Patient (Staff):** the staff member verifies the patient's identity at the visit; if valid, selects today's confirmed appointment and clicks Check In; the system saves `Appointment.check_in_time` and notifies the doctor. No "Checked In" status exists. If the identity is not valid nothing is saved.
 
+**Care orders removed (decided by the team, commit `fbf4d39` on `dev_hieppt`, 2026-12-13)**
+- UC-58 Create Care Order, UC-59 View Care Order List and UC-61 Record Care Order Result, the Doctor's care order page, the Nurse's order screens and the Care Order Execution workflow are removed from the code. The numbers stay as gaps (do not renumber). Documents (SRS, diagrams, mock-up) are updated by Aiden later.
+- The table `NursingCareOrder` and its entity are still there (no migration drops them yet); do not build new features on them.
+
 **Medication**
 - Issued prescriptions are immutable. The responsible doctor explicitly stops a course and can create a new independent course from the Prescription tab. `appointmentId` is optional on creation; never attach an independent course to an old visit. Retain prior records, item versions and Taken/Missed doses. The visit-completion automatic-stop exception remains unchanged. PUT prescription editing is removed; `startDateEditable` remains false for response compatibility.
-- The elderly user confirms intake. A nurse may confirm/record a dose **only while checked in (not yet checked out) on a care order for that same patient** when the dose is due. (This replaced the old "schedule overlaps the dose time" rule.)
+- The elderly user confirms intake. The old rule that a nurse may confirm a dose while checked in on a care order is **obsolete**, because care orders were removed; who else may record a dose is not decided yet.
 - A dose not confirmed within the missed-dose time (default 30 min) becomes Missed and linked family members are notified (BR-05).
 
 **Monitoring and alerts**
@@ -139,14 +144,14 @@ Numbering has gaps on purpose (removed use cases); **do not renumber**.
 - MF-03 Record: UC-14 View Medical Record, 15 Update Medical History, 16 Manage Care Plan, 17 Set Personal Alert Thresholds.
 - MF-04 Prescription: UC-18 Create Prescription, 19 Update or Stop Prescription, 20 View Medication Schedule, 21 Confirm Medication Intake, 22 View Medication Adherence.
 - MF-05 Appointments: UC-23 Manage Doctor Working Schedule, 25 View Appointment Schedule, 26 Record Appointment Result, 27 View Appointment Result.
-- MF-06 Care tasks: UC-28 Request Caregiver Task, 29 Cancel Request, 31 View Caregiver Task List, 32 Check In/Out Task, 33 Record Task Result, 34 Track Task Status, 58 Create Care Order, 59 View Care Order List, 61 Record Care Order Result, 62 Propose Medical Care Service.
+- MF-06 Care tasks: UC-28 Request Caregiver Task, 29 Cancel Request, 31 View Caregiver Task List, 32 Check In/Out Task, 33 Record Task Result, 34 Track Task Status, 62 Propose Medical Care Service.
 - MF-07 Devices: UC-35 Manage Devices, 36 Send Simulated Device Data, 37 View Vital Signs.
 - MF-08 Alerts: UC-38 Process Abnormal Readings, 39 View Alerts, 40 Acknowledge, 41 Resolve.
 - MF-09 Fall/SOS: UC-42 Confirm Fall Event, 43 Send SOS.
 - MF-10 Symptoms: UC-44 Report Symptom, 45 Respond to Symptom Report, 46 View Symptom History.
 - MF-11 UC-47 View Notifications. MF-12 UC-49 View Operation Report, 50 View System Statistics, 51 View Audit Log. MF-13 UC-52 Configure Default Thresholds, 53 Manage Symptom Catalog, 54 Manage Caregiver Task Catalog.
 
-Main workflows (swimlane diagrams, 1.2.x): Account Registration and Booking, Patient Intake, Medical Appointment Result and Note, Prescription and Medication, Vital Signs Monitoring and Alert, Fall Detection and SOS, Caregiver Task Request, Symptom Reporting, Care Order Execution, Medical Care Service Proposal, Family Link Request.
+Main workflows (swimlane diagrams, 1.2.x): Account Registration and Booking, Patient Intake, Medical Appointment Result and Note, Prescription and Medication, Vital Signs Monitoring and Alert, Fall Detection and SOS, Caregiver Task Request, Symptom Reporting, Medical Care Service Proposal, Family Link Request.
 
 ## 8. Screens and mock-up
 

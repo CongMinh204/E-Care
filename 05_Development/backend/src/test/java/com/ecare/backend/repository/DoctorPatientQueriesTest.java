@@ -5,6 +5,7 @@ import com.ecare.backend.entity.*;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.service.AuditLogService;
+import com.ecare.backend.service.AuditPatientResolver;
 import com.ecare.backend.service.CurrentActor;
 import com.ecare.backend.service.DoctorPatientService;
 import com.ecare.backend.service.DoctorPatientAlertService;
@@ -48,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.jpa.properties.hibernate.generate_statistics=true"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({DoctorPatientService.class, DoctorPatientAlertService.class, PatientAccessService.class, AuditLogService.class,
+@Import({DoctorPatientService.class, DoctorPatientAlertService.class, PatientAccessService.class, AuditLogService.class, AuditPatientResolver.class,
         DoctorPatientQueriesTest.FixedTime.class})
 class DoctorPatientQueriesTest {
     @TestConfiguration

@@ -3,10 +3,9 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { fetchProfile } from '../../api/common/auth'
 import { initials } from '../../common/initials'
 import { NotificationBell } from '../../common/NotificationBell'
-import { Icon, type IconName } from '../../components/Icon'
+import { Icon } from '../../components/Icon'
 import { useI18n } from '../../i18n/context'
 import type { MessageKey } from '../../i18n/vi'
-import type { WebRole } from '../../types/auth'
 import { useAuth } from '../auth-context'
 import { HeaderSearchContext } from '../header-search'
 import { MENUS, isWebRole } from '../menus'
@@ -18,9 +17,6 @@ export interface HeaderContext {
   /** Slot in the header where the doctor patient list puts its tools (null on other pages). */
   patientTools: HTMLDivElement | null
 }
-
-/** Icon of the role chip in the sidebar profile block. */
-const ROLE_ICONS: Record<WebRole, IconName> = { DOCTOR: 'stethoscope', STAFF: 'clipboard', ADMINISTRATOR: 'shield' }
 
 /** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
 export function WebLayout() {
@@ -34,32 +30,27 @@ export function WebLayout() {
   const [custom, setCustom] = useState<{ path: string; title: string } | null>(null)
   const path = location.pathname
   const setHeaderTitle = useCallback((title: string) => setCustom({ path, title }), [path])
-  // Department and detail line of the profile block (doctor: specialty and room, staff: department and
-  // position); the login answer does not carry them. An administrator has no details.
-  const [roleInfo, setRoleInfo] = useState<{ department: string; detail: string } | null>(null)
-  const role = user?.role
+  // Department (Doctor.specialty) and room shown on a doctor's card; the login answer does not carry them.
+  const [doctorInfo, setDoctorInfo] = useState<{ department: string; room: string } | null>(null)
+  const isDoctor = user?.role === 'DOCTOR'
+  // Doctor and Staff have the green profile block at the top of the sidebar.
+  const hasCard = isDoctor || user?.role === 'STAFF'
   useEffect(() => {
-    if (role !== 'DOCTOR' && role !== 'STAFF') return
+    if (!isDoctor) return
     let active = true
     fetchProfile()
       .then((profile) => {
-        if (!active) return
-        if (profile.doctor) {
-          setRoleInfo({
-            department: profile.doctor.specialty,
-            detail: profile.doctor.room ? t('role.doctorRoom').replace('{s}', profile.doctor.room) : '',
-          })
-        } else if (profile.staff) {
-          setRoleInfo({ department: profile.staff.department, detail: profile.staff.position })
+        if (active && profile.doctor) {
+          setDoctorInfo({ department: profile.doctor.specialty, room: profile.doctor.room })
         }
       })
       .catch(() => {
-        // Not essential: the block then shows only the role.
+        // Not essential: the card then shows only the role.
       })
     return () => {
       active = false
     }
-  }, [role, t])
+  }, [isDoctor])
   const [search, setSearch] = useState({ path: location.pathname, query: '' })
   const query = search.path === location.pathname ? search.query : ''
   const searchValue = useMemo(
@@ -109,17 +100,21 @@ export function WebLayout() {
           <span className="layout-brand-name">{t('app.name')}</span>
         </div>
 
-        {/* Profile block at the top of the sidebar: who is signed in, role (one colour per role), department. */}
-        <NavLink to="/profile" className={`layout-profile ${user.role.toLowerCase()}`}>
-          <span className="layout-profile-avatar">{initials(user.fullName)}</span>
-          <span className="layout-profile-name">{displayName}</span>
-          <span className="layout-profile-chip">
-            <Icon name={ROLE_ICONS[user.role]} size={13} />
-            {t(`role.short.${user.role}`)}
-            {roleInfo?.department && ` · ${roleInfo.department}`}
-          </span>
-          {roleInfo?.detail && <span className="layout-profile-detail">{roleInfo.detail}</span>}
-        </NavLink>
+        {hasCard && (
+          // Profile block at the top of the sidebar: who is signed in; a doctor also has department and room.
+          <NavLink to="/profile" className={isDoctor ? 'layout-doctor' : 'layout-doctor layout-doctor--staff'}>
+            <span className="layout-doctor-avatar">{initials(user.fullName)}</span>
+            <span className="layout-doctor-name">{displayName}</span>
+            <span className="layout-doctor-chip">
+              <Icon name={isDoctor ? 'stethoscope' : 'user'} size={13} />
+              {t(`role.${user.role}`)}
+              {isDoctor && doctorInfo?.department && ` · ${doctorInfo.department}`}
+            </span>
+            {isDoctor && doctorInfo?.room && (
+              <span className="layout-doctor-room">{t('role.doctorRoom').replace('{s}', doctorInfo.room)}</span>
+            )}
+          </NavLink>
+        )}
 
         <nav className="layout-nav">
           {menu.map((item) => (
@@ -134,6 +129,15 @@ export function WebLayout() {
           ))}
         </nav>
 
+        {!hasCard && (
+          <NavLink to="/profile" className="layout-user">
+            <span className="layout-avatar">{initials(user.fullName)}</span>
+            <span className="layout-user-text">
+              <span className="layout-user-name">{displayName}</span>
+              <span className="layout-user-role">{t(`role.${user.role}`)}</span>
+            </span>
+          </NavLink>
+        )}
         <button type="button" className="layout-logout" onClick={handleLogout}>
           <Icon name="logout" size={18} />
           {t('common.logout')}

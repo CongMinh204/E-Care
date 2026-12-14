@@ -94,7 +94,7 @@ class MedicalRecordServiceTest {
         assertThat(res.bloodType()).isEqualTo("O+");
         assertThat(res.updatedBy()).isEqualTo(300);
         verify(auditLogService).record(
-                eq(300), eq("UPDATE_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("127.0.0.1"));
+                eq(300), eq("UPDATE_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
     @Test
@@ -148,7 +148,7 @@ class MedicalRecordServiceTest {
 
         assertThat(updated.status()).isEqualTo("Resolved");
         verify(auditLogService).record(
-                eq(300), eq("UPDATE_CHRONIC_CONDITION"), eq("ChronicCondition"), eq(70L), anyString(), eq("127.0.0.1"));
+                eq(300), eq("UPDATE_CHRONIC_CONDITION"), eq("ChronicCondition"), eq(70L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
     @Test

@@ -49,7 +49,9 @@ public class AuthService {
         Optional<User> found = findAccount(request.identifier());
         if (found.isEmpty()) {
             passwordEncoder.matches(request.password(), dummyHash);
-            // Not written to the audit log: AuditLog.actor_user_id must be an existing account.
+            // No account to link the entry to: kept with the masked identifier so guessing can be seen.
+            auditLogService.recordUnknownLogin(request.identifier(), "Unknown account, platform " + request.platform(),
+                    ipAddress);
             throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
         User user = found.get();

@@ -28,3 +28,10 @@ export function fetchSymptomReports(): Promise<SymptomReport[]> {
 export function sendSymptomReport(report: NewSymptomReport): Promise<SymptomReport> {
   return apiRequest<SymptomReport>('/api/v1/symptom-reports', { method: 'POST', body: report })
 }
+
+/** Active symptoms of the catalog (managed by Staff). */
+export type CatalogSymptom = { id: number; name: string; isDangerous: boolean }
+
+export function fetchCatalogSymptoms(): Promise<CatalogSymptom[]> {
+  return apiRequest<CatalogSymptom[]>('/api/v1/elderly/symptoms')
+}

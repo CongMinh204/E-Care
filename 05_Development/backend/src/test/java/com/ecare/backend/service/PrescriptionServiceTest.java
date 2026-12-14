@@ -152,7 +152,7 @@ class PrescriptionServiceTest {
         assertThat(generated.getFirst().getScheduledAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 8, 0));
 
         verify(auditLogService).recordInTransaction(
-                eq(300), eq("CREATE_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
+                eq(300), eq("CREATE_PRESCRIPTION"), eq("Prescription"), eq(55L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
     @Test
@@ -451,7 +451,7 @@ class PrescriptionServiceTest {
                 .deleteFutureDoses(
                         eq(55), eq("Pending"), any(LocalDateTime.class));
         verify(auditLogService).recordInTransaction(
-                eq(300), eq("STOP_PRESCRIPTION"), eq("Prescription"), eq(55L), anyString(), eq("127.0.0.1"));
+                eq(300), eq("STOP_PRESCRIPTION"), eq("Prescription"), eq(55L), org.mockito.ArgumentMatchers.<Integer>any(), anyString(), eq("127.0.0.1"));
     }
 
     @Test

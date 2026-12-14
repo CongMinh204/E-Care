@@ -43,8 +43,12 @@ public class DoctorAssignmentService {
         for (Patient patient : patients) {
             Integer oldDoctorId = patient.getResponsibleDoctorId();
             patient.setResponsibleDoctorId(doctor.getDoctorId());
-            auditLogService.record(staffUserId, "PATIENT_DOCTOR_CHANGE", "Patient", patient.getPatientId().longValue(),
-                    "Responsible doctor " + oldDoctorId + " -> " + doctor.getDoctorId(), ip);
+            String oldDoctor = oldDoctorId == null ? "none"
+                    : doctorRepository.findDoctorFullName(oldDoctorId).orElse("?") + " (doctor #" + oldDoctorId + ")";
+            auditLogService.record(staffUserId, AuditLogService.RESPONSIBLE_DOCTOR_CHANGE, "Patient",
+                    patient.getPatientId().longValue(), patient.getPatientId(),
+                    "Responsible doctor: " + oldDoctor + " -> " + doctor.getUser().getFullName()
+                            + " (doctor #" + doctor.getDoctorId() + ")", ip);
         }
         return patients.size();
     }

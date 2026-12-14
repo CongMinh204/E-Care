@@ -1,6 +1,6 @@
 // Data for the staff patient, alert, symptom catalog and device screens.
 // Alerts and patients come from the back end (/api/v1/watch/alerts, /api/v1/patients).
-// The symptom catalog (UC-53) and devices (UC-35) have no API yet: they use SAMPLE DATA kept in memory
+// Devices (UC-35) have no API yet: they use SAMPLE DATA kept in memory
 // (lost on reload). Replace the bodies of those functions when the API exists, keeping the return types.
 import { ApiError, apiRequest } from '../client'
 import { doctorApi, type DoctorPatient, type VitalReading } from '../doctor/doctorApi'
@@ -21,16 +21,6 @@ export type StaffAlert = {
   status: AlertStatus;
   doctor: string;
 };
-
-// ---------- Symptom catalog ----------
-export type SymptomItem = {
-  id: string;
-  code: string;
-  name: string;
-  instantAlert: boolean; // alert the doctor at once
-  active: boolean;
-};
-export type SymptomInput = { id?: string; name: string; instantAlert: boolean; active: boolean };
 
 // ---------- Devices ----------
 export type DeviceStatus = 'CONNECTED' | 'DISCONNECTED' | 'READY';
@@ -73,15 +63,6 @@ const at = (daysAgo: number, h: number, m: number): string => {
   d.setHours(h, m, 0, 0);
   return d.toISOString();
 };
-
-let symptoms: SymptomItem[] = [
-  { id: 's1', code: 'TC01', name: 'Chóng mặt', instantAlert: false, active: true },
-  { id: 's2', code: 'TC02', name: 'Đau ngực', instantAlert: true, active: true },
-  { id: 's3', code: 'TC03', name: 'Khó thở', instantAlert: true, active: true },
-  { id: 's4', code: 'TC04', name: 'Mệt mỏi', instantAlert: false, active: true },
-  { id: 's5', code: 'TC05', name: 'Đau đầu', instantAlert: false, active: true },
-  { id: 's6', code: 'TC06', name: 'Buồn nôn', instantAlert: false, active: true },
-];
 
 let devices: Device[] = [
   { code: 'SW-1042', patient: null, type: 'Đồng hồ thông minh', status: 'CONNECTED',
@@ -169,33 +150,6 @@ export const staffApi = {
   /** Chỉ số sinh tồn 24h & lần đo gần nhất cho màn hình chi tiết bệnh nhân bên staff. */
   async listVitals(patientId: string): Promise<VitalReading[]> {
     return doctorApi.listVitals(patientId)
-  },
-
-  listSymptoms: (): Promise<SymptomItem[]> => wait(symptoms.map(s => ({ ...s }))),
-
-  async saveSymptom(input: SymptomInput): Promise<SymptomItem> {
-    const name = input.name.trim();
-    if (!name) throw new Error('Vui lòng nhập tên triệu chứng.');
-    const dup = symptoms.some(s => s.id !== input.id && s.name.toLowerCase() === name.toLowerCase());
-    if (dup) throw new Error('Triệu chứng này đã có trong danh mục.');
-
-    if (input.id) {
-      const cur = symptoms.find(s => s.id === input.id);
-      if (!cur) throw new Error('Không tìm thấy triệu chứng.');
-      const next = { ...cur, name, instantAlert: input.instantAlert, active: input.active };
-      symptoms = symptoms.map(s => (s.id === cur.id ? next : s));
-      return wait(next);
-    }
-    const n = symptoms.length + 1;
-    const created: SymptomItem = {
-      id: 's' + Date.now(),
-      code: 'TC' + String(n).padStart(2, '0'),
-      name,
-      instantAlert: input.instantAlert,
-      active: true,
-    };
-    symptoms = [...symptoms, created];
-    return wait(created);
   },
 
   listDevices: (): Promise<Device[]> => wait(devices.map(d => ({ ...d }))),

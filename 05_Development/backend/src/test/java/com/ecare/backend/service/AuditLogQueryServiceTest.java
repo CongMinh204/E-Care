@@ -3,10 +3,13 @@ package com.ecare.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.ecare.backend.dto.audit.AuditLogFilter;
 import com.ecare.backend.dto.audit.AuditLogPageResponse;
+import com.ecare.backend.dto.audit.FailedLoginSummary;
 import com.ecare.backend.entity.AuditLog;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
@@ -61,7 +64,8 @@ class AuditLogQueryServiceTest {
     }
 
     private void found(Object[]... rows) {
-        when(auditLogRepository.search(any(), any(), any(), any(), any(), any()))
+        when(auditLogRepository.search(any(), anyBoolean(), any(), any(), any(), anyBoolean(), any(), any(), any(),
+                any(), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(rows), PageRequest.of(0, 20), rows.length));
     }
 
@@ -82,7 +86,7 @@ class AuditLogQueryServiceTest {
         when(patientRepository.findAllById(any())).thenReturn(List.of(patient));
         when(userRepository.findAllById(any())).thenReturn(List.of(user(20, "Nguyen Thi Lan", UserRole.ELDERLY)));
 
-        AuditLogPageResponse page = service.search(null, null, null, null, null, 0, 20);
+        AuditLogPageResponse page = service.search(AuditLogFilter.simple(null, null, null, null, null), 0, 20);
 
         assertThat(page.totalElements()).isEqualTo(2);
         assertThat(page.items().get(0).targetLabel()).isEqualTo("BN000005 · Nguyen Thi Lan");
@@ -94,8 +98,8 @@ class AuditLogQueryServiceTest {
 
     @Test
     void reversedDatesAreRefused() {
-        assertThatThrownBy(() -> service.search(null, null, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1),
-                null, 0, 20)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.search(AuditLogFilter.simple(null, null, LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 1), null), 0, 20)).isInstanceOf(ApiException.class);
     }
 
     @Test
@@ -103,10 +107,88 @@ class AuditLogQueryServiceTest {
         found(new Object[] {entry(1, 7, "VIEW_VITALS", "Patient", null, "=cmd \"x\""),
                 user(7, "BS. Quan", UserRole.DOCTOR)});
 
-        String csv = new String(service.exportCsv(null, null, null, null, null), StandardCharsets.UTF_8);
+        String csv = new String(service.exportCsv(AuditLogFilter.simple(null, null, null, null, null)), StandardCharsets.UTF_8);
 
         assertThat(csv).startsWith("﻿Thời điểm,");
         assertThat(csv).contains("\"BS. Quan\"").contains("\"Doctor\"");
         assertThat(csv).contains("\"'=cmd \"\"x\"\"\""); // formula start is defused and quotes are doubled
+    }
+
+    @Test
+    void failedLoginWithoutAccountHasNoActorAndShowsTheMaskedText() {
+        AuditLog failed = entry(3, 0, "LOGIN_FAILED", "User", null, "Unknown account");
+        failed.setActorUserId(null);
+        failed.setAttemptedIdentifier("0900***001");
+        found(new Object[] {failed, null});
+
+        AuditLogPageResponse page = service.search(AuditLogFilter.simple(null, null, null, null, null), 0, 20);
+
+        assertThat(page.items().get(0).actorName()).isNull();
+        assertThat(page.items().get(0).attemptedIdentifier()).isEqualTo("0900***001");
+        assertThat(page.items().get(0).result()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void readingByANotResponsibleDoctorIsFlaggedAndNamesThePatient() {
+        AuditLog view = entry(4, 7, "VIEW_MEDICAL_RECORD", "MedicalRecord", 9L,
+                "Viewed medical record " + AuditLogService.NOT_RESPONSIBLE_MARK);
+        view.setPatientId(5);
+        found(new Object[] {view, user(7, "BS. Quan", UserRole.DOCTOR)});
+        Patient patient = Patient.builder().patientId(5).userId(20).patientCode("BN000005").build();
+        when(patientRepository.findAllById(any())).thenReturn(List.of(patient));
+        when(userRepository.findAllById(any())).thenReturn(List.of(user(20, "Nguyen Thi Lan", UserRole.ELDERLY)));
+
+        AuditLogPageResponse page = service.search(AuditLogFilter.simple(null, null, null, null, null), 0, 20);
+
+        assertThat(page.items().get(0).notResponsible()).isTrue();
+        assertThat(page.items().get(0).patientLabel()).isEqualTo("BN000005 · Nguyen Thi Lan");
+    }
+
+    @Test
+    void patientFilterWithoutAnyMatchingPatientReturnsNothing() {
+        when(patientRepository.findIdsBySearch(any())).thenReturn(List.of());
+        AuditLogFilter filter = new AuditLogFilter(null, null, null, null, null, null, "zzz", null, null, false);
+
+        AuditLogPageResponse page = service.search(filter, 0, 20);
+
+        assertThat(page.totalElements()).isZero();
+        assertThat(page.items()).isEmpty();
+    }
+
+    @Test
+    void failedLoginsAreGroupedAndGuessingIsSuspicious() {
+        LocalDateTime t0 = LocalDateTime.of(2026, 12, 10, 9, 0, 0);
+        List<Object[]> rows = new java.util.ArrayList<>();
+        User doctor = user(7, "BS. Quan", UserRole.DOCTOR);
+        for (int i = 0; i < 6; i++) { // six failures in two minutes against one doctor, from one IP
+            AuditLog a = entry(i, 7, "LOGIN_FAILED", "User", 7L, "Wrong password");
+            a.setCreatedAt(t0.plusSeconds(i * 20L));
+            a.setIpAddress("10.0.0.9");
+            rows.add(new Object[] {a, doctor});
+        }
+        AuditLog stranger = entry(20, 0, "LOGIN_FAILED", "User", null, "Unknown account");
+        stranger.setActorUserId(null);
+        stranger.setAttemptedIdentifier("0911***222");
+        stranger.setCreatedAt(t0.plusMinutes(30));
+        stranger.setIpAddress("10.0.0.9");
+        rows.add(new Object[] {stranger, null});
+        when(auditLogRepository.findFailedLogins(any(), any(), any())).thenReturn(rows);
+        AuditLog login = entry(30, 7, "LOGIN", "User", 7L, "Login");
+        login.setCreatedAt(t0.plusMinutes(10));
+        login.setIpAddress("203.0.113.5");
+        when(auditLogRepository.findLogins(any(), any(), any())).thenReturn(List.of(login));
+
+        FailedLoginSummary summary = service.failedLogins(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 10));
+
+        FailedLoginSummary.ByAccount doctorGroup = summary.accounts().get(0);
+        assertThat(doctorGroup.accountId()).isEqualTo(7);
+        assertThat(doctorGroup.failures()).isEqualTo(6);
+        assertThat(doctorGroup.maxInWindow()).isEqualTo(6);
+        assertThat(doctorGroup.suspicious()).isTrue();
+        assertThat(doctorGroup.loginAfterIp()).isEqualTo("203.0.113.5");
+        assertThat(summary.accounts().get(1).knownAccount()).isFalse();
+        FailedLoginSummary.ByIp ip = summary.ips().get(0);
+        assertThat(ip.failures()).isEqualTo(7);
+        assertThat(ip.distinctAccounts()).isEqualTo(2);
     }
 }

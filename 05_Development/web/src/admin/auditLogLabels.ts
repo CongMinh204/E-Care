@@ -43,6 +43,8 @@ const ACTIONS: Record<string, string> = {
   REMOVE_FAMILY_LINK: 'Hủy liên kết người nhà',
   STOP_PRESCRIPTION: 'Ngừng đơn thuốc',
   PATIENT_DOCTOR_CHANGE: 'Đổi bác sĩ phụ trách',
+  RESPONSIBLE_DOCTOR_CHANGE: 'Đổi bác sĩ phụ trách',
+  MANAGE_SYMPTOM_CATALOG: 'Quản lý danh mục triệu chứng',
   VIEW_APPOINTMENT: 'Xem lịch khám',
   VIEW_PRESCRIBING_CONTEXT: 'Xem thông tin kê đơn',
   VIEW_PATIENT_PROFILE: 'Xem hồ sơ bệnh nhân',

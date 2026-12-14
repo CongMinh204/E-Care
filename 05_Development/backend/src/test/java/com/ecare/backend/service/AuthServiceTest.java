@@ -123,13 +123,14 @@ class AuthServiceTest {
     }
 
     @Test
-    void unknownAccountIsRefusedWithoutAuditLog() {
+    void unknownAccountIsRefusedAndKeptInTheLogWithoutAnAccount() {
         when(userRepository.findByPhone(anyString())).thenReturn(Optional.empty());
 
         ErrorCode code = errorOf(() -> authService.login(new LoginRequest("0999999999", PASSWORD, Platform.WEB), IP));
 
         assertThat(code).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
         verify(auditLogService, never()).record(any(), any(), any(), any(), any(), any());
+        verify(auditLogService).recordUnknownLogin(eq("0999999999"), anyString(), eq(IP));
     }
 
     @Test

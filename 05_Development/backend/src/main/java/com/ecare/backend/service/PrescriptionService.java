@@ -127,7 +127,8 @@ public class PrescriptionService {
             rx.setStatus(STATUS_CANCELLED);
             prescriptionRepository.save(rx);
             auditLogService.recordInTransaction(userId, "STOP_PRESCRIPTION", "Prescription", rx.getPrescriptionId().longValue(),
-                    "Replaced by the prescription of a new visit", ip);
+                    rx.getPatient().getPatientId(),
+                    "Status: 'Active' -> 'Cancelled' (replaced by the prescription of a new visit)", ip);
         }
     }
 
@@ -151,6 +152,21 @@ public class PrescriptionService {
     }
 
     /** Current medicines of the patient's active prescriptions ("prescribe the current medicines again"). */
+    private static String describeHeader(Prescription p) {
+        return "diagnosis '" + (p.getDiagnosis() == null ? "" : p.getDiagnosis()) + "', "
+                + p.getStartDate() + " to " + p.getEndDate();
+    }
+
+    /** "Name dosage unit, N/day at times, D days" for each item that is in the regimen. */
+    private static String describeItems(List<PrescriptionItem> items) {
+        return items.stream()
+                .filter(PrescriptionItem::isCurrent)
+                .map(i -> i.getMedicineName() + " " + i.getDosage() + " " + i.getUnit() + ", "
+                        + i.getFrequencyPerDay() + "/day at " + i.getScheduleTimes() + ", "
+                        + i.getDurationDays() + " days")
+                .collect(java.util.stream.Collectors.joining(" | "));
+    }
+
     @Transactional(readOnly = true)
     public List<PrescriptionItemResponse> activeItemsOfPatient(Integer patientId) {
         return prescriptionRepository.findByPatientPatientIdOrderByStartDateDesc(patientId).stream()
@@ -216,8 +232,10 @@ public class PrescriptionService {
                 savedPrescription.getPrescriptionId() == null
                         ? null
                         : savedPrescription.getPrescriptionId().longValue(),
+                patient.getPatientId(),
                 "Created prescription for patient " + patient.getPatientId()
-                        + " with " + savedItems.size() + " items and " + dosesToSave.size() + " doses",
+                        + ". " + describeHeader(savedPrescription)
+                        + ". Items: " + describeItems(savedItems) + ". " + dosesToSave.size() + " doses",
                 ip);
 
         return toResponse(savedPrescription, savedItems);
@@ -250,7 +268,8 @@ public class PrescriptionService {
                 "STOP_PRESCRIPTION",
                 "Prescription",
                 saved.getPrescriptionId().longValue(),
-                "Stopped prescription and cancelled future pending doses",
+                saved.getPatient().getPatientId(),
+                "Status: 'Active' -> 'Cancelled'; future pending doses cancelled",
                 actor.ipAddress());
 
         List<PrescriptionItem> items = prescriptionItemRepository.findByPrescriptionPrescriptionId(prescriptionId);
