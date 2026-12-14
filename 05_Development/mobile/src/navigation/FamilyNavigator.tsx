@@ -10,7 +10,9 @@ import AlertsScreen from '../family/AlertsScreen'
 import HomeScreen from '../family/HomeScreen'
 import VitalsScreen from '../family/VitalsScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
+import { EditProfileScreen } from '../common/EditProfileScreen'
 import { NotificationsScreen } from '../common/NotificationsScreen'
+import { ProfileScreen } from '../common/ProfileScreen'
 import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
@@ -62,6 +64,8 @@ export function FamilyNavigator() {
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={FamilyTabs} options={{ headerShown: false }} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
+      <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile.title') }} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('profile.editTitle') }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
       <Stack.Screen
         name="AppointmentDetail"

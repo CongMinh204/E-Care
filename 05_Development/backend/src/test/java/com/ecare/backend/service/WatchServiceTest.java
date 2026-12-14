@@ -27,6 +27,7 @@ class WatchServiceTest {
                 mock(DoctorRepository.class),
                 mock(UserRepository.class),
                 mock(PatientAccessService.class),
+                mock(AuditLogService.class),
                 "");
         CurrentActor doctor = new CurrentActor(1, "Doctor", "127.0.0.1");
 

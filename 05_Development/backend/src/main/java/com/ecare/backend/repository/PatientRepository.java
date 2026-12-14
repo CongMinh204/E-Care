@@ -24,4 +24,9 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
     List<Patient> findByResponsibleDoctorId(Integer responsibleDoctorId);
 
     List<Patient> findByStatus(String status);
+
+    /** Patients each doctor is responsible for now: rows of {doctorId, count}. */
+    @Query("select p.responsibleDoctorId, count(p) from Patient p "
+            + "where p.responsibleDoctorId is not null group by p.responsibleDoctorId")
+    List<Object[]> countByResponsibleDoctor();
 }

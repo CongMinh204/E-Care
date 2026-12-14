@@ -12,7 +12,9 @@ import { RequestCareTaskScreen } from '../elderly/RequestCareTaskScreen'
 import SymptomHistoryScreen from '../elderly/SymptomHistoryScreen'
 import SymptomReportScreen from '../elderly/SymptomReportScreen'
 import { ComingSoonScreen } from '../components/ComingSoonScreen'
+import { EditProfileScreen } from '../common/EditProfileScreen'
 import { NotificationsScreen } from '../common/NotificationsScreen'
+import { ProfileScreen } from '../common/ProfileScreen'
 import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
@@ -56,6 +58,8 @@ export function ElderlyNavigator() {
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
+      <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile.title') }} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('profile.editTitle') }} />
       <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
       <Stack.Screen
         name="AppointmentDetail"
@@ -64,10 +68,10 @@ export function ElderlyNavigator() {
       />
       <Stack.Screen name="RequestCareTask" component={RequestCareTaskScreen} options={{ title: 'Đặt dịch vụ chăm sóc' }} />
       <Stack.Screen name="FamilyLinks" component={FamilyLinksScreen} options={{ title: 'Người thân' }} />
-      <Stack.Screen name="Health" component={HealthScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Health" component={HealthScreen} options={{ title: 'Chỉ số sức khỏe' }} />
+      <Stack.Screen name="FallHistory" component={FallHistoryScreen} options={{ title: 'Lịch sử té ngã và SOS' }} />
+      <Stack.Screen name="SymptomHistory" component={SymptomHistoryScreen} options={{ title: 'Triệu chứng và phản hồi' }} />
+      <Stack.Screen name="SymptomReport" component={SymptomReportScreen} options={{ title: 'Báo triệu chứng' }} />
     </Stack.Navigator>
   )
 }

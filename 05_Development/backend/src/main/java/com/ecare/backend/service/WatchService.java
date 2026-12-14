@@ -41,6 +41,7 @@ public class WatchService {
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
     private final PatientAccessService patientAccess;
+    private final AuditLogService auditLogService;
     private final String deviceUid;
 
     public WatchService(LiveStore store,
@@ -48,18 +49,21 @@ public class WatchService {
             DoctorRepository doctorRepository,
             UserRepository userRepository,
             PatientAccessService patientAccess,
+            AuditLogService auditLogService,
             @Value("${ecare.serial.device-uid:${ECARE_SERIAL_DEVICE_UID:}}") String deviceUid) {
         this.store = store;
         this.deviceRepository = deviceRepository;
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
         this.patientAccess = patientAccess;
+        this.auditLogService = auditLogService;
         this.deviceUid = deviceUid;
     }
 
     @Transactional(readOnly = true)
     public WatchDashboardResponse dashboard(CurrentActor actor) {
         Patient patient = watchPatient(actor);
+        logView(actor, patient, AuditLogService.VIEW_VITALS, "Viewed live vital signs");
         DoctorInfo doctorInfo = resolveDoctorInfo(patient);
 
         LiveVitals v = store.latest();
@@ -104,7 +108,8 @@ public class WatchService {
         if (!"hr".equals(metric) && !"spo2".equals(metric)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "metric must be hr or spo2");
         }
-        watchPatient(actor);
+        Patient patient = watchPatient(actor);
+        logView(actor, patient, AuditLogService.VIEW_VITALS, "Viewed vital sign history (" + metric + ")");
         List<VitalHistoryResponse.Point> points = store.history().stream()
                 .map(s -> new VitalHistoryResponse.Point(s.t(), "hr".equals(metric) ? s.bpm() : s.spo2()))
                 .toList();
@@ -113,7 +118,8 @@ public class WatchService {
 
     @Transactional(readOnly = true)
     public List<LiveAlert> alerts(CurrentActor actor) {
-        watchPatient(actor);
+        Patient patient = watchPatient(actor);
+        logView(actor, patient, AuditLogService.VIEW_ALERTS, "Viewed alerts");
         return store.alerts();
     }
 
@@ -155,6 +161,12 @@ public class WatchService {
         }
         patientAccess.requireCanViewPatient(actor, patient);
         return patient;
+    }
+
+    /** BR-21: reading a patient's vital signs or alerts is written to the audit log. */
+    private void logView(CurrentActor actor, Patient patient, String action, String details) {
+        auditLogService.record(actor.userId(), action, "Patient", patient.getPatientId().longValue(), details,
+                actor.ipAddress());
     }
 
     private record DoctorInfo(String name, String phone) {

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { ComingSoon } from '../components/ComingSoon'
+import AuditLogPage from '../admin/AuditLogPage'
 import { AccountManagementPage } from '../common/AccountManagementPage'
 import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
 import { AppointmentDetailPage } from '../doctor/AppointmentDetailPage'
 import { AppointmentListPage } from '../doctor/AppointmentListPage'
-import CareOrdersPage from '../doctor/CareOrdersPage'
 import PatientDetailPage from '../doctor/PatientDetailPage'
 import { PatientListPage } from '../doctor/PatientListPage'
 import SymptomReportsPage from '../doctor/SymptomReportsPage'
@@ -21,6 +21,8 @@ import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
 import StaffPatientListPage from '../staff/StaffPatientListPage'
 import StaffPatientProfilePage from '../staff/StaffPatientProfilePage'
+import DoctorReportPage from '../staff/DoctorReportPage'
+import DoctorReportPatientsPage from '../staff/DoctorReportPatientsPage'
 import OperationReportPage from '../staff/OperationReportPage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
 import TaskCatalogPage from '../staff/TaskCatalogPage'
@@ -38,6 +40,7 @@ const SUB_PAGES: Partial<Record<WebRole, RouteObject[]>> = {
   ],
   STAFF: [
     { path: '/staff/patients/:id', element: <StaffPatientProfilePage /> },
+    { path: '/staff/doctor-reports/:doctorId', element: <DoctorReportPatientsPage /> },
   ],
 }
 
@@ -47,7 +50,6 @@ const PAGES: Record<string, ReactNode> = {
   '/doctor/appointments': <AppointmentListPage />,
   '/doctor/alerts': <AlertListPage />,
   '/doctor/symptom-reports': <SymptomReportsPage />,
-  '/doctor/care-orders': <CareOrdersPage />,
   '/doctor/work-schedule': <WorkSchedulePage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
   '/staff/patients': <StaffPatientListPage />,
@@ -56,8 +58,10 @@ const PAGES: Record<string, ReactNode> = {
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
   '/staff/reports': <OperationReportPage />,
+  '/staff/doctor-reports': <DoctorReportPage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,
+  '/admin/audit-log': <AuditLogPage />,
   '/staff/accounts': <AccountManagementPage />,
   '/staff/task-catalog': <TaskCatalogPage />,
 }

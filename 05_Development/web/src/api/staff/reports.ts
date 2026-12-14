@@ -6,26 +6,26 @@ export interface TaskTypeCount {
   count: number
 }
 
-export interface DoctorAppointmentStats {
-  doctorId: number
-  doctorName: string
+export interface CaregiverStats {
+  caregiverId: number
+  caregiverName: string
   total: number
   completed: number
-  cancelled: number
 }
 
+/** Service report (UC-49): caregiver services booked in a period. */
 export interface OperationReportResponse {
   fromDate: string
   toDate: string
-  activePatients: number
-  totalPatients: number
-  caregiverTasksTotal: number
-  nursingCareOrdersTotal: number
-  alertsTotal: number
-  unresolvedAlerts: number
-  taskCompletionRate: number | null
+  totalTasks: number
+  completedTasks: number
+  cancelledTasks: number
+  /** Not completed and not cancelled yet. */
+  activeTasks: number
+  /** Percent of completed services among the services that were not cancelled; null when there are none. */
+  completionRate: number | null
   tasksByType: TaskTypeCount[]
-  appointmentsByDoctor: DoctorAppointmentStats[]
+  tasksByCaregiver: CaregiverStats[]
 }
 
 export function fetchOperationReport(from: string, to: string): Promise<OperationReportResponse> {

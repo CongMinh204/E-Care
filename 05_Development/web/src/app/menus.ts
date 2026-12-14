@@ -45,12 +45,6 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
     { path: '/doctor/alerts', labelKey: 'menu.doctor.alerts', icon: 'alert' },
     { path: '/doctor/symptom-reports', labelKey: 'menu.doctor.symptomReports', icon: 'message' },
     {
-      path: '/doctor/care-orders',
-      labelKey: 'menu.doctor.careOrders',
-      icon: 'clipboard',
-      subtitleKey: 'page.doctor.careOrders.subtitle',
-    },
-    {
       path: '/doctor/work-schedule',
       labelKey: 'menu.doctor.workSchedule',
       icon: 'calendar',
@@ -77,6 +71,7 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
       subtitleKey: 'page.staff.doctorSchedules.subtitle',
     },
     { path: '/staff/reports', labelKey: 'menu.staff.reports', icon: 'chart' },
+    { path: '/staff/doctor-reports', labelKey: 'menu.staff.doctorReports', icon: 'chart' },
     { path: '/staff/accounts', labelKey: 'menu.staff.accounts', icon: 'user' },
     { path: '/staff/thresholds', labelKey: 'menu.staff.thresholds', icon: 'sliders' },
     { path: '/staff/symptom-catalog', labelKey: 'menu.staff.symptomCatalog', icon: 'list' },
@@ -89,7 +84,12 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
       icon: 'users',
       subtitleKey: 'page.admin.accounts.subtitle',
     },
-    { path: '/admin/audit-log', labelKey: 'menu.admin.auditLog', icon: 'file' },
+    {
+      path: '/admin/audit-log',
+      labelKey: 'menu.admin.auditLog',
+      icon: 'file',
+      subtitleKey: 'page.admin.auditLog.subtitle',
+    },
     { path: '/admin/statistics', labelKey: 'menu.admin.statistics', icon: 'chart' },
   ],
 }

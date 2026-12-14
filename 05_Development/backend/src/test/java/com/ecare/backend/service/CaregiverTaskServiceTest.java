@@ -240,6 +240,56 @@ class CaregiverTaskServiceTest {
                 .isEqualTo(ErrorCode.TASK_RESULT_REQUIRED);
     }
 
+    @Test
+    void twoWayCheckInAndCheckOut_requiresElderlyOrFamilyConfirmation() {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        CaregiverTask task = new CaregiverTask();
+        task.setId(703);
+        task.setPatient(patient);
+        task.setCaregiverTaskType(taskType);
+        task.setRequestedBy(elderlyUser);
+        task.setAssignedCaregiver(cg1);
+        task.setPreferredStart(now.plusMinutes(15));
+        task.setPreferredEnd(now.plusMinutes(75));
+        task.setStatus(CaregiverTaskService.STATUS_ASSIGNED);
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(List.of(1), 100_000L, 100_000L, "Can nuoc am"));
+
+        when(caregiverRepository.findByUser_UserId(21)).thenReturn(Optional.of(cg1));
+        when(caregiverTaskRepository.findDetailedById(703)).thenReturn(Optional.of(task));
+        when(caregiverTaskRepository.save(any(CaregiverTask.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findById(10)).thenReturn(Optional.of(elderlyUser));
+        when(familyLinkRepository.findAcceptedByPatientIdOrderByIdAsc(100)).thenReturn(List.of());
+        when(medicalRecordRepository.findByPatientPatientId(100)).thenReturn(Optional.empty());
+
+        CurrentActor caregiverActor = new CurrentActor(21, "Caregiver", "127.0.0.1");
+        CurrentActor elderlyActor = new CurrentActor(10, "Elderly", "127.0.0.1");
+
+        // 1. Caregiver requests check-in -> status stays Assigned with checkInRequestedAt set
+        var reqCi = service.checkIn(703, caregiverActor);
+        assertThat(reqCi.status()).isEqualTo(CaregiverTaskService.STATUS_ASSIGNED);
+        assertThat(reqCi.checkInRequestedAt()).isNotNull();
+        assertThat(reqCi.checkInTime()).isNull();
+
+        // 2. Elderly confirms check-in -> status becomes In Progress with checkInTime set
+        var confirmedCi = service.confirmCheckIn(703, elderlyActor);
+        assertThat(confirmedCi.status()).isEqualTo(CaregiverTaskService.STATUS_IN_PROGRESS);
+        assertThat(confirmedCi.checkInTime()).isNotNull();
+        assertThat(confirmedCi.checkInRequestedAt()).isNull();
+
+        // 3. Caregiver saves result & requests check-out -> status stays In Progress with checkOutRequestedAt set
+        task.setTaskResult("Da ho tro an uong day du");
+        var reqCo = service.checkOut(703, caregiverActor);
+        assertThat(reqCo.status()).isEqualTo(CaregiverTaskService.STATUS_IN_PROGRESS);
+        assertThat(reqCo.checkOutRequestedAt()).isNotNull();
+        assertThat(reqCo.checkOutTime()).isNull();
+
+        // 4. Elderly confirms check-out -> status becomes Completed with checkOutTime set
+        var confirmedCo = service.confirmCheckOut(703, elderlyActor);
+        assertThat(confirmedCo.status()).isEqualTo(CaregiverTaskService.STATUS_COMPLETED);
+        assertThat(confirmedCo.checkOutTime()).isNotNull();
+        assertThat(confirmedCo.checkOutRequestedAt()).isNull();
+    }
+
     private static Caregiver makeCaregiver(int id, int userId, String name) {
         User u = new User();
         u.setUserId(userId);

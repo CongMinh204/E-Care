@@ -11,7 +11,7 @@ function toIsoDate(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
 
-/** ST_BaoCao — Staff operation report (UC-49, pure CSS bar chart, no export button). */
+/** ST_BaoCao — Staff service report (UC-49): caregiver services by status, type and caregiver. Pure CSS bar chart. */
 export default function OperationReportPage() {
   const { t } = useI18n()
   const today = useMemo(() => new Date(), [])
@@ -109,49 +109,37 @@ export default function OperationReportPage() {
         }}
       >
         <div className="st-card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Bệnh nhân</div>
+          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Dịch vụ chăm sóc</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: '#1d4ed8', marginTop: 4 }}>
-            {report ? `${report.activePatients} / ${report.totalPatients}` : '—'}
+            {report ? report.totalTasks : '—'}
           </div>
-          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-            Đang theo dõi / Tổng số
-          </div>
+          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Tổng lượt đặt trong kỳ</div>
         </div>
 
         <div className="st-card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Công việc chăm sóc</div>
-          <div style={{ fontSize: 28, fontWeight: 800, color: '#0f766e', marginTop: 4 }}>
-            {report ? report.caregiverTasksTotal : '—'}
-          </div>
-          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-            Y lệnh điều dưỡng: {report ? report.nursingCareOrdersTotal : 0}
-          </div>
-        </div>
-
-        <div className="st-card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Cảnh báo</div>
-          <div style={{ fontSize: 28, fontWeight: 800, color: '#dc2626', marginTop: 4 }}>
-            {report ? report.alertsTotal : '—'}
-          </div>
-          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-            Chưa xử lý: {report ? report.unresolvedAlerts : 0}
-          </div>
-        </div>
-
-        <div className="st-card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>
-            Tỉ lệ hoàn thành dịch vụ
-          </div>
+          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Đã hoàn thành</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: '#15803d', marginTop: 4 }}>
-            {report
-              ? report.taskCompletionRate !== null
-                ? `${report.taskCompletionRate}%`
-                : 'N/A'
-              : '—'}
+            {report ? report.completedTasks : '—'}
           </div>
           <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-            Hoàn thành / Không hủy
+            Tỉ lệ hoàn thành: {report ? (report.completionRate !== null ? `${report.completionRate}%` : 'N/A') : '—'}
           </div>
+        </div>
+
+        <div className="st-card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Đang xử lý</div>
+          <div style={{ fontSize: 28, fontWeight: 800, color: '#0f766e', marginTop: 4 }}>
+            {report ? report.activeTasks : '—'}
+          </div>
+          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Chờ phân công, đã phân công, đang làm</div>
+        </div>
+
+        <div className="st-card" style={{ padding: 16 }}>
+          <div style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Đã hủy</div>
+          <div style={{ fontSize: 28, fontWeight: 800, color: '#dc2626', marginTop: 4 }}>
+            {report ? report.cancelledTasks : '—'}
+          </div>
+          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Hủy trước khi check-in</div>
         </div>
       </div>
 
@@ -224,34 +212,32 @@ export default function OperationReportPage() {
         )}
       </div>
 
-      {/* Appointments by doctor table */}
+      {/* Services by caregiver table */}
       <div className="st-card st-table-wrap">
         <div style={{ padding: '14px 16px', borderBottom: '1px solid #e2e8f0' }}>
-          <h3 style={{ margin: 0 }}>Buổi khám theo bác sĩ</h3>
+          <h3 style={{ margin: 0 }}>Dịch vụ theo người chăm sóc</h3>
         </div>
         <table className="st-table">
           <thead>
             <tr>
-              <th>Bác sĩ</th>
-              <th>Buổi khám</th>
-              <th>Hoàn tất</th>
-              <th>Hủy</th>
+              <th>Người chăm sóc</th>
+              <th>Dịch vụ được giao</th>
+              <th>Hoàn thành</th>
             </tr>
           </thead>
           <tbody>
             {!loading &&
-              (report?.appointmentsByDoctor ?? []).map((row) => (
-                <tr key={row.doctorId}>
-                  <td style={{ fontWeight: 600 }}>{row.doctorName}</td>
+              (report?.tasksByCaregiver ?? []).map((row) => (
+                <tr key={row.caregiverId}>
+                  <td style={{ fontWeight: 600 }}>{row.caregiverName}</td>
                   <td>{row.total}</td>
                   <td style={{ color: '#15803d', fontWeight: 600 }}>{row.completed}</td>
-                  <td style={{ color: '#dc2626', fontWeight: 600 }}>{row.cancelled}</td>
                 </tr>
               ))}
-            {!loading && (report?.appointmentsByDoctor.length ?? 0) === 0 && (
+            {!loading && (report?.tasksByCaregiver.length ?? 0) === 0 && (
               <tr>
-                <td colSpan={4} className="st-empty">
-                  Chưa có buổi khám nào trong khoảng thời gian đã chọn.
+                <td colSpan={3} className="st-empty">
+                  Chưa có dịch vụ nào được giao trong khoảng thời gian đã chọn.
                 </td>
               </tr>
             )}

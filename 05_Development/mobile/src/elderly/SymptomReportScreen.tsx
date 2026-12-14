@@ -7,7 +7,6 @@ import { ApiError } from '../api/client';
 import { C } from '../components/vitalsTheme';
 import { errorKey, useI18n } from '../i18n/context';
 import { Card } from '../components/Card';
-import ScreenHeader from '../components/ScreenHeader';
 
 const SYMPTOMS = ['Chóng mặt', 'Đau ngực', 'Khó thở', 'Mệt mỏi', 'Đau đầu', 'Buồn nôn'];
 const LEVELS: { key: SymptomSeverity; label: string }[] = [
@@ -57,7 +56,6 @@ export default function SymptomReportScreen({ navigation }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScreenHeader title="Báo triệu chứng" onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
           <Card>
