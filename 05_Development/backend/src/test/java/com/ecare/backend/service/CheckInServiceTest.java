@@ -111,6 +111,20 @@ class CheckInServiceTest {
     }
 
     @Test
+    void checkInRowCarriesTheResponsibleDoctorOrNone() {
+        // No responsible doctor yet: both fields are null.
+        AppointmentRow none = service.checkIn(staff, APPOINTMENT_ID, null);
+        assertThat(none.responsibleDoctorId()).isNull();
+        assertThat(none.responsibleDoctorName()).isNull();
+
+        appointment.getPatient().setResponsibleDoctorId(9);
+        when(doctorRepository.findDoctorFullName(9)).thenReturn(Optional.of("BS. Phu trach"));
+        AppointmentRow assigned = service.checkIn(staff, APPOINTMENT_ID, null);
+        assertThat(assigned.responsibleDoctorId()).isEqualTo(9);
+        assertThat(assigned.responsibleDoctorName()).isEqualTo("BS. Phu trach");
+    }
+
+    @Test
     void alreadyCheckedInIsRefused() {
         appointment.setCheckInTime(today.atTime(9, 0));
 

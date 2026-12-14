@@ -10,6 +10,8 @@ import {
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { PAGE_SIZE, Pagination } from '../components/Pagination'
+import { fetchAssignableDoctors, type AssignableDoctor } from '../api/staff/doctorReports'
+import { ResponsibleDoctorCell } from './ResponsibleDoctorCell'
 import { dateOf, initials, minutesSince, timeOf } from '../components/appointment'
 import { useDebouncedValue } from '../components/useDebouncedValue'
 import '../css/appointment.css'
@@ -20,6 +22,19 @@ import type { AppointmentRow, CheckInList, VisitStage } from '../types/appointme
 function codeOf(err: unknown): string {
   return err instanceof ApiError ? err.code : 'UNKNOWN'
 }
+
+/** Pill colour and label for the step of the visit a row is at. */
+function statusOf(row: AppointmentRow): { tone: string; label: MessageKey } {
+  if (row.status === 'Completed') return { tone: 'green', label: 'appt.status.Completed' }
+  if (row.status === 'NoShow') return { tone: 'red', label: 'appt.status.NoShow' }
+  if (row.status === 'Cancelled') return { tone: 'gray', label: 'appt.status.Cancelled' }
+  if (row.examStartedAt) return { tone: 'amber', label: 'appt.status.InExam' }
+  if (row.checkInTime) return { tone: 'purple', label: 'checkIn.tab.WAITING' }
+  return { tone: 'blue', label: 'appt.status.Booked' }
+}
+
+/** Avatar colours of the mock-up; one patient always gets the same colour. */
+const AVATAR_TONES = ['teal', 'blue', 'amber', 'purple']
 
 /** Check-in is open the whole day of the appointment; the dialog warns about a patient this much early... */
 const EARLY_WARN_MIN = 60
@@ -73,6 +88,8 @@ export function CheckInPage() {
   const [doctorId, setDoctorId] = useState<number | 'all'>('all')
   const [reload, setReload] = useState(0)
   const [doctors, setDoctors] = useState<CheckInDoctor[]>([])
+  // Active doctors for the responsible-doctor list, once.
+  const [assignable, setAssignable] = useState<AssignableDoctor[]>([])
   const [selected, setSelected] = useState<AppointmentRow | null>(null)
   const [verified, setVerified] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -95,6 +112,9 @@ export function CheckInPage() {
   useEffect(() => {
     fetchCheckInDoctors()
       .then((items) => setDoctors([...items].sort((a, b) => a.fullName.localeCompare(b.fullName))))
+      .catch(() => undefined)
+    fetchAssignableDoctors()
+      .then(setAssignable)
       .catch(() => undefined)
   }, [])
 
@@ -157,65 +177,76 @@ export function CheckInPage() {
     }
   }
 
-  /** Arrival and waiting time, or how late the patient is. */
-  const timing = (row: AppointmentRow) => {
+  /** "Trạng thái" column: a coloured pill for the step of the visit, then how long until, how late or how long waiting. */
+  const statusCell = (row: AppointmentRow) => {
+    const { tone, label } = statusOf(row)
+    let detail = null
+    if (row.status === 'Booked' && !row.checkInTime) {
+      const late = minutesSince(row.start, now)
+      detail =
+        late > 0 ? (
+          <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
+        ) : (
+          <span className="appt-muted">{t('checkIn.dueIn').replace('{n}', String(-late))}</span>
+        )
+    } else if (row.status === 'Booked' && row.examStartedAt) {
+      detail = (
+        <span className="appt-muted">
+          {t('checkIn.inExamSince')} {timeOf(row.examStartedAt)}
+        </span>
+      )
+    } else if (row.status === 'Booked' && row.checkInTime) {
+      const waited = Math.max(0, minutesSince(row.checkInTime, now))
+      detail = <span className="appt-muted">{t('checkIn.waitingFor').replace('{n}', String(waited))}</span>
+    }
+    return (
+      <div className="ci-cell-stack">
+        <span className={`ci-pill ${tone}`}>
+          <i />
+          {t(label)}
+        </span>
+        {detail}
+      </div>
+    )
+  }
+
+  /** "Check-in" column: the check-in time, or the Check-in button with no-show and cancel. */
+  const checkInCell = (row: AppointmentRow) => {
+    const sinceStart = minutesSince(row.start, now)
     if (row.checkInTime) {
-      const waited = minutesSince(row.checkInTime, now)
       const late = minutesSince(row.start, new Date(row.checkInTime))
+      // Checked in but not in exam (e.g. called in and not present): may have left; Staff can close the visit.
+      const canLeave = row.status === 'Booked' && !row.examStartedAt && sinceStart >= NO_SHOW_AFTER_MIN
       return (
-        <div className="appt-timing">
-          <span>
-            {t('checkIn.arrivedAt')} {timeOf(row.checkInTime)}
+        <div className="ci-cell-stack">
+          <span className="ci-pill green">
+            <i />
+            {t('checkIn.checkedInPill').replace('{t}', timeOf(row.checkInTime))}
           </span>
           {late > NO_SHOW_AFTER_MIN && (
             <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
           )}
-          {stage === 'WAITING' && (
-            <span className="appt-muted">{t('checkIn.waitingFor').replace('{n}', String(Math.max(0, waited)))}</span>
-          )}
-          {row.examStartedAt && stage === 'IN_EXAM' && (
-            <span className="appt-muted">
-              {t('checkIn.inExamSince')} {timeOf(row.examStartedAt)}
-            </span>
+          {canLeave && (
+            <button type="button" className="ci-btn" onClick={() => openDialog(row, 'noShow')}>
+              {t('checkIn.leftButton')}
+            </button>
           )}
         </div>
       )
     }
     if (row.status !== 'Booked') return <span className="appt-muted">–</span>
-    const late = minutesSince(row.start, now)
-    if (late > 0) return <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
-    return <span className="appt-muted">{t('checkIn.dueIn').replace('{n}', String(-late))}</span>
-  }
-
-  const actions = (row: AppointmentRow) => {
-    if (row.status !== 'Booked') return <span className="appt-muted">–</span>
-    const sinceStart = minutesSince(row.start, now)
-    if (row.checkInTime) {
-      // Checked in but not in exam (e.g. called in and not present): may have left; Staff can close the visit.
-      if (row.examStartedAt || sinceStart < NO_SHOW_AFTER_MIN) return <span className="appt-muted">–</span>
-      return (
-        <div className="appt-row-actions">
-          <button type="button" className="appt-action" onClick={() => openDialog(row, 'noShow')}>
-            {t('checkIn.leftButton')}
-          </button>
-        </div>
-      )
-    }
     return (
-      <div className="appt-row-actions">
-        <button
-          type="button"
-          className="appt-action primary"
-          onClick={() => openDialog(row, 'checkIn')}
-        >
-          <Icon name="check" size={14} /> {t('checkIn.button')}
+      <div className="ci-actions">
+        <button type="button" className="ci-checkin-btn" onClick={() => openDialog(row, 'checkIn')}>
+          <Icon name="tick" size={18} />
+          {t('checkIn.button')}
         </button>
         {sinceStart >= NO_SHOW_AFTER_MIN && (
-          <button type="button" className="appt-action" onClick={() => openDialog(row, 'noShow')}>
+          <button type="button" className="ci-btn" onClick={() => openDialog(row, 'noShow')}>
             {t('checkIn.noShowButton')}
           </button>
         )}
-        <button type="button" className="appt-action danger" onClick={() => openDialog(row, 'cancel')}>
+        <button type="button" className="ci-btn danger" onClick={() => openDialog(row, 'cancel')}>
           {t('checkIn.cancelButton')}
         </button>
       </div>
@@ -238,75 +269,85 @@ export function CheckInPage() {
   }
 
   const showQueue = stage === 'WAITING' || stage === 'IN_EXAM' || stage === 'COMPLETED'
-  // Not arrived: check in, no-show, cancel. Waiting: "left" for a patient who did not come in when called.
-  const showActions = stage === 'NOT_ARRIVED' || stage === 'WAITING'
+
+  const assigned = () => {
+    setDone(t('checkIn.assigned'))
+    setReload((n) => n + 1)
+  }
 
   let body
   if (loadError) {
-    body = <div className="appt-message error">{t(errorKey(loadError))}</div>
+    body = <div className="appt-message error ci-message">{t(errorKey(loadError))}</div>
   } else if (list === null) {
-    body = <div className="appt-message">{t('common.loading')}</div>
+    body = <div className="appt-message ci-message">{t('common.loading')}</div>
   } else if (rows.length === 0) {
     const empty: MessageKey = pending ? 'common.loading' : q ? 'appt.noMatch' : 'checkIn.emptyTab'
-    body = <div className="appt-message">{t(empty)}</div>
+    body = <div className="appt-message ci-message">{t(empty)}</div>
   } else {
     body = (
-      <div className={pending ? 'appt-table-wrap pending' : 'appt-table-wrap'} aria-busy={pending}>
-        <table className="appt-table">
-          <thead>
-            <tr>
-              {showQueue && <th>{t('checkIn.col.queue')}</th>}
-              <th>{t('appt.col.time')}</th>
-              <th>{t('appt.col.patient')}</th>
-              <th>{t('appt.col.doctor')}</th>
-              <th>{t('checkIn.col.timing')}</th>
-              {showActions && <th>{t('checkIn.col.actions')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.appointmentId}>
-                {showQueue && (
-                  <td>
-                    <span className="appt-queue">{row.queueNumber ?? '–'}</span>
-                  </td>
-                )}
-                <td className="appt-time">{timeOf(row.start)}</td>
+      <table className="ci-table">
+        <thead>
+          <tr>
+            {showQueue && <th>{t('checkIn.col.queue')}</th>}
+            <th>{t('appt.col.time')}</th>
+            <th>{t('appt.col.patient')}</th>
+            <th>{t('checkIn.col.examDoctor')}</th>
+            <th>{t('checkIn.col.responsible')}</th>
+            <th>{t('appt.col.status')}</th>
+            <th>{t('appt.col.checkIn')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.appointmentId}
+              className={row.responsibleDoctorId == null && row.checkInTime != null ? 'ci-needs-doctor' : undefined}
+            >
+              {showQueue && (
                 <td>
-                  <div className="appt-person">
-                    <span className="appt-avatar">{initials(row.patientName)}</span>
-                    <div>
-                      <div className="appt-person-name">{row.patientName}</div>
-                      <div className="appt-person-sub">
-                        {row.patientCode} · {row.patientPhone}
-                      </div>
-                      {row.reason && (
-                        <div className="appt-reason" title={row.reason}>
-                          {row.reason}
-                        </div>
-                      )}
+                  <span className="appt-queue">{row.queueNumber ?? '–'}</span>
+                </td>
+              )}
+              <td>{timeOf(row.start)}</td>
+              <td>
+                <div className="ci-person">
+                  <span className={`ci-avatar ${AVATAR_TONES[row.patientId % AVATAR_TONES.length]}`}>
+                    {initials(row.patientName)}
+                  </span>
+                  <div>
+                    <div className="ci-person-name">{row.patientName}</div>
+                    <div className="ci-person-sub">
+                      {row.patientCode} · {row.patientPhone}
                     </div>
+                    {row.reason && (
+                      <div className="appt-reason" title={row.reason}>
+                        {row.reason}
+                      </div>
+                    )}
                   </div>
-                </td>
-                <td>
-                  {t('role.doctorPrefix')} {row.doctorName}
-                </td>
-                <td>{timing(row)}</td>
-                {showActions && <td>{actions(row)}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <Pagination
-          page={list.page}
-          pageCount={list.totalPages}
-          total={list.totalItems}
-          pageSize={list.size}
-          onChange={setPage}
-        />
-      </div>
+                </div>
+              </td>
+              <td>
+                {t('role.doctorPrefix')} {row.doctorName}
+              </td>
+              <td>
+                <ResponsibleDoctorCell
+                  key={`${row.appointmentId}-${row.responsibleDoctorId ?? 'none'}-${row.checkInTime ?? ''}`}
+                  row={row}
+                  doctors={assignable}
+                  onAssigned={assigned}
+                />
+              </td>
+              <td>{statusCell(row)}</td>
+              <td>{checkInCell(row)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     )
   }
+
+  const checkedIn = list ? list.waiting + list.inExam + list.completed : null
 
   // A checked-in patient marked as NoShow has left before the exam.
   const left = mode === 'noShow' && selected?.checkInTime != null
@@ -331,14 +372,38 @@ export function CheckInPage() {
 
   return (
     <>
-      <div className="card">
-        <div className="appt-day-head">
-          <div className="appt-stat-label">{t('checkIn.stat.today')}</div>
-          <div className="appt-day-total">
-            {list?.total ?? '–'} <span className="appt-muted">{list ? `· ${dateOf(list.date)}` : ''}</span>
+      <div className="ci-page">
+        <div className="ci-stats">
+          <div className="ci-stat">
+            <span className="ci-stat-icon purple">
+              <Icon name="calendar" size={26} />
+            </span>
+            <div>
+              <div className="ci-stat-label">{t('checkIn.stat.today')}</div>
+              <div className="ci-stat-value">{list?.total ?? '–'}</div>
+              {list && <div className="ci-stat-sub purple">{dateOf(list.date)}</div>}
+            </div>
+          </div>
+          <div className="ci-stat">
+            <span className="ci-stat-icon green">
+              <Icon name="tick" size={26} />
+            </span>
+            <div>
+              <div className="ci-stat-label">{t('checkIn.stat.checkedIn')}</div>
+              <div className="ci-stat-value">{checkedIn ?? '–'}</div>
+            </div>
+          </div>
+          <div className="ci-stat">
+            <span className="ci-stat-icon amber">
+              <Icon name="clock" size={26} />
+            </span>
+            <div>
+              <div className="ci-stat-label">{t('checkIn.stat.notArrived')}</div>
+              <div className="ci-stat-value">{list?.notArrived ?? '–'}</div>
+            </div>
           </div>
         </div>
-        <div className="appt-tabs" role="tablist">
+        <div className="appt-tabs ci-tabs" role="tablist">
           {STAGES.map((s) => (
             <button
               key={s.stage}
@@ -352,11 +417,11 @@ export function CheckInPage() {
             </button>
           ))}
         </div>
-        {done && <div className="appt-success">{done}</div>}
-        {actionError && !selected && <div className="appt-error">{t(errorKey(actionError))}</div>}
-        <div className="appt-toolbar">
-          <label className="appt-search">
-            <Icon name="search" size={16} />
+        {done && <div className="appt-success ci-flash">{done}</div>}
+        {actionError && !selected && <div className="appt-error ci-flash">{t(errorKey(actionError))}</div>}
+        <div className="ci-toolbar">
+          <label className="ci-search">
+            <Icon name="search" size={20} />
             <input
               type="search"
               value={search}
@@ -365,7 +430,7 @@ export function CheckInPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          <label className="appt-select">
+          <label className="ci-select">
             {t('appt.col.doctor')}
             <select
               value={doctorId}
@@ -380,8 +445,20 @@ export function CheckInPage() {
             </select>
           </label>
         </div>
-        {body}
-        <div className="appt-footer-note">{t('checkIn.footer')}</div>
+        <div className={pending ? 'ci-table-box pending' : 'ci-table-box'} aria-busy={pending}>
+          {body}
+        </div>
+        {list && rows.length > 0 && (
+          <Pagination
+            page={list.page}
+            pageCount={list.totalPages}
+            total={list.totalItems}
+            pageSize={list.size}
+            onChange={setPage}
+          />
+        )}
+        <div className="ci-note">{t('checkIn.footerAssign')}</div>
+        <div className="ci-note">{t('checkIn.footer')}</div>
       </div>
 
       {selected && (

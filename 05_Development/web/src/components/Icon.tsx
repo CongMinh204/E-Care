@@ -29,6 +29,22 @@ const PATHS = {
       <rect x="8" y="2" width="8" height="4" rx="1" />
     </>
   ),
+  chevron: <path d="M6 9l6 6 6-6" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4M12 8h.01" />
+    </>
+  ),
+  back: <path d="M19 12H5M12 19l-7-7 7-7" />,
+  close: <path d="M18 6L6 18M6 6l12 12" />,
+  tick: <path d="M20 6L9 17l-5-5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </>
+  ),
   shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
   file: (
     <>

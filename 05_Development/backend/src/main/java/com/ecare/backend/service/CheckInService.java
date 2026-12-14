@@ -138,7 +138,14 @@ public class CheckInService {
         return new AppointmentRow(appointmentId, appointment.getScheduledStart(), appointment.getScheduledEnd(),
                 appointment.getStatus(), now, patient.getPatientId(), patient.getPatientCode(),
                 patientUser.getFullName(), patientUser.getPhone(), appointment.getDoctor().getDoctorId(),
-                doctorUser.getFullName(), appointment.getReason(), queueNumber, null);
+                doctorUser.getFullName(), appointment.getReason(), queueNumber, null,
+                patient.getResponsibleDoctorId(), responsibleDoctorName(patient));
+    }
+
+    /** Name of the patient's responsible doctor, or null when none is assigned. */
+    private String responsibleDoctorName(Patient patient) {
+        return patient.getResponsibleDoctorId() == null ? null
+                : doctorRepository.findDoctorFullName(patient.getResponsibleDoctorId()).orElse(null);
     }
 
     /**
@@ -195,7 +202,8 @@ public class CheckInService {
                 "NoShow", appointment.getCheckInTime(), patient.getPatientId(), patient.getPatientCode(), patientUser.getFullName(),
                 patientUser.getPhone(), appointment.getDoctor().getDoctorId(),
                 appointment.getDoctor().getUser().getFullName(), appointment.getReason(),
-                appointment.getQueueNumber(), null);
+                appointment.getQueueNumber(), null,
+                patient.getResponsibleDoctorId(), responsibleDoctorName(patient));
     }
 
     /** In-app notification to the doctor that the patient has arrived (UI text is Vietnamese). */

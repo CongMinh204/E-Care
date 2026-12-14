@@ -71,7 +71,12 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
       subtitleKey: 'page.staff.doctorSchedules.subtitle',
     },
     { path: '/staff/reports', labelKey: 'menu.staff.reports', icon: 'chart' },
-    { path: '/staff/doctor-reports', labelKey: 'menu.staff.doctorReports', icon: 'chart' },
+    {
+      path: '/staff/doctor-reports',
+      labelKey: 'menu.staff.doctorReports',
+      icon: 'chart',
+      subtitleKey: 'page.staff.doctorReports.subtitle',
+    },
     { path: '/staff/accounts', labelKey: 'menu.staff.accounts', icon: 'user' },
     { path: '/staff/thresholds', labelKey: 'menu.staff.thresholds', icon: 'sliders' },
     { path: '/staff/symptom-catalog', labelKey: 'menu.staff.symptomCatalog', icon: 'list' },

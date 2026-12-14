@@ -186,3 +186,19 @@
   gap: 10px;
 }
 
+.layout-header-title { flex: 1; }
+.layout-back {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.layout-back:hover { background: var(--color-bg); }
+.layout-eyebrow { font-size: 13px; color: var(--color-muted); }

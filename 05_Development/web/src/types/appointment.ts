@@ -25,6 +25,9 @@ export interface AppointmentRow {
   queueNumber: number | null
   /** When the doctor called the patient in; null while waiting. */
   examStartedAt: string | null
+  /** The patient's responsible doctor (BR-01); null until Staff assign one. */
+  responsibleDoctorId: number | null
+  responsibleDoctorName: string | null
 }
 
 /** Paging fields of a list searched on the back end. `page` counts from 0. */

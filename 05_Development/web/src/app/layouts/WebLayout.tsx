@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { initials } from '../../common/initials'
 import { NotificationBell } from '../../common/NotificationBell'
@@ -8,12 +9,21 @@ import { useAuth } from '../auth-context'
 import { MENUS, isWebRole } from '../menus'
 import '../../css/WebLayout.css'
 
+/** What a page gets from `useOutletContext`: sets a title that depends on loaded data (e.g. a doctor's name). */
+export interface HeaderContext {
+  setHeaderTitle: (title: string) => void
+}
+
 /** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
 export function WebLayout() {
   const { user, logout } = useAuth()
   const { t } = useI18n()
   const location = useLocation()
   const navigate = useNavigate()
+  // Title set by the current page; only valid for the path it was set on.
+  const [custom, setCustom] = useState<{ path: string; title: string } | null>(null)
+  const path = location.pathname
+  const setHeaderTitle = useCallback((title: string) => setCustom({ path, title }), [path])
 
   if (!user || !isWebRole(user.role)) return null
   const menu = MENUS[user.role]
@@ -37,6 +47,9 @@ export function WebLayout() {
     : isStaffPatientDetail
       ? 'page.staff.patientDetail.subtitle'
       : current?.subtitleKey
+  // Detail of a doctor report: back button, small parent name above a title with the doctor's name (ST_BaoCaoBacSiChiTiet).
+  const isDoctorReportDetail = /^\/staff\/doctor-reports\/[^/]+/.test(location.pathname)
+  const customTitle = custom?.path === location.pathname ? custom.title : ''
   const displayName = user.role === 'DOCTOR' ? `${t('role.doctorPrefix')} ${user.fullName}` : user.fullName
 
   const handleLogout = async () => {
@@ -82,16 +95,35 @@ export function WebLayout() {
 
       <div className="layout-main">
         <header className="layout-header">
+          {isDoctorReportDetail && (
+            <button
+              type="button"
+              className="layout-back"
+              aria-label={t('common.back')}
+              onClick={() => navigate('/staff/doctor-reports')}
+            >
+              <Icon name="back" size={20} />
+            </button>
+          )}
           <div className="layout-header-title">
-            <h1>{t(titleKey)}</h1>
-            {subtitleKey && <div className="layout-subtitle">{t(subtitleKey)}</div>}
+            {isDoctorReportDetail ? (
+              <>
+                <div className="layout-eyebrow">{t('menu.staff.doctorReports')}</div>
+                <h1>{customTitle || '\u00a0'}</h1>
+              </>
+            ) : (
+              <>
+                <h1>{t(titleKey)}</h1>
+                {subtitleKey && <div className="layout-subtitle">{t(subtitleKey)}</div>}
+              </>
+            )}
           </div>
           <div className="layout-header-tools">
             <NotificationBell />
           </div>
         </header>
         <main className="layout-content">
-          <Outlet />
+          <Outlet context={{ setHeaderTitle } satisfies HeaderContext} />
         </main>
       </div>
     </div>

@@ -89,12 +89,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
             select new com.ecare.backend.dto.appointment.AppointmentRow(
                 a.appointmentId, a.scheduledStart, a.scheduledEnd, a.status, a.checkInTime,
                 p.patientId, p.patientCode, pu.fullName, pu.phone, d.doctorId, du.fullName, a.reason,
-                a.queueNumber, a.examStartedAt)
+                a.queueNumber, a.examStartedAt, p.responsibleDoctorId, rdu.fullName)
             from Appointment a
             join a.patient p
             join User pu on pu.userId = p.userId
             join a.doctor d
             join d.user du
+            left join Doctor rd on rd.doctorId = p.responsibleDoctorId
+            left join rd.user rdu
             where a.status <> 'Cancelled'
               and a.scheduledStart >= :from and a.scheduledStart < :to
               and (:doctorId is null or d.doctorId = :doctorId)
@@ -114,12 +116,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
             select new com.ecare.backend.dto.appointment.AppointmentRow(
                 a.appointmentId, a.scheduledStart, a.scheduledEnd, a.status, a.checkInTime,
                 p.patientId, p.patientCode, pu.fullName, pu.phone, d.doctorId, du.fullName, a.reason,
-                a.queueNumber, a.examStartedAt)
+                a.queueNumber, a.examStartedAt, p.responsibleDoctorId, rdu.fullName)
             from Appointment a
             join a.patient p
             join User pu on pu.userId = p.userId
             join a.doctor d
             join d.user du
+            left join Doctor rd on rd.doctorId = p.responsibleDoctorId
+            left join rd.user rdu
             where a.status <> 'Cancelled'
               and a.scheduledStart >= :from and a.scheduledStart < :to
               and (:doctorId is null or d.doctorId = :doctorId)
