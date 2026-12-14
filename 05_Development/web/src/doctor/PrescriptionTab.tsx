@@ -186,10 +186,7 @@ function PrescriptionContent({ patientId }: Props) {
               </div>
               <div id={`rx-items-${prescription.prescriptionId}`} hidden={!open}>
                 <PrescriptionMedicines items={items} startDate={prescription.startDate} today={today} />
-                <div className="dr-rx-card-foot"><span>{prescription.doctorName || 'Chưa ghi nhận bác sĩ kê đơn'}</span>
-                  {prescription.items.some(item => item.current === false) && <button type="button" className="dr-link-btn"
-                    onClick={() => setViewing(prescription.prescriptionId)}>Thuốc đã thay thế hoặc bỏ</button>}
-                </div>
+                <div className="dr-rx-card-foot"><span>{prescription.doctorName || 'Chưa ghi nhận bác sĩ kê đơn'}</span></div>
               </div>
             </article>
           })}

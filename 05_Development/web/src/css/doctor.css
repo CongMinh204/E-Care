@@ -562,8 +562,6 @@
 .dr-rx-detail-meta dt { color: var(--dr-sub); font-size: .7rem; margin-bottom: 3px; }
 .dr-rx-detail-meta dd { margin: 0; }
 .dr-rx-detail-meta a { color: var(--dr-blue); }
-.dr-rx-versions { margin-top: 12px; border-top: 1px solid var(--dr-line); padding-top: 12px; }
-.dr-rx-versions summary { color: var(--dr-blue); font-size: .8rem; cursor: pointer; margin-bottom: 10px; }
 .dr-rx-detail-note { font-size: .8rem; }
 @media (max-width: 700px) {
   .dr-rx-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }

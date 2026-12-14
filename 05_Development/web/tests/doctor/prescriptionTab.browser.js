@@ -188,13 +188,11 @@ async (browserPage) => {
     await modal.getByText('Historical current name', { exact: true }).waitFor();
     check(await modal.getByRole('textbox').count() === 0 && await modal.getByRole('button', { name: /Sửa|Dừng/ }).count() === 0,
       'Historical prescription detail contains the actual read-only record, not edit controls');
-    await modal.getByText('Thuốc đã thay thế hoặc bỏ (1)', { exact: true }).click();
-    await modal.getByText('Historical retired name', { exact: true }).waitFor();
-    check((await modal.locator('.dr-rx-versions').innerText()).includes('06:45')
-      && (await modal.locator('.dr-rx-versions').innerText()).includes('2.5 mg'),
-    'Retired item versions remain available with their original dose and schedule');
-    check(!(await modal.locator('.dr-rx-versions').innerText()).includes('20/11/2026'),
-      'Retired version dates are not invented from a mutable prescription start date');
+    check(await modal.getByText(/Thuốc đã thay thế hoặc bỏ/).count() === 0
+      && await modal.getByText('Historical retired name', { exact: true }).count() === 0,
+    'Prescription detail hides the retired medicine section');
+    check(await modal.locator('.dr-rx-medicines tbody td:last-child').first().innerText() === '7 ngày',
+      'Prescription detail shows duration without repeating the start and end dates');
     await page.keyboard.press('Escape');
     await modal.waitFor({ state: 'hidden' });
     check(await openHistory.evaluate(el => el === document.activeElement), 'Closing detail returns focus to its opener');
@@ -307,23 +305,8 @@ async (browserPage) => {
       'Current catalog medicines retain their source item IDs without submitting retired versions');
     check(await page.getByRole('button', { name: '7 ngày', exact: true }).getAttribute('aria-pressed') === 'true',
       'Saving refreshes adherence without resetting the selected period');
-    const activeVersions = first.getByRole('button', { name: 'Thuốc đã thay thế hoặc bỏ', exact: true });
-    check(await activeVersions.count() === 1,
-      'An edited Active prescription keeps a reachable path to its retired medicine versions');
-    await activeVersions.click();
-    modal = page.getByRole('dialog');
-    await modal.getByRole('heading', { name: 'Đơn #28', exact: true }).waitFor();
-    await modal.getByText('Thuốc đã thay thế hoặc bỏ (2)', { exact: true }).click();
-    const retiredActive = modal.locator('.dr-rx-versions');
-    check((await retiredActive.innerText()).includes('5 mg')
-      && (await retiredActive.innerText()).includes('08:15')
-      && !(await retiredActive.innerText()).includes('12/12/2026'),
-    'Active course history shows original dosage and schedule without fabricated version dates');
-    check(await modal.getByRole('textbox').count() === 0
-      && await modal.getByRole('button', { name: /Sửa|Dừng/ }).count() === 0,
-    'Active medicine-version details are read-only for the exact selected prescription');
-    await page.keyboard.press('Escape');
-    await modal.waitFor({ state: 'hidden' });
+    check(await first.getByRole('button', { name: 'Thuốc đã thay thế hoặc bỏ', exact: true }).count() === 0,
+      'Active prescriptions have no entry to the removed retired medicine section');
     await first.getByRole('button', { name: 'Sửa đơn', exact: true }).click();
     modal = page.getByRole('dialog');
     await modal.getByLabel('Ghi chú đơn thuốc', { exact: true }).waitFor();
