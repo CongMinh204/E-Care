@@ -194,7 +194,7 @@ async (browserPage) => {
     const rows = page.locator('.ag-rows button');
     check(await page.locator('.layout-header .layout-search input').isVisible(), 'Search stays in header');
     check(await page.locator('.layout-header .ag-tools button').innerText() === 'Tất cả (21)', 'Real assigned count in header');
-    check(await page.locator('.ag-tasks section').nth(2).locator('h3').innerText() === 'Rà soát hôm nay', 'Review column retained');
+    check(await page.locator('.ag-tasks section').nth(1).locator('h3').innerText() === 'Rà soát hôm nay', 'Review column retained');
     check(await page.locator('.dr-pl-filters, [aria-label="Bộ lọc"], .ag-filter-button').count() === 0,
       'No filter panel or filter toggle in the patient list');
     check(await page.locator('.ag-body .link').filter({ hasText: 'Xem hồ sơ' }).count() === 1, 'Profile link beside medical record');
@@ -254,12 +254,12 @@ async (browserPage) => {
     vitals = { heartRate: 135, spo2: 93 };
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await readings.first().getByText('135').waitFor();
-    check(await readings.first().locator('.red').count() === 1, 'High pulse is highlighted red');
-    check(await readings.last().locator('.orange').count() === 1, 'Low SpO2 is highlighted orange');
+    check(await readings.locator('.red,.orange,.green').count() === 0, 'Saved readings have no alert or threshold badges');
+    check(await readings.last().getByText('93').isVisible(), 'Saved SpO2 remains visible');
     vitals = { heartRate: 120, spo2: 94 };
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await readings.last().getByText('94').waitFor();
-    check(await readings.locator('.green').count() === 2, 'Exact thresholds are not exceeded');
+    check(await readings.locator('span').count() === 0, 'Readings are displayed without threshold classifications');
     async function poll() {
       const response = page.waitForResponse(r => r.url().endsWith('/doctor/patients'));
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -356,73 +356,23 @@ async (browserPage) => {
     check(await page.locator('.ag-rows button').count() === 1, 'Search matches patient codes without case sensitivity');
     await showAll();
     await page.getByText('Tăng huyết áp · Đái tháo đường').waitFor();
-    const criticalBadge = page.getByRole('button', { name: 'Cảnh báo nghiêm trọng', exact: true });
-    await criticalBadge.click();
-    let modal = page.getByRole('dialog');
-    await modal.getByRole('heading', { name: 'Cảnh báo chưa giải quyết — Nguyễn Văn An', exact: true }).waitFor();
-    await modal.getByText('Nhịp tim cao bất thường', { exact: true }).waitFor();
-    const beforeHidden = requests.filter(request => request.path === '/api/v1/doctor/patients'
-      || request.path === '/api/v1/doctor/patients/1/alerts').length;
+    check(await page.locator('.ag-tasks section').count() === 2, 'Only examination and daily review groups remain');
+    check(await page.locator('.ag-alert,.ag-rows .red,.ag-rows .orange').count() === 0,
+      'Patient list has no alert badges or alert popup trigger');
+    check(!requests.some(request => /^\/api\/v1\/doctor\/patients\/\d+\/alerts$/.test(request.path)),
+      'Patient list does not fetch popup alerts');
+    const beforeHidden = requests.filter(request => request.path === '/api/v1/doctor/patients').length;
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.waitForTimeout(10_500);
-    check(requests.filter(request => request.path === '/api/v1/doctor/patients'
-      || request.path === '/api/v1/doctor/patients/1/alerts').length === beforeHidden,
-    'Hidden-tab summaries and popup suspend their ten-second polling');
+    check(requests.filter(request => request.path === '/api/v1/doctor/patients').length === beforeHidden,
+      'Hidden-tab summaries suspend polling');
     const visibleSummary = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/doctor/patients');
-    const visiblePopup = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/doctor/patients/1/alerts');
-    await page.evaluate(() => {
-      delete document.hidden;
-      delete document.visibilityState;
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await Promise.all([visibleSummary, visiblePopup]);
-    check(true, 'Returning to a visible tab refreshes summaries and the open popup');
-    check((await modal.innerText()).includes('12/12/2026 · 00:30'), 'Popup time stays clinic-local in a New York browser');
-    check(!(await modal.innerText()).includes('TEST-P001') && !(await modal.innerText()).includes('Đang mở:'),
-      'Popup has the name but no patient code or explanatory status paragraphs');
-    check(await modal.locator('.dr-pl-event-state').evaluateAll(elements => elements.every(element =>
-      getComputedStyle(element).color === 'rgb(82, 98, 119)' && getComputedStyle(element).cursor === 'default')),
-    'Open and acknowledged are neutral labels, not blue links');
-    await page.keyboard.press('Escape');
-    await modal.waitFor({ state: 'hidden' });
-    check(await criticalBadge.evaluate(el => el === document.activeElement), 'Closing the alert popup returns keyboard focus');
-    alertStatus = 500;
-    await criticalBadge.click();
-    modal = page.getByRole('dialog');
-    await modal.getByRole('alert').waitFor();
-    check((await modal.innerText()).includes('Không tải được cảnh báo')
-      && !(await modal.innerText()).includes('Không còn cảnh báo'),
-    'A failed popup request stays an error instead of an empty result');
-    alertStatus = 200;
-    await modal.getByRole('button', { name: 'Thử lại', exact: true }).click();
-    await modal.getByText('Nhịp tim cao bất thường', { exact: true }).waitFor();
-    check(true, 'Popup retry recovers the same patient alerts');
-    await page.keyboard.press('Escape');
-    deferPatientOne = true;
-    const oldRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/v1/doctor/patients/1/alerts');
-    await criticalBadge.click();
-    await oldRequest;
-    await page.keyboard.press('Escape');
-    await rows.filter({ hasText: 'Trần Thị Bình' }).click();
-    await page.getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).click();
-    modal = page.getByRole('dialog');
-    await modal.getByText('SpO₂ thấp của Bình', { exact: true }).waitFor();
-    const oldReturned = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/doctor/patients/1/alerts');
-    deferPatientOne = false;
-    delayPatientOne();
-    await oldReturned;
-    check((await modal.innerText()).includes('Trần Thị Bình') && !(await modal.innerText()).includes('Nhịp tim cao'),
-      'A late previous-patient response cannot replace the new popup');
-    await page.keyboard.press('Escape');
-    await search.fill('nguyen van an');
-    await criticalBadge.click();
-    modal = page.getByRole('dialog');
-    await modal.getByText('Nhịp tim cao bất thường', { exact: true }).waitFor();
-    await modal.getByRole('button', { name: /Xem và xử lý/ }).first().click();
+    await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
+    await visibleSummary;
+    await page.goto('http://127.0.0.1:5177/doctor/alerts?patientId=1&alertId=101');
     await page.getByRole('heading', { name: 'Nhịp tim cao bất thường', exact: true }).waitFor();
     check(new URL(page.url()).searchParams.get('patientId') === '1'
       && new URL(page.url()).searchParams.get('alertId') === '101',
@@ -449,10 +399,8 @@ async (browserPage) => {
     'Resolution sends its note to the selected database endpoint');
     await page.getByRole('button', { name: '← Danh sách bệnh nhân', exact: true }).click();
     await search.waitFor();
-    check(await search.inputValue() === 'nguyen van an', 'Returning from alert processing preserves list filters');
-    await page.getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).waitFor();
-    check(await page.getByRole('button', { name: 'Cảnh báo nghiêm trọng', exact: true }).count() === 0,
-      'Resolving an alert removes its priority badge when the list reloads');
+    check(await search.isVisible(), 'Standalone alert detail can return to patient list');
+    check(await page.locator('.ag-alert').count() === 0, 'Returning from alerts does not add list alert badges');
     await showAll();
     for (const width of [1024, 720, 360]) {
       await page.setViewportSize({ width, height: 900 });
@@ -463,17 +411,6 @@ async (browserPage) => {
       check(await search.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth),
         `The search control stays reachable at ${width}px`);
     }
-    await page.getByRole('button', { name: 'Cảnh báo cần chú ý', exact: true }).first().click();
-    modal = page.getByRole('dialog');
-    await modal.getByRole('button', { name: /Xem và xử lý/ }).first().waitFor();
-    check(await modal.evaluate(el => {
-      const bounds = el.getBoundingClientRect();
-      return bounds.left >= 0 && bounds.right <= window.innerWidth
-        && bounds.top >= 0 && bounds.bottom <= window.innerHeight;
-    }), 'The alert popup fits a 360px screen');
-    await page.keyboard.press('Tab');
-    check(await modal.evaluate(el => el.contains(document.activeElement)), 'Native modal keeps keyboard focus inside');
-    await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1400, height: 1000 });
     listStatus = 500;
     await openList();

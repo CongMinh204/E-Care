@@ -3,7 +3,6 @@ package com.ecare.backend.service;
 import com.ecare.backend.dto.patient.DoctorPatientSummaryResponse;
 import com.ecare.backend.dto.patient.PatientReviewResponse;
 import com.ecare.backend.repository.PatientReviewRepository;
-import com.ecare.backend.repository.AlertRepository;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.ChronicConditionRepository;
 import com.ecare.backend.repository.PatientRepository;
@@ -28,7 +27,6 @@ public class DoctorPatientService {
     private final PatientRepository patientRepository;
     private final ChronicConditionRepository conditionRepository;
     private final AppointmentRepository appointmentRepository;
-    private final AlertRepository alertRepository;
     private final PatientReviewRepository reviewRepository;
     private final AuditLogService auditLogService;
     private final Clock clinicClock;
@@ -77,12 +75,7 @@ public class DoctorPatientService {
             }
         }
 
-        Map<Integer, AlertRepository.PatientSeverity> alerts = new HashMap<>();
-        for (var summary : alertRepository.findUnresolvedSummaryForDoctor(doctorId)) {
-            alerts.put(summary.getPatientId(), summary);
-        }
         return patients.stream().map(patient -> {
-            var summary = alerts.get(patient.patientId());
             Integer age = patient.dateOfBirth() == null ? null
                     : Period.between(patient.dateOfBirth(), now.toLocalDate()).getYears();
             return new DoctorPatientSummaryResponse(
@@ -90,10 +83,10 @@ public class DoctorPatientService {
                     patient.gender(), age, conditions.getOrDefault(patient.patientId(), List.of()),
                     lastCompleted.get(patient.patientId()), nextBooked.get(patient.patientId()),
                     bookedToday.contains(patient.patientId()),
-                    summary != null && summary.getCriticalCount() > 0,
-                    summary != null && summary.getWarningCount() > 0,
-                    summary != null && summary.getOpenCount() > 0,
-                    summary != null && summary.getAcknowledgedCount() > 0,
+                    false,
+                    false,
+                    false,
+                    false,
                     waiting.get(patient.patientId()), lastVisitIds.get(patient.patientId()),
                     reviews.get(patient.patientId()));
         }).toList();

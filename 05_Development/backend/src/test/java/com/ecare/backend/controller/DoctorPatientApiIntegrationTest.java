@@ -249,8 +249,8 @@ class DoctorPatientApiIntegrationTest {
         entityManager.flush();
         mvc.perform(get(path).with(authentication(auth(doctor))))
                 .andExpect(jsonPath("$.payload.length()").value(1))
-                .andExpect(jsonPath("$.payload[0].hasOpenAlert").value(true))
-                .andExpect(jsonPath("$.payload[0].hasAcknowledgedAlert").value(true))
+                .andExpect(jsonPath("$.payload[0].hasOpenAlert").value(false))
+                .andExpect(jsonPath("$.payload[0].hasAcknowledgedAlert").value(false))
                 .andExpect(jsonPath("$.payload[0].waitingScheduledAt").value(morning.toLocalDate() + "T08:00:00"));
     }
 
@@ -290,7 +290,7 @@ class DoctorPatientApiIntegrationTest {
         mvc.perform(get("/api/v1/doctor/patients").with(authentication(actor)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.payload[0].patientCode").value("API-P001"))
-                .andExpect(jsonPath("$.payload[0].hasCriticalAlert").value(true))
+                .andExpect(jsonPath("$.payload[0].hasCriticalAlert").value(false))
                 .andExpect(jsonPath("$.payload[0].lastCompletedAt").doesNotExist());
         mvc.perform(get(path).with(authentication(auth(otherDoctor))))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));

@@ -25,7 +25,7 @@
  & .ag-flex,& .ag-actions{display:flex;align-items:center;gap:10px}
  & .ag-flex{justify-content:space-between}
  & h3{font-size:16px}
- & .ag-tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-block:16px;border-bottom:1px solid var(--line)}
+ & .ag-tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-block:16px;border-bottom:1px solid var(--line)}
  & .ag-tasks section{padding-inline:18px}
  & .ag-tasks section+section{border-left:1px solid var(--line)}
  & .ag-tasks h3{display:flex;align-items:center;gap:9px;margin:0 5px 8px}
@@ -129,8 +129,6 @@
  .ag-tools button {padding:9px 8px}
  .ag-tools button svg {display:none}
 }
-.patient-agenda .ag-alert {margin-bottom:16px;padding:7px 12px}
-.patient-agenda .ag-alert:hover {text-decoration:underline}
 .patient-agenda .ag-identity {overflow-wrap:anywhere}
 .patient-agenda .ag-body h3+small {margin-top:8px}
 .patient-agenda .ag-body dl+h3 {border-top:1px solid var(--line);margin-top:16px;padding-top:16px}

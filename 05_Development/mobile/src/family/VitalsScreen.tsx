@@ -440,12 +440,11 @@ export default function VitalsScreen() {
       </SafeAreaView>
 
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
-        <Filter24hCard
-          samples24h={samples24h}
-          startHour={startHour}
-          endHour={endHour}
-          onChangeStartHour={setStartHour}
-          onChangeEndHour={setEndHour}
+        <HrChartCard
+          title="Biểu đồ nhịp tim 1 phút gần nhất"
+          samples={samples1m}
+          color={C.red}
+          showSeconds
         />
 
         <HrChartCard
@@ -456,11 +455,12 @@ export default function VitalsScreen() {
           mapByTimeOfDay
         />
 
-        <HrChartCard
-          title="Biểu đồ nhịp tim 1 phút gần nhất"
-          samples={samples1m}
-          color={C.red}
-          showSeconds
+        <Filter24hCard
+          samples24h={samples24h}
+          startHour={startHour}
+          endHour={endHour}
+          onChangeStartHour={setStartHour}
+          onChangeEndHour={setEndHour}
         />
       </ScrollView>
     </View>

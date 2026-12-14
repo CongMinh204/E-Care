@@ -131,12 +131,12 @@ stable name/ID order; the first displayed name does not mean the primary disease
 
 The header supports accent-insensitive name/code/phone search and resets the
 list to all assigned patients. Each page shows up to five patients.
-The default order prioritizes unresolved severity and bookings today. The
+The default order prioritizes bookings today; the patient list has no alert filters or badges. The
 waiting group sorts by scheduled start. The examined group shows patients with
 completed visits outside the waiting queue, latest visit first. Group and
 page use URL parameters. Search and selected ID use navigation state.
 Only the selected patient loads a medical record and latest saved vitals.
-Summaries, readings and open alerts refresh every 10 seconds while visible.
+Summaries and readings refresh every 10 seconds while visible. Only examination and daily-review groups are shown; the alert popup has been removed.
 
 ### Daily patient reviews
 
@@ -183,9 +183,7 @@ doctor in the database. Pre-mutation polling responses cannot overwrite a saved
 result. Resolution notes remain separate per patient/alert while switching
 selection, and the note is read-only during a database write.
 
-The clinical list and its popup use the **SQL `Alert` table**, not `LiveStore`.
-Serial watch ingestion now writes to this same table. No database migration or
-seed changes are needed.
+The standalone alert screens use the **SQL `Alert` table**. The patient list does not aggregate or display alert status. No database migration or seed changes are needed for this integration.
 No alerts does not mean clinically stable, and API failures are not converted
 into empty/healthy results.
 
@@ -197,44 +195,23 @@ endpoints now read the same saved SQL alerts as described below.
 
 ### Watch-to-database ingestion
 
-`WatchIngestionService` receives serial data/events and resolves the configured
-`ECARE_SERIAL_DEVICE_UID` to an **Active, assigned Device** at receipt time.
-Unregistered, unassigned or Inactive devices do not create alerts. Configure
-the correct serial port for the host and restart the backend after deployment;
-this change does not register devices or change their patient assignments.
-Assignment/reactivation tooling must update `Device.assignedAt` to a **distinct
-stored timestamp**, even when reassigning the same patient. RAM vitals and
-detection counters are scoped to `(deviceId, patientId, assignedAt)`. This checkout
-has no assignment-write endpoint; unobserved external off/on changes that reuse
-the same timestamp cannot be distinguished from the same ongoing assignment.
+`WatchIngestionService` delegates serial data/events to the `develop` version of
+`LiveStore`. The configured `ECARE_SERIAL_DEVICE_UID` identifies the watch.
+Valid finger-on readings are saved to `VitalReading` at most once every two
+seconds. History reads the last 24 hours from SQL; the recent view uses the
+latest 30 saved samples. These readings remain available after restart.
 
-The existing serial rules are retained: heart rate above 120 bpm or SpO2 below
-94% for ten consecutive valid, finger-on samples. `FALL_DETECTED`, `SOS_ON` and
-`SOS_ON_VITALS` also create saved alerts. This is persistence integration, not a
-replacement of the existing detector with the full clinical threshold engine.
-Matching `Open`/`Acknowledged` rows are updated, including occurrence count and
-latest triggered time, without resetting the handler/state or downgrading
-Critical. Resolved records remain history; a subsequent event creates a new row.
-`SOS_OFF`, `FALL_CLEARED` and normal readings do **not** resolve clinical alerts.
+Detection follows `develop`: six consecutive samples with heart rate below 60,
+above 100, or SpO2 below 90 raise a saved alert. Technical alert codes remain
+`HEART_RATE_LOW`, `HEART_RATE_HIGH`, `SPO2_LOW`, `FALL`, and `SOS`.
+`SOS_OFF` and `FALL_CLEARED` resolve their matching open events, as in `develop`.
+Dashboard counts include `OPEN` rows. Acknowledge and resolve use writable
+transactions; their API response contracts remain unchanged.
 
-`/api/v1/watch/dashboard` and `/api/v1/watch/alerts` now read saved Vital Sign,
-Fall and SOS alerts for the assigned patient. They retain their existing JSON
-DTOs, uppercase codes and UTC `createdAt`; IDs now always come from `Alert`.
-Vital `type` codes are neutral (`HEART_RATE`, `SPO2`, `BLOOD_PRESSURE`,
-`TEMPERATURE`, or `VITAL_SIGN`), because the schema does not prove high/low
-direction or which device produced a stored record. `FALL` and `SOS` are retained.
-These endpoints select clinical categories, not proven device provenance.
-Both Open and Acknowledged count as unresolved on the dashboard. Watch and
-patient-scoped actions share stored states, notes and transaction-scoped success
-audits. Only an accepted family member or the responsible doctor may acknowledge;
-only the responsible doctor may resolve. Repeat/stale actions return 409.
-
-Realtime measurements/history still use a patient-scoped RAM cache. Reassignment
-cannot relabel the previous patient's measurements as the new patient's.
-Persisted alerts survive a backend restart; RAM measurements do not. Old
-in-memory alerts are not imported because their historic patient identity is
-not reliable. A failed ingestion is logged without a successful RAM fallback;
-there is no durable offline serial queue/replay in this change.
+The current local database constraints already accept these technical codes.
+No migration is added by this integration. `LiveStore` retains develop's
+asynchronous writer and device-based history lookup; this change does not add
+a weekly aggregation endpoint or alter the configured device assignment.
 
 `tests/doctor/patientList.browser.js` is a function scenario for the Playwright
 browser harness, against the web dev server on `http://127.0.0.1:5177`. It creates

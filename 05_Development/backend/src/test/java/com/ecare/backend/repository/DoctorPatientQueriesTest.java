@@ -127,8 +127,8 @@ class DoctorPatientQueriesTest {
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().activeConditions()).containsExactly("A condition", "Z condition");
         assertThat(result.getFirst().lastCompletedAt()).isEqualTo(LocalDateTime.parse("2026-12-10T09:00:00"));
-        assertThat(result.getFirst().hasCriticalAlert()).isTrue();
-        assertThat(result.getFirst().hasWarningAlert()).isTrue();
+        assertThat(result.getFirst().hasCriticalAlert()).isFalse();
+        assertThat(result.getFirst().hasWarningAlert()).isFalse();
     }
 
     @Test
@@ -166,7 +166,7 @@ class DoctorPatientQueriesTest {
     }
 
     @Test
-    void resolvedAlertsAndOtherPatientsCannotAffectFlags() {
+    void patientListIgnoresAlertFlagsEvenForUnresolvedAlerts() {
         Doctor doctor = doctor();
         Patient resolvedOnly = patient(doctor, "P001", "Active");
         Patient warningOnly = patient(doctor, "P002", "Active");
@@ -181,7 +181,7 @@ class DoctorPatientQueriesTest {
         assertThat(result.getFirst().hasCriticalAlert()).isFalse();
         assertThat(result.getFirst().hasWarningAlert()).isFalse();
         assertThat(result.get(1).hasCriticalAlert()).isFalse();
-        assertThat(result.get(1).hasWarningAlert()).isTrue();
+        assertThat(result.get(1).hasWarningAlert()).isFalse();
     }
 
     @Test
@@ -251,7 +251,7 @@ class DoctorPatientQueriesTest {
 
         assertThat(alertService.acknowledge(actor(doctor), patient.getPatientId(), warning.getId()).state())
                 .isEqualTo("Acknowledged");
-        assertThat(service.list(actor(doctor)).getFirst().hasWarningAlert()).isTrue();
+        assertThat(service.list(actor(doctor)).getFirst().hasWarningAlert()).isFalse();
         assertThat(alertService.resolve(actor(doctor), patient.getPatientId(), warning.getId(), "  Followed up  ")
                 .resolutionNote()).isEqualTo("Followed up");
 

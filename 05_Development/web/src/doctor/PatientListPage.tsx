@@ -5,7 +5,6 @@ import { fetchDoctorPatients, updatePatientReview, type ReviewAction } from '../
 import type { DoctorPatientSummary } from '../api/doctor/patients'
 import { Icon } from '../components/Icon'
 import { errorMessage, useI18n } from '../i18n/context'
-import { PatientAlertsDialog } from './PatientAlertsDialog'
 import { PatientAgenda } from './PatientAgenda'
 import { clinicDateTime } from './patientOverview'
 import { formatClinicDate, groupPatients, selectPatients, groupReviews } from './patientList'
@@ -34,10 +33,10 @@ export function PatientListPage() {
     return () => { locationKey.current = '' }
   }, [key])
   const group = params.get('group')
-  const task = group === 'alerts' || group === 'watching' || group === 'arrived' || group === 'examined' || group === 'todo' || group === 'done'
+  const task = group === 'arrived' || group === 'examined' || group === 'todo' || group === 'done'
     ? group : 'all'
   const labels = {
-    all: 'Tất cả bệnh nhân', alerts: 'Cảnh báo mới', watching: 'Cảnh báo đã tiếp nhận',
+    all: 'Tất cả bệnh nhân',
     arrived: 'Chờ khám', examined: 'Đã khám', todo: 'Cần rà soát', done: 'Đã rà soát',
   }
   const [patients, setPatients] = useState<DoctorPatientSummary[]>([])
@@ -45,7 +44,6 @@ export function PatientListPage() {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [callPatient, setCallPatient] = useState<DoctorPatientSummary | null>(null)
-  const [selectedPatient, setSelectedPatient] = useState<DoctorPatientSummary | null>(null)
 
   const search = state?.query ?? params.get('q') ?? ''
   const requestedPage = Number(params.get('page') ?? '1')
@@ -63,7 +61,6 @@ export function PatientListPage() {
         const data = await fetchDoctorPatients()
         if (!active || startedAt !== revision.current) return
         setPatients(data)
-        setSelectedPatient(current => data.find(p => p.patientId === current?.patientId) ?? null)
         setCallPatient(current => {
           if (!current) return null
           return data.find(p => p.patientId === current.patientId && p.phone === current.phone) ?? null
@@ -72,7 +69,6 @@ export function PatientListPage() {
       } catch (err) {
         if (!active || startedAt !== revision.current) return
         setPatients([])
-        setSelectedPatient(null)
         setCallPatient(null)
         setError(errorMessage(t, err))
       } finally {
@@ -173,11 +169,6 @@ export function PatientListPage() {
       )}
       <div className="ag-tasks">
         <section>
-          <h3><span className="red"><Icon name="alert" size={17} /></span>Cần xử lý</h3>
-          {taskButton('alerts', 'red')}
-          {taskButton('watching', 'orange')}
-        </section>
-        <section>
           <h3><span className="blue"><Icon name="calendar" size={17} /></span>Theo dõi khám</h3>
           {taskButton('arrived', 'blue')}
           {taskButton('examined', 'green')}
@@ -214,8 +205,7 @@ export function PatientListPage() {
                         : p.lastCompletedAt ? 'Khám ' + formatClinicDate(p.lastCompletedAt) : null,
                     ].filter(Boolean).join(' · ')}</small>
                   </span>
-                  {p.hasCriticalAlert ? <span className="red">Nghiêm trọng</span>
-                    : p.hasWarningAlert && <span className="orange">Cần chú ý</span>}
+
                 </button>
               ))}
               {!filtered.length && <p className="ag-empty">
@@ -237,7 +227,7 @@ export function PatientListPage() {
           {selected && (
             <PatientAgenda key={selected.patientId + today} patient={selected}
               now={now} onReview={updateReview}
-              onCall={() => setCallPatient(selected)} onAlerts={() => setSelectedPatient(selected)}
+              onCall={() => setCallPatient(selected)}
               onProfile={() => navigate(`/doctor/patients/${selected.patientId}`, {
                 state: { tab: 'record', from: params.toString(), listState: state },
               })} />
@@ -251,8 +241,7 @@ export function PatientListPage() {
           close={() => setCallPatient(null)}
         />
       )}
-      {selectedPatient && <PatientAlertsDialog key={selectedPatient.patientId} patient={selectedPatient}
-        onClose={() => { setSelectedPatient(null); setRetry(value => value + 1) }} />}
+
     </div>
   )
 }
