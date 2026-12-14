@@ -119,7 +119,9 @@ npm run lint
 including Inactive patients and patients without a medical record. Each DTO has
 the identifying fields, age, `activeConditions`, optional `lastCompletedAt` and
 `nextBookedAt`, and the boolean flags `hasBookedToday`, `hasCriticalAlert`,
-`hasWarningAlert`.
+`hasWarningAlert`, `hasOpenAlert` and `hasAcknowledgedAlert`. One person can appear
+in both alert groups. Optional `waitingScheduledAt` is the earliest scheduled
+start among today's checked-in Booked visits with the signed-in doctor.
 
 Completed visits cover the patient's full history. Upcoming and today's
 `Booked` appointments belong to the logged-in doctor. Dates and birthdays use
@@ -127,10 +129,36 @@ Completed visits cover the patient's full history. Upcoming and today's
 without conversion to the browser's timezone. Active condition names have a
 stable name/ID order; the first displayed name does not mean the primary disease.
 
-The list performs accent-insensitive name/code/phone search, combines independent
-exam/alert/today filters, then sorts by highest unresolved severity, today's
-booking, name and code before paging 20 rows at a time. Filters and page are in
-the URL. Summary and popup refreshes run every 10 seconds only while visible.
+The header supports accent-insensitive name/code/phone search and resets the
+list to all assigned patients. Each page shows up to five patients.
+The default order prioritizes unresolved severity and bookings today. The
+waiting group sorts by scheduled start. The examined group shows patients with
+completed visits outside the waiting queue, latest visit first. Group and
+page use URL parameters. Search and selected ID use navigation state.
+Only the selected patient loads a medical record and latest saved vitals.
+Summaries, readings and open alerts refresh every 10 seconds while visible.
+
+### Daily patient reviews
+
+The assigned-patient list includes the optional `lastCompletedAppointmentId` and
+today's optional `review` with `reviewId`, `version`, `appointmentId`, `visitAt`,
+`pinnedAt`, optional `note` and optional `completedAt`. The responsible doctor
+can pin the latest completed visit, including a visit with another examiner.
+The server uses the clinic day in Asia/Ho_Chi_Minh. Earlier days remain stored
+and do not enter today's queue. Reviews do not change alerts or appointments.
+
+Use the base path `/api/v1/doctor/patients/{patientId}/review`.
+
+| Method and suffix | Request | Result |
+| --- | --- | --- |
+| PUT | Latest completed appointmentId and optional note up to 350 characters | 201 with the new review |
+| PUT | Original appointmentId, reviewId, version and optional note | 200 with the updated pending review |
+| POST /complete | reviewId and version | 200 with the completed review |
+| POST /reopen | reviewId and version | 200 with the pending review |
+| DELETE | reviewId and version as query parameters | 200 with the removed reference |
+
+A 409 with `REVIEW_CHANGED` or `REVIEW_VISIT_CHANGED` requires refreshing the
+list. A draft keeps its original version to prevent overwriting another edit.
 
 Patient-scoped saved-alert endpoints are:
 
@@ -299,28 +327,79 @@ range/security checks and an actual create → list → update → stop API flow
 That flow needs no M3 UI and proves past doses survive updates/stops; it never
 seeds or modifies the shared application database.
 
-### Doctor voice calls
+### Doctor calls via SIM
 
-Open `/doctor/patients` as the assigned doctor. The SIM option creates a local QR containing
-only the validated dialer URI. Scanning a QR never marks a patient as contacted.
+On `/doctor/patients`, the call button shows a QR code with the validated
+`tel:` URI. Scan it with a phone and confirm the call in the dialer. The web
+client does not request microphone access or send a call invitation.
+Missing or invalid numbers never produce a QR code.
 
-For a foreground voice test, use a synthetic elderly account and its assigned
-doctor. Configure the same Stringee project for both clients. Set
-`STRINGEE_API_KEY_SID` and `STRINGEE_API_KEY_SECRET` only on the backend.
-Run Spring Boot from the backend directory if using its ignored local
-environment file. Use the app-to-app Answer URL with recording disabled.
-The sample Answer URL is for testing. Before production, enforce routing on
-the provider side with an authenticated callback as well.
+### Appointment reminders
 
-Use HTTPS or localhost on the web. Build the native app from the mobile
-directory with `npx expo run:android` or `npx expo run:ios`. Expo Go and mobile
-web skip incoming calls. Both devices must reach the same backend instance.
-Keep the elderly app open, allow microphone access and test answer, mute,
-hang-up, refusal and fallback to SIM. Background ringing is outside this flow.
+`POST /api/v1/doctor/patients/{patientId}/appointment-reminders` sends an
+immediate in-app notification to the assigned patient. The responsible doctor
+sends a clinic-local `date`, the displayed `bookedAt` timestamp when booked,
+and an optional `note` of up to 160 characters. Without a booking, the patient
+must have a completed visit and the date is a suggestion. The request never
+books or reschedules a visit. A successful response returns HTTP 201 with the
+notification. A changed booking returns HTTP 409 (`REMINDER_BOOKING_CHANGED`).
+The patient can read the message through `GET /api/v1/notifications`.
 
-- `POST /api/v1/calls/token` issues a receiver token for the elderly account.
-- `POST /api/v1/doctor/patients/{patientId}/calls` creates a one-time invitation
-  and returns HTTP 201 with the caller token, caller ID and recipient ID.
-- `POST /api/v1/calls/incoming/{caller}` checks the signed-in recipient and
-  current assignment before returning the verified doctor's name. Invitations
-  expire after 60 seconds and are consumed once. No SQL call history is kept.
+## Browser-only Jitsi invitations
+
+The Doctor's **Gọi video** action creates an invitation for the current responsible
+Doctor's patient. The Doctor clicks **Mở phòng Jitsi** to open a separate browser tab.
+The signed-in Elderly account sees **Tham gia** / **Từ chối** while E-Care is open.
+Accepting opens Jitsi in the phone's browser; no Jitsi app or video SDK is required.
+SIM/QR calling, reviews and appointment reminders stay available.
+
+For local use, put the computer and phone on the same Wi-Fi. Point Web's `VITE_API_URL`
+and Mobile's `EXPO_PUBLIC_API_URL` at the same running backend instance; Mobile must
+use the computer's LAN IP, such as `http://192.168.1.10:8080`, not `localhost`.
+The backend must listen on a reachable interface and the firewall/router must allow it.
+Both devices need Internet access to Jitsi. No tunnel or public provider callback is used.
+
+Set backend `ECARE_JITSI_BASE_URL` and Mobile `EXPO_PUBLIC_JITSI_BASE_URL` to the same
+HTTPS origin without credentials, path or trailing slash. Both default to
+`https://meet.jit.si`. No provider secrets are needed for this prototype.
+The public host requires its room creator to authenticate; the Doctor should open the
+room first. On the phone, select **Continue on the web** if the host offers an app.
+`meet.jit.si` is a prototype host: Jitsi recommends JaaS or a private deployment for a
+production integration. Do not put patient details in room URLs or forward them publicly.
+
+Invitation endpoints use JWT and the standard `ApiResponse` envelope:
+
+| Method and path | Success |
+| --- | --- |
+| `POST /api/v1/doctor/patients/{patientId}/video-calls` | `201`, invitation with Doctor room URL |
+| `GET /api/v1/video-calls/incoming` | `200`, own pending invitation, or omitted `payload` when none |
+| `GET /api/v1/video-calls/{id}` | `200`, participant-only status; authorized room URL when eligible |
+| `POST /api/v1/video-calls/{id}/accept` | `200`, intended patient accepts and receives room URL |
+| `POST /api/v1/video-calls/{id}/decline` | `200`, intended patient declines, no room URL |
+| `DELETE /api/v1/video-calls/{id}` | `200`, creating Doctor cancels a pending invitation |
+
+The invitation DTO contains `invitationId`, `patientId`, `doctorName`, `status`,
+`invitationExpiresAt`, `roomExpiresAt`, and optional `roomUrl`. Pending incoming results
+never contain the room URL. Status is `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`,
+or `EXPIRED`; it describes the invitation, not actual media connectivity.
+Authorization and active accounts are checked again before disclosing a room link.
+
+Clients poll every two seconds while visible, without overlapping requests. Errors stop
+automatic polling until retry or returning to the foreground. Pending invitations expire
+after 60 seconds. One pending invitation per participant is allowed. Accepted rooms do
+not reserve an active-call busy state. Metadata is kept for two hours in a single-instance
+in-memory registry; restarting the backend clears it. There is no schema change.
+
+Jitsi controls camera, microphone and leaving the meeting. Closing the E-Care dialog,
+backgrounding E-Care, cancelling old metadata, or revoking an account does not disconnect
+a participant already in an external room. Metadata expiry does not revoke a disclosed
+public room URL. E-Care does not show a connected-call timer or remote hangup control.
+No recording, push notifications or call history is implemented.
+
+Run `npm test`, `npm run lint`, and `npm run build`. The browser regression fixture in
+`tests/doctor/patientList.browser.js` verifies invitation UI and preserves review/reminder
+coverage; it does not prove Jitsi media connectivity. Verify real two-way speech and
+picture separately on the target desktop/phone browsers, with the tunnel stopped.
+
+References: [Jitsi integration](https://jitsi.org/api/),
+[Jitsi mobile browser options](https://jitsi.github.io/handbook/docs/user-guide/user-guide-jitsi-meet-on-mobile/).
