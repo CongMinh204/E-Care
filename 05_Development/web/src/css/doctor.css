@@ -131,6 +131,7 @@
   font-size: .9rem; line-height: 1.65; }
 .dr-record-header { padding: 18px 18px 20px; }
 .dr-record-header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.dr-record-header-actions { display: flex; align-items: center; gap: 14px; flex: none; }
 .dr-record-facility { font-size: .86rem; font-weight: 650; overflow-wrap: anywhere; }
 .dr-record-code { flex: none; text-align: right; color: var(--dr-sub); font-size: .75rem; }
 .dr-record-code strong { display: block; color: var(--dr-blue); font-weight: 650; }
@@ -169,6 +170,11 @@
 .dr-record-referral-options .dr-record-radio-selected { border-color: var(--dr-blue); }
 .dr-record-radio-selected::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dr-blue); }
 .dr-record-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dr-record-history-block { margin-bottom: 14px; }
+.dr-record-history-block p { margin: 0; }
+.dr-record-exam-facts { display: grid; grid-template-columns: 175px minmax(0, 1fr); gap: 11px 15px; margin: 0; }
+.dr-record-exam-facts dt { margin: 0; color: var(--dr-sub); font-size: .78rem; }
+.dr-record-exam-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dr-record-clinical { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); gap: 13px; }
 .dr-record-label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .dr-record-label.dr-danger { color: var(--dr-red); }

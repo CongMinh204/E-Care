@@ -4,6 +4,7 @@ import com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto;
 import com.ecare.backend.dto.medicalrecord.ChronicConditionResponse;
 import com.ecare.backend.dto.medicalrecord.CreateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.LatestVitalsResponse;
+import com.ecare.backend.dto.medicalrecord.LatestCompletedVisitResponse;
 import com.ecare.backend.dto.medicalrecord.MedicalRecordResponse;
 import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
@@ -92,7 +93,7 @@ public class MedicalRecordService {
                 actor.ipAddress()
         );
 
-        return toRecordResponse(record, conditions, appointments);
+        return toRecordResponse(record, conditions, appointments, latestCompletedVisit(actor, patientId));
     }
 
     @Transactional
@@ -134,7 +135,7 @@ public class MedicalRecordService {
 
         List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
 
-        return toRecordResponse(saved, conditions, appointments);
+        return toRecordResponse(saved, conditions, appointments, latestCompletedVisit(actor, patientId));
     }
 
     @Transactional
@@ -235,9 +236,24 @@ public class MedicalRecordService {
         return toConditionResponse(saved);
     }
 
+    private LatestCompletedVisitResponse latestCompletedVisit(CurrentActor actor, Integer patientId) {
+        // Internal examination notes remain restricted to doctors.
+        if (!actor.isDoctor()) return null;
+        return appointmentRepository.findLatestCompletedForPatient(patientId).map(appointment -> {
+            var doctor = appointment.getDoctor();
+            return new LatestCompletedVisitResponse(
+                    appointment.getAppointmentId(), doctor.getDoctorId(), doctor.getUser().getFullName(),
+                    doctor.getSpecialty(), appointment.getScheduledStart(), appointment.getCheckInTime(),
+                    appointment.getReason(), appointment.getSymptoms(), appointment.getFindings(),
+                    appointment.getDiagnosis(), appointment.getConclusion(), appointment.getAdvice(),
+                    appointment.getSuggestedReexamDate());
+        }).orElse(null);
+    }
+
     private MedicalRecordResponse toRecordResponse(MedicalRecord record,
                                                    List<ChronicConditionResponse> conditions,
-                                                   List<AppointmentSummaryDto> appointments) {
+                                                   List<AppointmentSummaryDto> appointments,
+                                                   LatestCompletedVisitResponse latestCompletedVisit) {
         return new MedicalRecordResponse(
                 record.getMedicalRecordId(),
                 record.getPatient().getPatientId(),
@@ -248,7 +264,8 @@ public class MedicalRecordService {
                 record.getWeightKg(),
                 record.getUpdatedBy(),
                 conditions,
-                appointments
+                appointments,
+                latestCompletedVisit
         );
     }
 

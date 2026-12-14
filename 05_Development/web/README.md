@@ -345,6 +345,16 @@ books or reschedules a visit. A successful response returns HTTP 201 with the
 notification. A changed booking returns HTTP 409 (`REMINDER_BOOKING_CHANGED`).
 The patient can read the message through `GET /api/v1/notifications`.
 
+## Doctor outpatient medical-record PDF
+
+The Medical Record tab includes `latestCompletedVisit` for authorized Doctors, selected by completed appointment date and ID. The visit's Doctor supplies the displayed specialty and examining name. Existing appointment summaries and Family record access remain unchanged; Family responses do not gain internal examination notes.
+
+`GET /api/v1/patients/{patientId}/medical-record.pdf` generates an A4 outpatient record from saved SQL data. It requires a Doctor profile and the same patient-record read permission as the screen. The successful response is an inline `application/pdf` file; failures retain the JSON error envelope and HTTP status. No files are stored and no new environment variables or database migrations are required.
+
+The Web button fetches the file with Bearer authentication and opens a Blob URL in a new browser tab for viewing, printing or saving. There is no PDF modal, public document link or token in the URL. A blocked tab falls back to downloading the file.
+
+The export omits unsupported or absent fields, includes all saved chronic conditions, and uses medications from the selected visit with their actual prescription dates/current item versions. Latest heart rate and SpO2 retain their original measurement timestamp; they are not presented as measurements from the visit. Long content flows to additional pages.
+
 ## Browser-only Jitsi invitations
 
 The Doctor's **Gọi video** action creates an invitation for the current responsible

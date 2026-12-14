@@ -9,10 +9,14 @@ import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
 import com.ecare.backend.service.CurrentActor;
 import com.ecare.backend.service.MedicalRecordService;
+import com.ecare.backend.service.MedicalRecordPdfService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +33,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class MedicalRecordController {
 
     private final MedicalRecordService medicalRecordService;
+    private final MedicalRecordPdfService medicalRecordPdfService;
+
+    @GetMapping(value = "/patients/{patientId}/medical-record.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> getMedicalRecordPdf(
+            @PathVariable Integer patientId, HttpServletRequest httpRequest) {
+        byte[] pdf = medicalRecordPdfService.export(CurrentActor.fromRequest(httpRequest), patientId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename("benh-an-ngoai-tru-" + patientId + ".pdf").build().toString())
+                .body(pdf);
+    }
 
     @GetMapping("/patients/{patientId}/vitals/latest")
     public ResponseEntity<ApiResponse<LatestVitalsResponse>> getLatestVitals(

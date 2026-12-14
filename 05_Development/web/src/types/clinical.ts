@@ -53,6 +53,22 @@ export interface AppointmentSummary {
   checkInTime?: string | null
 }
 
+export interface LatestCompletedVisit {
+  appointmentId: number
+  doctorId: number
+  doctorName: string
+  specialty: string
+  scheduledStart: string
+  checkInTime?: string | null
+  reason?: string | null
+  symptoms?: string | null
+  findings?: string | null
+  diagnosis?: string | null
+  conclusion?: string | null
+  advice?: string | null
+  suggestedReexamDate?: string | null
+}
+
 export interface MedicalRecord {
   medicalRecordId: number
   patientId: number
@@ -64,6 +80,7 @@ export interface MedicalRecord {
   updatedBy: number | null
   chronicConditions: ChronicCondition[]
   appointments: AppointmentSummary[]
+  latestCompletedVisit?: LatestCompletedVisit | null
 }
 
 export interface LatestVitals {

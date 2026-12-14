@@ -5,11 +5,12 @@ import {
   addChronicCondition,
   fetchLatestVitals,
   fetchMedicalRecord,
+  openMedicalRecordPdf,
   updateChronicCondition,
   updateMedicalRecord,
 } from '../api/doctor/medicalRecord'
 import { errorMessage, useI18n } from '../i18n/context'
-import type { AppointmentSummary, ChronicCondition, LatestVitals, MedicalRecord, PatientProfile } from '../types/clinical'
+import type { ChronicCondition, LatestVitals, MedicalRecord, PatientProfile } from '../types/clinical'
 import { Chip, IconCheck, IconPulse } from './DoctorUi'
 import { getMedicalRecordErrorMessage } from './clinicalErrors'
 
@@ -69,9 +70,24 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
   const [latestVitals, setLatestVitals] = useState<LatestVitals | null>(null)
   const [vitalsLoading, setVitalsLoading] = useState(true)
   const [vitalsError, setVitalsError] = useState('')
+  const [openingPdf, setOpeningPdf] = useState(false)
+  const [pdfError, setPdfError] = useState('')
   const recordDialog = useRef<HTMLDialogElement>(null)
   const conditionDialog = useRef<HTMLDialogElement>(null)
   const canEdit = !loading && !loadError && !profileLoading && !profileError && profile !== null
+
+  async function handleOpenPdf() {
+    if (openingPdf || !savedRecord || loading || loadError) return
+    setOpeningPdf(true)
+    setPdfError('')
+    try {
+      await openMedicalRecordPdf(patientId)
+    } catch (err) {
+      setPdfError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+    } finally {
+      setOpeningPdf(false)
+    }
+  }
 
   function fillFromRecord(record: MedicalRecord) {
     setAllergies(record.allergies ?? '')
@@ -351,15 +367,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
   const condFrom = conditions.length === 0 ? 0 : condStart + 1
   const condTo = Math.min(condStart + CONDITION_PAGE_SIZE, conditions.length)
 
-  let latestCompleted: AppointmentSummary | null = null
-  for (const appointment of savedRecord?.appointments ?? []) {
-    if (appointment.status !== 'Completed') continue
-    if (!latestCompleted || appointment.scheduledStart > latestCompleted.scheduledStart
-      || (appointment.scheduledStart === latestCompleted.scheduledStart
-        && appointment.appointmentId > latestCompleted.appointmentId)) {
-      latestCompleted = appointment
-    }
-  }
+  const latestCompleted = savedRecord?.latestCompletedVisit ?? null
   let arrival = 'Chưa ghi nhận'
   if (latestCompleted?.checkInTime) {
     const [date, time] = latestCompleted.checkInTime.split('T')
@@ -390,10 +398,15 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
         <header className="dr-record-header">
           <div className="dr-record-header-top">
             <strong className="dr-record-facility">Trung Tâm Y Tế: Chăm Sóc Người Cao Tuổi</strong>
-            <div className="dr-record-code">Mã bệnh nhân:<strong>{profile?.patientCode ?? '—'}</strong></div>
+            <div className="dr-record-header-actions">
+              <div className="dr-record-code">Mã bệnh nhân:<strong>{profile?.patientCode ?? '—'}</strong></div>
+              <button type="button" className="dr-btn" disabled={openingPdf || loading || !!loadError || !savedRecord}
+                onClick={handleOpenPdf}>{openingPdf ? 'Đang mở...' : 'Xem / In PDF'}</button>
+            </div>
           </div>
           <h1>BỆNH ÁN NGOẠI TRÚ</h1>
-          <p className="dr-record-department"><span>Khoa:</span> Chưa ghi nhận</p>
+          {latestCompleted?.specialty && <p className="dr-record-department"><span>Chuyên khoa:</span> {latestCompleted.specialty}</p>}
+          {pdfError && <p role="alert" className="dr-danger">{pdfError}</p>}
         </header>
 
         <section className="dr-record-section" aria-labelledby="mr-admin-heading">
@@ -431,24 +444,31 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
             <h2 id="mr-reason-heading">Lý do đi khám</h2>
             {latestCompleted && <span className="dr-record-meta">Lần đã khám gần nhất: {formatIsoDate(latestCompleted.scheduledStart.split('T')[0])}</span>}
           </div>
-          <div className="dr-record-body"><p className="dr-muted">Chưa có dữ liệu</p></div>
-        </section>
-
-        <section className="dr-record-section" aria-labelledby="mr-background-heading">
-          <div className="dr-record-section-head"><h2 id="mr-background-heading">Tiền sử bệnh</h2></div>
           <div className="dr-record-body">
-            <p className="dr-record-text">{profileLoading ? 'Đang tải tiền sử bệnh...' : profileError ? 'Không tải được dữ liệu' : profile?.healthBackground || 'Chưa ghi nhận'}</p>
+            {loading ? <p className="dr-muted">Đang tải lần khám...</p> : loadError ? (
+              <p className="dr-muted">Không tải được thông tin lần khám.</p>
+            ) : latestCompleted ? (
+              <p className="dr-record-text">{latestCompleted.reason || 'Chưa ghi nhận lý do đi khám.'}</p>
+            ) : <p className="dr-muted">Chưa có lần khám hoàn tất.</p>}
           </div>
         </section>
 
-        <section className="dr-record-section" aria-labelledby="mr-exam-heading">
+        <section className="dr-record-section" aria-labelledby="mr-background-heading">
           <div className="dr-record-section-head">
-            <h2 id="mr-exam-heading">Khám bệnh</h2>
+            <h2 id="mr-background-heading">Hỏi bệnh</h2>
             <button type="button" className="dr-btn dr-btn--soft"
               disabled={!canEdit || busy}
               onClick={() => { setEditingRecord(true); setSuccess(''); setError('') }}>Cập nhật hồ sơ</button>
           </div>
           <div className="dr-record-body">
+            {latestCompleted?.symptoms?.trim() && <div className="dr-record-history-block">
+              <div className="dr-record-label">Quá trình bệnh lý</div>
+              <p className="dr-record-text">{latestCompleted.symptoms}</p>
+            </div>}
+            <div className="dr-record-history-block">
+              <div className="dr-record-label">Tiền sử bệnh</div>
+              <p className="dr-record-text">{profileLoading ? 'Đang tải tiền sử bệnh...' : profileError ? 'Không tải được dữ liệu' : profile?.healthBackground || 'Chưa ghi nhận'}</p>
+            </div>
             {loading ? <p className="dr-muted">Đang tải hồ sơ y tế...</p> : loadError ? (
               <div role="alert">
                 <p className="dr-danger">{loadError}</p>
@@ -475,6 +495,19 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
           </div>
         </section>
 
+        {latestCompleted && (latestCompleted.findings?.trim() || latestCompleted.diagnosis?.trim()) && (
+          <section className="dr-record-section" aria-labelledby="mr-exam-heading">
+            <div className="dr-record-section-head">
+              <h2 id="mr-exam-heading">Khám bệnh</h2>
+              <span className="dr-record-meta">Bác sĩ khám: {latestCompleted.doctorName}</span>
+            </div>
+            <div className="dr-record-body"><dl className="dr-record-exam-facts">
+              {latestCompleted.findings?.trim() && <><dt>Khám lâm sàng</dt><dd>{latestCompleted.findings}</dd></>}
+              {latestCompleted.diagnosis?.trim() && <><dt>Chẩn đoán</dt><dd><strong>{latestCompleted.diagnosis}</strong></dd></>}
+            </dl></div>
+          </section>
+        )}
+
         <section className="dr-record-section" aria-labelledby="mr-vitals-heading">
           <div className="dr-record-section-head">
             <h2 id="mr-vitals-heading">Chỉ số</h2>
@@ -494,6 +527,17 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
             <p className={vitalsError ? 'dr-record-vitals-status dr-danger' : 'dr-record-vitals-status dr-muted'} role={vitalsError ? 'alert' : undefined}>{vitalsMessage}</p>
           </div>
         </section>
+
+        {latestCompleted && (latestCompleted.conclusion?.trim() || latestCompleted.advice?.trim() || latestCompleted.suggestedReexamDate) && (
+          <section className="dr-record-section" aria-labelledby="mr-treatment-heading">
+            <div className="dr-record-section-head"><h2 id="mr-treatment-heading">Hướng điều trị và các chế độ tiếp theo</h2></div>
+            <div className="dr-record-body"><dl className="dr-record-exam-facts">
+              {latestCompleted.conclusion?.trim() && <><dt>Kết luận và hướng điều trị</dt><dd>{latestCompleted.conclusion}</dd></>}
+              {latestCompleted.advice?.trim() && <><dt>Lời dặn bệnh nhân</dt><dd>{latestCompleted.advice}</dd></>}
+              {latestCompleted.suggestedReexamDate && <><dt>Ngày tái khám đề nghị</dt><dd><strong>{formatIsoDate(latestCompleted.suggestedReexamDate)}</strong></dd></>}
+            </dl></div>
+          </section>
+        )}
 
         <section className="dr-record-section" aria-labelledby="mr-conditions-heading">
           <div className="dr-record-section-head">

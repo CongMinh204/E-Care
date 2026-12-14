@@ -46,6 +46,7 @@ class ApiResponseContractTest {
     private final DoctorPatientService doctorPatientService = mock(DoctorPatientService.class);
     private final DoctorPatientAlertService doctorPatientAlertService = mock(DoctorPatientAlertService.class);
     private final MedicalRecordService medicalRecordService = mock(MedicalRecordService.class);
+    private final MedicalRecordPdfService medicalRecordPdfService = mock(MedicalRecordPdfService.class);
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final UserInfoResponse userInfo =
@@ -53,7 +54,7 @@ class ApiResponseContractTest {
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =
-            new MedicalRecordResponse(2, 1, "O", null, null, null, null, 4, List.of(condition), List.of());
+            new MedicalRecordResponse(2, 1, "O", null, null, null, null, 4, List.of(condition), List.of(), null);
     private final CarePlanResponse carePlan = new CarePlanResponse(
             5, 1, 9, "Test Doctor", "Test goals", null, LocalDate.of(2026, 12, 8), null, "Active");
     private MockMvc mvc;
@@ -63,7 +64,7 @@ class ApiResponseContractTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(USER, null, List.of()));
         mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService, profileService),
-                        new PatientController(patientService), new MedicalRecordController(medicalRecordService),
+                        new PatientController(patientService), new MedicalRecordController(medicalRecordService, medicalRecordPdfService),
                         new CarePlanController(carePlanService),
                         new DoctorPatientController(doctorPatientService, doctorPatientAlertService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -289,7 +290,7 @@ class ApiResponseContractTest {
                 LocalDateTime.of(2026, 12, 3, 9, 0), LocalDateTime.of(2026, 12, 3, 9, 30),
                 "Completed", null, null, null, LocalDateTime.of(2026, 12, 3, 8, 25));
         var response = new MedicalRecordResponse(2, 1, null, null, null, null, null, 4,
-                List.of(), List.of(appointment));
+                List.of(), List.of(appointment), null);
         when(medicalRecordService.getMedicalRecord(ACTOR, 1)).thenReturn(response);
 
         mvc.perform(get("/api/v1/patients/1/medical-record"))
