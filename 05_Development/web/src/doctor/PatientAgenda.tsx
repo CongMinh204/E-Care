@@ -13,19 +13,15 @@ import '../css/patientAgenda.css'
 
 const PatientVideoCallDialog = lazy(() => import('./PatientVideoCallDialog').then(module => ({ default: module.PatientVideoCallDialog })))
 
-const pulseMax = 120
-const spo2Min = 94
-
 interface Props {
   patient: DoctorPatientSummary
   now: string
   onReview: (patient: DoctorPatientSummary, action: ReviewAction, note?: string) => Promise<void>
   onProfile: () => void
   onCall: () => void
-  onAlerts: () => void
 }
 
-export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAlerts }: Props) {
+export function PatientAgenda({ patient, now, onReview, onProfile, onCall }: Props) {
   const { patientId, fullName, phone, age, gender } = patient
   const [video, setVideo] = useState(false)
   const [action, setAction] = useState<AgendaAction>()
@@ -112,7 +108,6 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAle
   const pulse = reading?.heartRate
   const spo2 = reading?.spo2
   const name = fullName || 'Chưa có tên'
-  const alertLabel = patient.hasCriticalAlert ? 'Cảnh báo nghiêm trọng' : 'Cảnh báo cần chú ý'
 
   return (
     <aside className="ag-card ag-panel" aria-label="Thông tin bệnh nhân">
@@ -129,12 +124,6 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAle
         </div>
       </div>
       <div className="ag-body">
-        {(patient.hasCriticalAlert || patient.hasWarningAlert) && (
-          <button className={patient.hasCriticalAlert ? 'red ag-alert' : 'orange ag-alert'}
-            aria-label={alertLabel} onClick={onAlerts}>
-            <Icon name="alert" size={16} />{alertLabel}<Icon name="chevronRight" size={15} />
-          </button>
-        )}
         <section className="ag-observations">
           <div className="ag-flex">
             <h3>Sinh hiệu gần nhất</h3>
@@ -148,18 +137,14 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall, onAle
                 <b><Icon name="activity" size={18} /> Nhịp tim</b>
                 <div className="ag-reading">
                   <strong>{pulse ?? '—'}</strong><small>bpm</small>
-                  {pulse != null && pulse > 0 && (pulse > pulseMax
-                    ? <span className="red">↑ Vượt {pulse - pulseMax} bpm</span>
-                    : <span className="green">Trong ngưỡng</span>)}
+
                 </div>
               </div>
               <div>
                 <b><Icon name="drop" size={18} /> SpO₂</b>
                 <div className="ag-reading">
                   <strong>{spo2 ?? '—'}</strong><small>%</small>
-                  {spo2 != null && spo2 > 0 && (spo2 < spo2Min
-                    ? <span className="orange">↓ Thấp hơn {spo2Min - spo2} điểm %</span>
-                    : <span className="green">Trong ngưỡng</span>)}
+
                 </div>
               </div>
             </div>

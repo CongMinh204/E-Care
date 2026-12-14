@@ -97,4 +97,13 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
                 @Param("actor") User actor, @Param("note") String note);
 
     List<Alert> findByTriggeredAtBetween(LocalDateTime from, LocalDateTime to);
+
+    @Query("SELECT a FROM Alert a WHERE a.patient.patientId = :patientId ORDER BY a.triggeredAt DESC")
+    List<Alert> findByPatientIdOrderByTriggeredAtDesc(@Param("patientId") Integer patientId);
+
+    @Query("SELECT a FROM Alert a WHERE a.patient.patientId = :patientId AND a.alertType = :alertType AND a.state = :state")
+    List<Alert> findByPatientIdAndAlertTypeAndState(
+            @Param("patientId") Integer patientId,
+            @Param("alertType") String alertType,
+            @Param("state") String state);
 }

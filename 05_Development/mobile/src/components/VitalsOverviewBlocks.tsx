@@ -30,6 +30,8 @@ export function MetricCard({
   m,
   color,
   measuring,
+  badgeLabel,
+  badgeStatus,
 }: {
   icon: any;
   title: string;
@@ -37,13 +39,16 @@ export function MetricCard({
   m?: Metric;
   color: string;
   measuring: boolean;
+  badgeLabel?: string;
+  badgeStatus?: any;
 }) {
   const has = !!m && m.value > 0;
-  const badgeLabel = has
+  const resolvedLabel = has
     ? undefined
-    : measuring
-      ? 'Đang đo chỉ số'
-      : 'Chưa có dữ liệu';
+    : (badgeLabel ?? (measuring ? 'Đang đo chỉ số' : 'Chưa có dữ liệu'));
+  const resolvedStatus = has
+    ? (m?.status ?? 'NONE')
+    : (badgeStatus ?? 'NONE');
 
   return (
     <Card style={{ flex: 1, padding: 14, borderRadius: 16 }}>
@@ -64,10 +69,7 @@ export function MetricCard({
         </Text>
       </View>
       <View style={{ marginTop: 8 }}>
-        <Badge
-          status={has ? (m?.status ?? 'NONE') : 'NONE'}
-          label={badgeLabel}
-        />
+        <Badge status={resolvedStatus} label={resolvedLabel} />
       </View>
     </Card>
   );

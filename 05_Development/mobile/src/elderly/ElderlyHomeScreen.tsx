@@ -22,6 +22,8 @@ import {
   RecentHeartRateSection,
 } from '../components/VitalsOverviewBlocks';
 
+const MEASURE_COUNTDOWN_SEC = 30;
+
 function QuickActionButton({
   icon,
   iconColor,
@@ -95,7 +97,52 @@ export default function ElderlyHomeScreen({ navigation }: any) {
   const { user, logout } = useAuth();
   const { data: d } = usePolling(fetchDashboard, 3000);
   const { samples1m } = useRecentHeartRate(d);
-  const isMeasuring = !!(d?.online && d?.fingerOn);
+  const hasHrData = !!(d?.heartRate && d.heartRate.value > 0);
+  const hasSpo2Data = !!(d?.spo2 && d.spo2.value > 0);
+  const fingerDetected = !!(d?.online && d?.fingerOn);
+
+  const [countdownStartMs, setCountdownStartMs] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(MEASURE_COUNTDOWN_SEC);
+
+  useEffect(() => {
+    const update = setTimeout(() => {
+      if (fingerDetected) {
+        if (countdownStartMs === null) {
+          setCountdownStartMs(Date.now());
+          setSecondsLeft(MEASURE_COUNTDOWN_SEC);
+        }
+      } else {
+        setCountdownStartMs(null);
+        setSecondsLeft(MEASURE_COUNTDOWN_SEC);
+      }
+    }, 0);
+    return () => clearTimeout(update);
+  }, [fingerDetected, countdownStartMs]);
+
+  useEffect(() => {
+    if (!fingerDetected || countdownStartMs === null) {
+      return;
+    }
+
+    const tick = () => {
+      const elapsedSec = Math.floor((Date.now() - countdownStartMs) / 1000);
+      setSecondsLeft(Math.max(0, MEASURE_COUNTDOWN_SEC - elapsedSec));
+    };
+
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [fingerDetected, countdownStartMs]);
+
+  const hrBadgeLabel =
+    !hasHrData && fingerDetected
+      ? `Đang đo chỉ số (${secondsLeft}s)`
+      : undefined;
+  const hrBadgeStatus = !hasHrData && fingerDetected ? "NORMAL" : undefined;
+
+  const spo2Measuring = fingerDetected && !hasSpo2Data;
+  const spo2BadgeLabel = spo2Measuring ? "Giữ tay ổn định" : undefined;
+  const spo2BadgeStatus = spo2Measuring ? "NORMAL" : undefined;
   const people = useBookablePatients();
   const patientId = people.selected?.patientId;
   const focused = useIsFocused();
@@ -214,7 +261,9 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               unit="bpm"
               m={d?.heartRate}
               color={C.red}
-              measuring={isMeasuring}
+              measuring={fingerDetected}
+              badgeLabel={hrBadgeLabel}
+              badgeStatus={hrBadgeStatus}
             />
             <MetricCard
               icon="water-outline"
@@ -222,7 +271,9 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               unit="%"
               m={d?.spo2}
               color={C.green}
-              measuring={isMeasuring}
+              measuring={spo2Measuring}
+              badgeLabel={spo2BadgeLabel}
+              badgeStatus={spo2BadgeStatus}
             />
           </View>
 

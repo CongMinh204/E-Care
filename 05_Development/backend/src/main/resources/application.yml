@@ -53,7 +53,7 @@ ecare:
   serial:
     # Reads the watch board on a serial port. Off by default: set ECARE_SERIAL_ENABLED=true on the machine
     # that has the board, and ECARE_SERIAL_PORT if it is not COM6.
-    enabled: ${ECARE_SERIAL_ENABLED:false}
+    enabled: ${ECARE_SERIAL_ENABLED:true}
     port: ${ECARE_SERIAL_PORT:COM6}
     baud: 115200
     device-uid: ${ECARE_SERIAL_DEVICE_UID:WATCH-COM6-01}

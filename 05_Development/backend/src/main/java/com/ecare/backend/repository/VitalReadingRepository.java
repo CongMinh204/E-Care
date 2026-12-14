@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.List;
 
@@ -25,4 +26,10 @@ public interface VitalReadingRepository extends JpaRepository<VitalReading, Long
     List<VitalReading> findByNursingCareOrder_IdOrderByMeasuredAtDesc(Integer nursingCareOrderId);
 
     boolean existsByNursingCareOrder_Id(Integer nursingCareOrderId);
+
+    @Query("SELECT v FROM VitalReading v WHERE v.device.id = :deviceId AND v.measuredAt >= :from ORDER BY v.measuredAt ASC")
+    List<VitalReading> findHistoryByDevice(@Param("deviceId") Integer deviceId, @Param("from") LocalDateTime from);
+
+    @Query("SELECT v FROM VitalReading v WHERE v.device.id = :deviceId ORDER BY v.measuredAt DESC")
+    List<VitalReading> findLatestByDevice(@Param("deviceId") Integer deviceId, Pageable pageable);
 }
