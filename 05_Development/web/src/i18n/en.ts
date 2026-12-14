@@ -82,6 +82,7 @@ export const en: Record<MessageKey, string> = {
   'role.STAFF': 'Center staff',
   'role.ADMINISTRATOR': 'System administration',
   'role.doctorPrefix': 'Dr.',
+  'role.doctorRoom': 'Room {s}',
 
   'menu.doctor.patients': 'Patients',
   'menu.doctor.appointments': 'Appointments',
