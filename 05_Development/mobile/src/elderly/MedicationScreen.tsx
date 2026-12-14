@@ -13,6 +13,7 @@ import { useBookablePatients } from '../components/useBookablePatients'
 export type MedicationRoutes = { Medication: undefined, Prescriptions: { patientId: number } }
 
 const weekdays = ['', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
+const confirmationLeadTimeMs = 5 * 60 * 60 * 1000
 
 // The API uses clinic wall time (UTC+7) without an offset.
 function clinicTime() {
@@ -84,7 +85,8 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
   async function confirm(dose: MedicationDose) {
     const time = clinicTime()
     if (submitting.current || loading || dose.status !== 'Pending') return
-    if (datePart(dose.scheduledAt) !== datePart(time) || dose.scheduledAt > time) {
+    if (datePart(dose.scheduledAt) !== datePart(time) ||
+        Date.parse(dose.scheduledAt + '+07:00') > Date.parse(time + '+07:00') + confirmationLeadTimeMs) {
       setNow(time)
       return
     }
@@ -164,7 +166,8 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
             {!!detail && <Text style={home ? styles.summary : styles.detail}>{detail}</Text>}
           </View>
         </View>
-        {dose.status === 'Pending' && dose.scheduledAt <= now && (
+        {dose.status === 'Pending' &&
+          Date.parse(dose.scheduledAt + '+07:00') <= Date.parse(now + '+07:00') + confirmationLeadTimeMs && (
           <PrimaryButton label="Xác nhận đã uống" onPress={() => confirm(dose)}
             busy={saving === dose.doseId} disabled={saving !== null} />
         )}
