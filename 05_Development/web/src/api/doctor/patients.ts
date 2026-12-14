@@ -10,10 +10,15 @@ export interface DoctorPatientSummary {
   age?: number | null
   activeConditions: string[]
   lastCompletedAt?: string | null
+  lastCompletedAppointmentId?: number
+  review?: PatientReview
   nextBookedAt?: string | null
   hasBookedToday: boolean
   hasCriticalAlert: boolean
   hasWarningAlert: boolean
+  hasOpenAlert: boolean
+  hasAcknowledgedAlert: boolean
+  waitingScheduledAt?: string | null
 }
 
 interface PatientAlertDto {
@@ -80,4 +85,39 @@ export async function resolvePatientAlert(patientId: string, alertId: number, no
     { method: 'POST', body: { note: note.trim() } },
   )
   return toDoctorAlert(alert)
+}
+
+export interface PatientReview {
+  reviewId: number
+  version: number
+  appointmentId: number
+  visitAt: string
+  pinnedAt: string
+  note?: string
+  completedAt?: string
+}
+
+export type ReviewAction = 'save' | 'complete' | 'reopen' | 'remove'
+
+export async function updatePatientReview(patient: DoctorPatientSummary, action: ReviewAction, note?: string) {
+  const path = `/api/v1/doctor/patients/${patient.patientId}/review`
+  const review = patient.review
+  const reference = review && { reviewId: review.reviewId, version: review.version }
+  if (action === 'save') {
+    const appointmentId = review?.appointmentId ?? patient.lastCompletedAppointmentId
+    return apiRequest<PatientReview>(path, { method: 'PUT', body: { appointmentId, note, ...reference } })
+  }
+  if (!reference) throw new Error('Missing review')
+  if (action === 'remove') {
+    await apiRequest(`${path}?reviewId=${reference.reviewId}&version=${reference.version}`, { method: 'DELETE' })
+    return undefined
+  }
+  return apiRequest<PatientReview>(`${path}/${action}`, { method: 'POST', body: reference })
+}
+
+export function sendAppointmentReminder(patientId: number, date: string, bookedAt: string | null, note: string) {
+  return apiRequest<{ notificationId: number; content: string }>(
+    `/api/v1/doctor/patients/${patientId}/appointment-reminders`,
+    { method: 'POST', body: { date, bookedAt, note: note.trim() } },
+  )
 }

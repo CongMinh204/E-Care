@@ -151,7 +151,7 @@ class ApiResponseContractTest {
     void doctorPatientSummaryReturnsDtoAndOmitsMissingVisitDates() throws Exception {
         when(doctorPatientService.list(ACTOR)).thenReturn(List.of(
                 new DoctorPatientSummaryResponse(1, "TEST001", "Test Patient", "0900000001", "Other", 76,
-                        List.of("Condition"), null, null, false, true, false)));
+                        List.of("Condition"), null, null, false, true, false, true, false, null, null, null)));
 
         mvc.perform(get("/api/v1/doctor/patients"))
                 .andExpect(status().isOk())

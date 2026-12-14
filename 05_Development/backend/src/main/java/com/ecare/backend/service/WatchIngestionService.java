@@ -97,7 +97,7 @@ public class WatchIngestionService {
 
     private void raise(Patient patient, String type, String vitalType, String severity, String title, String message) {
         // The patient lock also prevents duplicate inserts from two assigned devices/backends.
-        patientRepository.findForAlertIngestion(patient.getPatientId()).orElseThrow();
+        patientRepository.findByIdForUpdate(patient.getPatientId()).orElseThrow();
         var existing = alertRepository.findMatchingUnresolvedForUpdate(patient.getPatientId(), type, vitalType);
         Alert alert;
         if (existing.isEmpty()) {

@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DoctorPatientSummary } from '../../src/api/doctor/patients'
-import { formatClinicDate, formatNextAppointment, patientGender, selectPatients } from '../../src/doctor/patientList'
+import { groupReviews, groupPatients, formatClinicDate, formatNextAppointment, patientGender, selectPatients } from '../../src/doctor/patientList'
 
 const patient = (patientId: number, values: Partial<DoctorPatientSummary> = {}): DoctorPatientSummary => ({
   patientId, patientCode: `TEST-${patientId}`, fullName: `Patient ${patientId}`, phone: null,
   gender: 'Other', age: 70, activeConditions: [], hasBookedToday: false,
-  hasCriticalAlert: false, hasWarningAlert: false, ...values,
+  hasCriticalAlert: false, hasWarningAlert: false, hasOpenAlert: false, hasAcknowledgedAlert: false, ...values,
 })
 const defaults = { query: '', exam: 'all', alert: 'all', today: false } as const
 
@@ -87,4 +87,48 @@ describe('patient display fields', () => {
     expect(formatNextAppointment('2026-12-13T10:30:00', true, '2026-12-12')).toBe('13/12/2026 · 10:30')
     expect(formatNextAppointment('2026-12-12T10:30:00', false, '2026-12-12')).toBe('12/12/2026 · 10:30')
   })
+})
+
+it('groups by alert state and check-in independently of severity and booking', () => {
+  const rows = [
+    patient(1, { hasBookedToday: true, hasOpenAlert: true, hasAcknowledgedAlert: true }),
+    patient(2, { waitingScheduledAt: '2026-12-13T09:00:00', lastCompletedAt: '2026-12-12T07:00:00' }),
+    patient(3, { waitingScheduledAt: '2026-12-13T08:00:00' }),
+    patient(4, { lastCompletedAt: '2026-12-10T09:00:00' }),
+    patient(5, { lastCompletedAt: '2026-12-12T09:00:00' }),
+  ]
+  const groups = groupPatients(rows)
+  expect(groups.alerts).toEqual([rows[0]])
+  expect(groups.watching).toEqual([rows[0]])
+  expect(groups.arrived.map(p => p.patientId)).toEqual([3, 2])
+  expect(groups.examined.map(p => p.patientId)).toEqual([5, 4])
+  expect(groups.all).toEqual(rows)
+})
+
+it('rolls over at midnight in the clinic even when the browser is in another timezone', () => {
+  vi.useFakeTimers()
+  try {
+    const next = '2026-12-14T09:30:00'
+    vi.setSystemTime(new Date('2026-12-13T16:59:59Z'))
+    expect(formatNextAppointment(next, true)).toBe('14/12/2026 · 09:30')
+    vi.setSystemTime(new Date('2026-12-13T17:00:00Z'))
+    expect(formatNextAppointment(next, true)).toBe('Hôm nay · 09:30')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps only today’s reviews and orders pending and completed patients independently', () => {
+  const pin = { reviewId: 1, version: 0, appointmentId: 1, visitAt: '2026-12-01T08:00:00', pinnedAt: '2026-12-13T10:00:00' }
+  const rows = [
+    patient(1, { review: pin }),
+    patient(2, { review: { ...pin, pinnedAt: '2026-12-13T09:00:00' } }),
+    patient(3, { review: { ...pin, completedAt: '2026-12-13T11:00:00' } }),
+    patient(4, { review: { ...pin, completedAt: '2026-12-13T12:00:00' } }),
+    patient(5),
+  ]
+  const { todo, done } = groupReviews(rows, '2026-12-13')
+  expect(todo.map(p => p.patientId)).toEqual([2, 1])
+  expect(done.map(p => p.patientId)).toEqual([4, 3])
+  expect(groupReviews(rows, '2026-12-14')).toEqual({ todo: [], done: [] })
 })

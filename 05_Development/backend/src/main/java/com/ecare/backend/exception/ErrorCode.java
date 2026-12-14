@@ -8,6 +8,10 @@ import org.springframework.http.HttpStatus;
  */
 public enum ErrorCode {
     CALL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Voice calls are unavailable"),
+    REMINDER_BOOKING_CHANGED(HttpStatus.CONFLICT, "Appointment changed or no longer available"),
+    REMINDER_DATE_PAST(HttpStatus.BAD_REQUEST, "Reminder date is in the past"),
+    REVIEW_CHANGED(HttpStatus.CONFLICT, "Review changed or no longer belongs to today"),
+    REVIEW_VISIT_CHANGED(HttpStatus.CONFLICT, "Completed visit missing or changed"),
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Some fields are missing or invalid"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Wrong phone number, email or password"),
     INVALID_OTP(HttpStatus.BAD_REQUEST, "The code is wrong or has expired"),

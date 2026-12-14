@@ -12,6 +12,23 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Integer> {
+    @Query("""
+            select a from Appointment a
+            where a.patient.patientId = :patientId and a.doctor.doctorId = :doctorId
+              and a.status = 'Booked' and a.scheduledStart >= :now
+            order by a.scheduledStart, a.appointmentId
+            limit 1
+            """)
+    Optional<Appointment> findNextBooking(Integer patientId, Integer doctorId, LocalDateTime now);
+
+    @Query("""
+            select a from Appointment a
+            where a.patient.patientId = :patientId and a.status = 'Completed'
+            order by a.scheduledStart desc, a.appointmentId desc
+            limit 1
+            """)
+    Optional<Appointment> findLatestCompletedForPatient(@Param("patientId") Integer patientId);
+
 
     @Query("""
             select new com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto(

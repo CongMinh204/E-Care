@@ -23,7 +23,7 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Patient p where p.patientId = :patientId")
-    Optional<Patient> findForAlertIngestion(@Param("patientId") Integer patientId);
+    Optional<Patient> findByIdForUpdate(@Param("patientId") Integer patientId);
 
     @Query("""
             select new com.ecare.backend.dto.patient.PatientSummaryResponse(

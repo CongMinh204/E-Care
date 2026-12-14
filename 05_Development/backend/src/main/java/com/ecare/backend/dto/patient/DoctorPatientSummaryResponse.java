@@ -18,6 +18,11 @@ public record DoctorPatientSummaryResponse(
         LocalDateTime nextBookedAt,
         boolean hasBookedToday,
         boolean hasCriticalAlert,
-        boolean hasWarningAlert
+        boolean hasWarningAlert,
+        boolean hasOpenAlert,
+        boolean hasAcknowledgedAlert,
+        LocalDateTime waitingScheduledAt,
+        Integer lastCompletedAppointmentId,
+        PatientReviewResponse review
 ) {
 }

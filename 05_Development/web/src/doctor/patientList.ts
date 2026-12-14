@@ -52,11 +52,7 @@ export function formatClinicDate(value: string, withTime = false): string {
 }
 
 function localTodayIso(): string {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 }
 
 export function isClinicToday(value: string, hasBookedToday: boolean, todayIso = localTodayIso()): boolean {
@@ -69,4 +65,25 @@ export function formatNextAppointment(value: string, hasBookedToday: boolean, to
     return time ? `Hôm nay · ${time}` : 'Hôm nay'
   }
   return formatClinicDate(value, true)
+}
+
+export function groupReviews(rows: DoctorPatientSummary[], today: string) {
+  const pinned = rows.filter(p => p.review?.pinnedAt.slice(0, 10) === today)
+  const todo = pinned.filter(p => !p.review?.completedAt)
+  const done = pinned.filter(p => p.review?.completedAt)
+  todo.sort((a, b) => a.review!.pinnedAt.localeCompare(b.review!.pinnedAt) || a.patientId - b.patientId)
+  done.sort((a, b) => b.review!.completedAt!.localeCompare(a.review!.completedAt!) || a.patientId - b.patientId)
+  return { todo, done }
+}
+
+export function groupPatients(rows: DoctorPatientSummary[]) {
+  return {
+    all: rows,
+    alerts: rows.filter(p => p.hasOpenAlert),
+    watching: rows.filter(p => p.hasAcknowledgedAlert),
+    arrived: rows.filter(p => p.waitingScheduledAt).sort((a, b) =>
+      a.waitingScheduledAt!.localeCompare(b.waitingScheduledAt!) || a.patientId - b.patientId),
+    examined: rows.filter(p => p.lastCompletedAt && !p.waitingScheduledAt).sort((a, b) =>
+      b.lastCompletedAt!.localeCompare(a.lastCompletedAt!) || a.patientId - b.patientId),
+  }
 }

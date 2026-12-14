@@ -18,12 +18,16 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
         Integer getPatientId();
         Long getCriticalCount();
         Long getWarningCount();
+        Long getOpenCount();
+        Long getAcknowledgedCount();
     }
 
     @Query("""
             select a.patient.patientId as patientId,
                    sum(case when a.severity = 'Critical' then 1 else 0 end) as criticalCount,
-                   sum(case when a.severity = 'Warning' then 1 else 0 end) as warningCount
+                   sum(case when a.severity = 'Warning' then 1 else 0 end) as warningCount,
+                   sum(case when a.state = 'Open' then 1 else 0 end) as openCount,
+                   sum(case when a.state = 'Acknowledged' then 1 else 0 end) as acknowledgedCount
             from Alert a
             where a.patient.responsibleDoctorId = :doctorId and a.state in ('Open', 'Acknowledged')
             group by a.patient.patientId
