@@ -73,13 +73,13 @@ public class AdminAuditLogController {
                 Boolean.TRUE.equals(notResponsible));
     }
 
-    /** GET /api/v1/admin/audit-logs/actions: the action codes for the filter list. */
+    /** GET /api/v1/admin/audit-logs/actions?role=DOCTOR: the action codes (of that role, if given) for the filter list. */
     @GetMapping("/actions")
-    public ResponseEntity<ApiResponse<List<String>>> actions() {
+    public ResponseEntity<ApiResponse<List<String>>> actions(@RequestParam(required = false) UserRole role) {
         return ResponseEntity.ok(ApiResponse.<List<String>>builder()
                 .success(true)
                 .message("Request successful")
-                .payload(queryService.listActions())
+                .payload(queryService.listActions(role))
                 .build());
     }
 
