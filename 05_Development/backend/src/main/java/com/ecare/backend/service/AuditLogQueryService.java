@@ -89,8 +89,8 @@ public class AuditLogQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<String> listActions() {
-        return auditLogRepository.findActionTypes();
+    public List<String> listActions(UserRole role) {
+        return auditLogRepository.findActionTypes(role);
     }
 
     /** SUCCESS or FAILED, worked out from the action code (the table has no result column). */

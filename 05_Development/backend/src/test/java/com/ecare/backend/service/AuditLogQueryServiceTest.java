@@ -191,4 +191,11 @@ class AuditLogQueryServiceTest {
         assertThat(ip.failures()).isEqualTo(7);
         assertThat(ip.distinctAccounts()).isEqualTo(2);
     }
+
+    @Test
+    void actionListIsAskedForTheChosenRole() {
+        when(auditLogRepository.findActionTypes(UserRole.DOCTOR)).thenReturn(List.of("LOGIN", "VIEW_VITALS"));
+
+        assertThat(service.listActions(UserRole.DOCTOR)).containsExactly("LOGIN", "VIEW_VITALS");
+    }
 }

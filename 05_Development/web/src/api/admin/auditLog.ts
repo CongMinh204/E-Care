@@ -102,8 +102,9 @@ export function fetchAuditLogs(filter: AuditLogFilter, page: number, size: numbe
     `/api/v1/admin/audit-logs?${query(filter, { page: String(page), size: String(size) })}`)
 }
 
-export function fetchAuditActions(): Promise<string[]> {
-  return apiRequest<string[]>('/api/v1/admin/audit-logs/actions')
+/** The action codes that appear in the log, only those done by this role when a role is given. */
+export function fetchAuditActions(role = ''): Promise<string[]> {
+  return apiRequest<string[]>(`/api/v1/admin/audit-logs/actions${role ? `?role=${encodeURIComponent(role)}` : ''}`)
 }
 
 export function fetchFailedLogins(from: string, to: string): Promise<FailedLoginSummary> {

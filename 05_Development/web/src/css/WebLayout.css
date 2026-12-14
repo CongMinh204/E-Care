@@ -117,8 +117,7 @@
   color: #b8c6e0;
 }
 
-/* Doctor profile block at the top of the sidebar (green, so a doctor's screens stand out from Staff/Admin). */
-.layout-doctor {
+.layout-profile {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,33 +126,24 @@
   padding: 14px 12px;
   margin-bottom: 10px;
   border-radius: 12px;
-  background: #1d9e75;
   color: #fff;
   text-decoration: none;
 }
 
-.layout-doctor:hover {
-  background: #188a66;
-}
+/* One colour per role, so it is clear at a glance which kind of account is signed in. */
+.layout-profile.doctor { --role: #1d9e75; --role-hover: #188a66; --role-text: #0f6e56; --role-soft: #e1f5ee; }
+.layout-profile.staff { --role: #1f5fd6; --role-hover: #1a52b9; --role-text: #174cb0; --role-soft: #e6f1fb; }
+.layout-profile.administrator { --role: #534ab7; --role-hover: #463ea0; --role-text: #3c3489; --role-soft: #eeedfe; }
 
-.layout-doctor--staff {
-  background: #1f5fd6;
-}
+.layout-profile { background: var(--role); }
+.layout-profile:hover { background: var(--role-hover); }
 
-.layout-doctor--staff:hover {
-  background: #1a52bb;
-}
-
-.layout-doctor--staff .layout-doctor-avatar {
-  color: #1f5fd6;
-}
-
-.layout-doctor-avatar {
+.layout-profile-avatar {
   width: 48px;
   height: 48px;
   border-radius: 50%;
   background: #fff;
-  color: #0f6e56;
+  color: var(--role-text);
   font-weight: 700;
   font-size: 16px;
   display: flex;
@@ -161,12 +151,12 @@
   justify-content: center;
 }
 
-.layout-doctor-name {
+.layout-profile-name {
   font-size: 15px;
   font-weight: 600;
 }
 
-.layout-doctor-chip {
+.layout-profile-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -176,9 +166,9 @@
   background: rgba(255, 255, 255, 0.2);
 }
 
-.layout-doctor-room {
+.layout-profile-detail {
   font-size: 12px;
-  color: #e1f5ee;
+  color: var(--role-soft);
 }
 
 .layout-logout {

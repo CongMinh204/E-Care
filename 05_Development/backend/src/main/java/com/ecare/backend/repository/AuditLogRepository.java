@@ -91,7 +91,11 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     List<AuditLog> findLogins(@Param("accountIds") Collection<Integer> accountIds,
                               @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
-    /** Every action code that appears in the log, for the filter list. */
-    @Query("select distinct a.actionType from AuditLog a order by a.actionType")
-    List<String> findActionTypes();
+    /** Every action code that appears in the log (done by an account of this role, when a role is given). */
+    @Query("""
+            select distinct a.actionType from AuditLog a left join User u on u.userId = a.actorUserId
+            where :role is null or u.role = :role
+            order by a.actionType
+            """)
+    List<String> findActionTypes(@Param("role") UserRole role);
 }

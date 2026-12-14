@@ -64,7 +64,7 @@ public class AuditLogService {
         save(actorUserId, actionType, targetEntity, targetId, patientId, details, ipAddress);
     }
 
-    /** Same as {@link #record} with the patient given by the caller (no lookup, safe inside a write transaction). */
+    /** Same as {@link #record} with the patient given by the caller (no lookup). */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Integer actorUserId, String actionType, String targetEntity, Long targetId,
             Integer patientId, String details, String ipAddress) {
@@ -72,18 +72,19 @@ public class AuditLogService {
     }
 
     /**
-     * Same as {@link #record} but inside the caller's write transaction: the entry is rolled back together with
-     * the data change, so the log never shows a change that did not happen. The patient is taken from a Patient
-     * target only (no lookup while the caller holds its locks).
+     * Successful mutations must roll back their audit entry together with their data change, so this joins the
+     * caller's transaction. The patient is taken from the target (the same session sees the new data).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordInTransaction(Integer actorUserId, String actionType, String targetEntity, Long targetId,
             String details, String ipAddress) {
-        Integer patientId = "Patient".equals(targetEntity) && targetId != null ? targetId.intValue() : null;
+        Integer patientId = "Patient".equals(targetEntity) && targetId != null
+                ? Integer.valueOf(targetId.intValue())
+                : patientResolver.patientOf(targetEntity, targetId).orElse(null);
         save(actorUserId, actionType, targetEntity, targetId, patientId, details, ipAddress);
     }
 
-    /** Same as {@link #recordInTransaction} with the patient given by the caller. */
+    /** Same as above with the patient given by the caller. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordInTransaction(Integer actorUserId, String actionType, String targetEntity, Long targetId,
             Integer patientId, String details, String ipAddress) {

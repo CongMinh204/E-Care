@@ -12,6 +12,7 @@ import {
   type FailedLoginSummary,
 } from '../api/admin/auditLog'
 import { errorMessage, useI18n } from '../i18n/context'
+import { SearchSelect } from '../components/SearchSelect'
 import { Chip, IconSearch } from '../staff/StaffUi'
 import { ROLE_CODES, actionLabel, roleLabel, targetLabel } from './auditLogLabels'
 import '../css/staff.css'
@@ -64,9 +65,34 @@ export default function AuditLogPage() {
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Action codes of the whole log (the tab views need them) ...
   useEffect(() => {
     fetchAuditActions().then(setActions).catch(() => setActions([]))
   }, [])
+
+  // ... and the ones the "Hành động" list offers: only what the chosen role does.
+  const [roleActions, setRoleActions] = useState<string[]>([])
+  useEffect(() => {
+    fetchAuditActions(draft.role).then(setRoleActions).catch(() => setRoleActions([]))
+  }, [draft.role])
+
+  const roleOptions = useMemo(() => ROLE_CODES.map((r) => ({ value: r, label: roleLabel(r) })), [])
+  const actionOptions = useMemo(
+    () => roleActions.map((a) => ({ value: a, label: actionLabel(a) }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'vi')),
+    [roleActions])
+
+  /** Choosing another role drops the chosen action when that role never does it. */
+  const chooseRole = async (role: string) => {
+    let list: string[] = []
+    try {
+      list = await fetchAuditActions(role)
+    } catch {
+      list = []
+    }
+    setRoleActions(list)
+    setDraft((d) => ({ ...d, role, action: list.includes(d.action) ? d.action : '' }))
+  }
 
   // The action codes a view stands for. "Truy cập hồ sơ" = every VIEW_ code the log knows.
   const actionsOfTab = useMemo<Record<TabKey, string>>(() => ({
@@ -249,20 +275,15 @@ export default function AuditLogPage() {
         </div>
         <div className="st-field">
           <label htmlFor="al-role">Vai trò</label>
-          <select id="al-role" className="st-input" value={draft.role}
-            onChange={(e) => setDraft({ ...draft, role: e.target.value })}>
-            <option value="">Tất cả</option>
-            {ROLE_CODES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
-          </select>
+          <SearchSelect id="al-role" value={draft.role} options={roleOptions}
+            onChange={(v) => void chooseRole(v)} searchPlaceholder="Tìm vai trò..." />
         </div>
         {tab === 'all' && (
           <div className="st-field">
             <label htmlFor="al-action">Hành động</label>
-            <select id="al-action" className="st-input" value={draft.action}
-              onChange={(e) => setDraft({ ...draft, action: e.target.value })}>
-              <option value="">Tất cả</option>
-              {actions.map((a) => <option key={a} value={a}>{actionLabel(a)}</option>)}
-            </select>
+            <SearchSelect id="al-action" value={draft.action} options={actionOptions}
+              onChange={(v) => setDraft({ ...draft, action: v })} searchPlaceholder="Tìm hành động..."
+              emptyText="Vai trò này chưa có hành động nào" />
           </div>
         )}
         <div className="st-field" style={{ width: 140 }}>
