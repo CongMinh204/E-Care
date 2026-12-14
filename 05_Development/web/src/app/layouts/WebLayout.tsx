@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { fetchProfile } from '../../api/common/auth'
 import { initials } from '../../common/initials'
 import { NotificationBell } from '../../common/NotificationBell'
 import { Icon } from '../../components/Icon'
@@ -24,6 +25,25 @@ export function WebLayout() {
   const [custom, setCustom] = useState<{ path: string; title: string } | null>(null)
   const path = location.pathname
   const setHeaderTitle = useCallback((title: string) => setCustom({ path, title }), [path])
+  // Department (Doctor.specialty) and room shown on a doctor's card; the login answer does not carry them.
+  const [doctorInfo, setDoctorInfo] = useState<{ department: string; room: string } | null>(null)
+  const isDoctor = user?.role === 'DOCTOR'
+  useEffect(() => {
+    if (!isDoctor) return
+    let active = true
+    fetchProfile()
+      .then((profile) => {
+        if (active && profile.doctor) {
+          setDoctorInfo({ department: profile.doctor.specialty, room: profile.doctor.room })
+        }
+      })
+      .catch(() => {
+        // Not essential: the card then shows only the role.
+      })
+    return () => {
+      active = false
+    }
+  }, [isDoctor])
 
   if (!user || !isWebRole(user.role)) return null
   const menu = MENUS[user.role]
@@ -67,6 +87,22 @@ export function WebLayout() {
           <span className="layout-brand-name">{t('app.name')}</span>
         </div>
 
+        {isDoctor && (
+          // Doctor profile block at the top of the sidebar: who is signed in, department and room.
+          <NavLink to="/profile" className="layout-doctor">
+            <span className="layout-doctor-avatar">{initials(user.fullName)}</span>
+            <span className="layout-doctor-name">{displayName}</span>
+            <span className="layout-doctor-chip">
+              <Icon name="stethoscope" size={13} />
+              {t('role.DOCTOR')}
+              {doctorInfo?.department && ` · ${doctorInfo.department}`}
+            </span>
+            {doctorInfo?.room && (
+              <span className="layout-doctor-room">{t('role.doctorRoom').replace('{s}', doctorInfo.room)}</span>
+            )}
+          </NavLink>
+        )}
+
         <nav className="layout-nav">
           {menu.map((item) => (
             <NavLink
@@ -80,13 +116,15 @@ export function WebLayout() {
           ))}
         </nav>
 
-        <NavLink to="/profile" className="layout-user">
-          <span className="layout-avatar">{initials(user.fullName)}</span>
-          <span className="layout-user-text">
-            <span className="layout-user-name">{displayName}</span>
-            <span className="layout-user-role">{t(`role.${user.role}`)}</span>
-          </span>
-        </NavLink>
+        {!isDoctor && (
+          <NavLink to="/profile" className="layout-user">
+            <span className="layout-avatar">{initials(user.fullName)}</span>
+            <span className="layout-user-text">
+              <span className="layout-user-name">{displayName}</span>
+              <span className="layout-user-role">{t(`role.${user.role}`)}</span>
+            </span>
+          </NavLink>
+        )}
         <button type="button" className="layout-logout" onClick={handleLogout}>
           <Icon name="logout" size={18} />
           {t('common.logout')}

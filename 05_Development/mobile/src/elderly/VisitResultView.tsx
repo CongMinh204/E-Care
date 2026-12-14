@@ -28,7 +28,7 @@ export function VisitResultView({
   onNext: (() => void) | null;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState<SectionKey | null>("result");
+  const [open, setOpen] = useState<SectionKey | null>();
   const toggle = (key: SectionKey) => setOpen((current) => (current === key ? null : key));
   const date = datePart(a.start);
   const hasNote = Boolean(a.frequencyNote || a.suggestedReexamDate);

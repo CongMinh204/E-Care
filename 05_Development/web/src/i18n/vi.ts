@@ -80,6 +80,7 @@ export const vi = {
   'role.STAFF': 'Nhân viên trung tâm',
   'role.ADMINISTRATOR': 'Quản trị hệ thống',
   'role.doctorPrefix': 'BS.',
+  'role.doctorRoom': 'Phòng {s}',
 
   'menu.doctor.patients': 'Bệnh nhân',
   'menu.doctor.appointments': 'Lịch khám',

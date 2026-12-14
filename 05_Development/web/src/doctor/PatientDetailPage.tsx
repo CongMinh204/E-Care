@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchPatientProfile } from '../api/common/patients'
-import { ComingSoon } from '../components/ComingSoon'
 import type { PatientProfile } from '../types/clinical'
 import CarePlanTab from './CarePlanTab'
 import { Avatar, PatientTabs } from './DoctorUi'
@@ -65,7 +64,6 @@ export default function PatientDetailPage() {
       {tab === 'rx' && <PrescriptionTab patientId={id} />}
       {tab === 'history' && <AppointmentHistoryTab key={id} patientId={id} />}
       {tab === 'exam' && <ExamResultsTab patientId={id} />}
-      {tab !== 'overview' && tab !== 'record' && tab !== 'plan' && tab !== 'rx' && tab !== 'history' && tab !== 'exam' && <ComingSoon />}
     </div>
   )
 }

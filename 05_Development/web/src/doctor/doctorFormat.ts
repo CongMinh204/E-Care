@@ -36,7 +36,6 @@ export const PATIENT_TABS = [
   { key: 'rx', label: 'Đơn thuốc' },
   { key: 'history', label: 'Lịch sử khám' },
   { key: 'exam', label: 'Kết quả khám' },
-  { key: 'notes', label: 'Ghi chú bác sĩ' },
   { key: 'vitals', label: 'Chỉ số sinh tồn' },
 ] as const;
 export type PatientTabKey = (typeof PATIENT_TABS)[number]['key'];
