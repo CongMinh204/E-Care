@@ -157,6 +157,12 @@ or database schema merely to standardize API responses.
 - Hard-block repeated medicine IDs within one prescription. Across prescriptions,
   check only current items in other Active prescriptions whose inclusive item
   date windows overlap: `startDate` through `startDate + durationDays - 1`.
+- Owner-approved visit completion exception: when the responsible doctor completes
+  a visit and prescribes an existing medicine again, stop the whole Active
+  prescription containing that current catalog medicine before creating the new
+  course. Acquire the same Prescription row lock and recheck current state/items;
+  stop, new prescription, dose changes and success audits share the completion
+  transaction. Other doctors cannot replace the responsible doctor's prescriptions.
 - An optional prescription `endDate` must not precede any item's final day.
 - Preserve prior item versions and past doses on update. `is_current = 0` items
   remain readable history, not inputs to the current regimen or duplicate checks.

@@ -53,6 +53,7 @@ class WatchAlertConcurrencyTest {
             User user = new User();
             user.setFullName("Concurrency fixture");
             user.setPhone(differentDevices ? "0920000002" : "0920000001");
+        user.setCccd("00" + user.getPhone());
             user.setPasswordHash("unused-test-hash");
             user.setRole(UserRole.ELDERLY);
             user.setStatus(UserStatus.Active);

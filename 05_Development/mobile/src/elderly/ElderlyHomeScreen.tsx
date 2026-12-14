@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { Alert, AppState, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { fetchAppointments } from '../api/common/appointments';
-import { fetchNotifications, type NotificationList } from '../api/common/notifications';
+import { NotificationBell } from '../components/NotificationBell';
 import type { Appointment } from '../types/appointment';
 import { Card } from '../components/Card';
 import { datePart, dayMonth, isoWeekday, timePart } from '../components/dates';
@@ -102,10 +102,6 @@ export default function ElderlyHomeScreen({ navigation }: any) {
   const [now, setNow] = useState(clinicTime);
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
   const [appointmentError, setAppointmentError] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationList | null>(null);
-  const [notificationError, setNotificationError] = useState(false);
-  const [bellRefresh, setBellRefresh] = useState(0);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -138,18 +134,6 @@ export default function ElderlyHomeScreen({ navigation }: any) {
     return () => { active = false; };
   }, [focused, patientId, refresh]);
 
-  useEffect(() => {
-    if (!focused) return;
-    let active = true;
-    fetchNotifications().then(data => {
-      if (!active) return;
-      setNotifications(data);
-      setNotificationError(false);
-    }).catch(() => {
-      if (active) setNotificationError(true);
-    });
-    return () => { active = false; };
-  }, [focused, refresh, bellRefresh]);
 
   const names = user?.fullName.trim().split(/\s+/) ?? [];
   const title = user?.gender === 'Female' ? 'bà' : user?.gender === 'Male' ? 'ông' : '';
@@ -160,7 +144,6 @@ export default function ElderlyHomeScreen({ navigation }: any) {
   const today = datePart(now);
   const next = appointments?.filter(a => a.status === 'Booked' && a.end >= now)
     .sort((a, b) => a.start.localeCompare(b.start))[0];
-  const unread = !notificationError && !!notifications?.unreadCount;
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.blue }}>
@@ -173,12 +156,7 @@ export default function ElderlyHomeScreen({ navigation }: any) {
             <Text style={styles.greeting}>{greeting}</Text>
             <Text style={styles.date}>{weekdays[isoWeekday(today)]}, {today.split('-').reverse().join('/')}</Text>
           </View>
-          <TouchableOpacity style={styles.headerButton} accessibilityRole="button"
-            accessibilityLabel={unread ? 'Thông báo, có tin chưa đọc' : 'Thông báo'}
-            onPress={() => { setBellRefresh(value => value + 1); setShowNotifications(true); }}>
-            <Ionicons name="notifications-outline" size={23} color="#fff" />
-            {unread && <View style={styles.dot} />}
-          </TouchableOpacity>
+          <NotificationBell />
           <TouchableOpacity style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Đăng xuất"
             onPress={() => Alert.alert(user?.fullName ?? 'Tài khoản', 'Xác nhận đăng xuất?', [
               { text: 'Hủy', style: 'cancel' },
@@ -254,31 +232,19 @@ export default function ElderlyHomeScreen({ navigation }: any) {
           </View>
 
           <RecentHeartRateSection samples={samples1m} />
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <QuickActionButton icon="create-outline" iconColor={C.blue} iconBg={C.blueSoft}
+              label="Báo triệu chứng" onPress={() => navigation.navigate('SymptomReport')} />
+            <QuickActionButton icon="chatbubbles-outline" iconColor={C.green} iconBg={C.greenSoft}
+              label="Phản hồi bác sĩ" onPress={() => navigation.navigate('SymptomHistory')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <QuickActionButton icon="people-outline" iconColor={C.blue} iconBg={C.blueSoft}
+              label="Người thân" onPress={() => navigation.navigate('FamilyLinks')} />
+          </View>
+
         </View>
       </ScrollView>
-      <Modal transparent visible={showNotifications} animationType="fade" onRequestClose={() => setShowNotifications(false)}>
-        <View style={styles.overlay}>
-          <View style={styles.panel}>
-            <View style={styles.row}>
-              <Text style={[styles.title, { flex: 1 }]}>Thông báo mới nhất</Text>
-              <TouchableOpacity accessibilityRole="button" style={styles.action} onPress={() => setShowNotifications(false)}>
-                <Text style={styles.link}>Đóng</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView>
-              {notificationError ? <Text style={styles.subtitle}>Chưa tải được thông báo. Vui lòng mở lại sau.</Text>
-                : !notifications ? <Text style={styles.subtitle}>Đang tải thông báo…</Text>
-                : !notifications.items.length ? <Text style={styles.subtitle}>Chưa có thông báo.</Text>
-                : notifications.items.map(item => (
-                  <View key={item.notificationId} style={styles.message}>
-                    <Text style={styles.title}>{!item.read && <Text style={styles.link}>● </Text>}{item.title}</Text>
-                    <Text style={styles.subtitle}>{item.content}</Text>
-                  </View>
-                ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }

@@ -7,13 +7,20 @@ import com.ecare.backend.dto.appointment.BookingDoctorResponse;
 import com.ecare.backend.dto.appointment.CreateAppointmentRequest;
 import com.ecare.backend.dto.appointment.DaySlotsResponse;
 import com.ecare.backend.security.AuthenticatedUser;
+import com.ecare.backend.security.ClientIp;
+import com.ecare.backend.service.AppointmentCancelService;
 import com.ecare.backend.service.AppointmentService;
+import com.ecare.backend.service.VisitResultPdfService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final AppointmentCancelService appointmentCancelService;
+    private final VisitResultPdfService visitResultPdfService;
 
     /** GET /api/v1/appointments/bookable-patients: who the logged-in user may book for. */
     @GetMapping("/bookable-patients")
@@ -47,10 +56,29 @@ public class AppointmentController {
         );
     }
 
-    /** GET /api/v1/appointments/doctors: doctors that can be booked. */
+    /** GET /api/v1/appointments/specialties: specialties that can be booked. */
+    @GetMapping("/specialties")
+    public ResponseEntity<ApiResponse<List<String>>> specialties() {
+        return ResponseEntity.ok(
+                ApiResponse.<List<String>>builder()
+                        .success(true)
+                        .message("Request successful")
+                        .payload(appointmentService.listSpecialties())
+                        .build()
+        );
+    }
+
+    /**
+     * GET /api/v1/appointments/doctors?specialty=Tim%20m%E1%BA%A1ch: doctors that can be booked, with their
+     * earliest free slot; with a specialty only its doctors, earliest free first. With patientId the earliest
+     * slot skips the days that patient already has an appointment.
+     */
     @GetMapping("/doctors")
-    public ResponseEntity<ApiResponse<List<BookingDoctorResponse>>> doctors() {
-        var doctors = appointmentService.listDoctors();
+    public ResponseEntity<ApiResponse<List<BookingDoctorResponse>>> doctors(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) String specialty,
+            @RequestParam(required = false) Integer patientId) {
+        var doctors = appointmentService.listDoctors(user, specialty, patientId);
 
         return ResponseEntity.ok(
                 ApiResponse.<List<BookingDoctorResponse>>builder()
@@ -94,6 +122,23 @@ public class AppointmentController {
         );
     }
 
+    /** POST /api/v1/appointments/{appointmentId}/cancel: the elderly user or a linked family member cancels. */
+    @PostMapping("/{appointmentId}/cancel")
+    public ResponseEntity<ApiResponse<AppointmentResponse>> cancel(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Integer appointmentId,
+            HttpServletRequest http) {
+        var appointment = appointmentCancelService.cancelByPatient(user, appointmentId, ClientIp.of(http));
+
+        return ResponseEntity.ok(
+                ApiResponse.<AppointmentResponse>builder()
+                        .success(true)
+                        .message("Appointment cancelled")
+                        .payload(appointment)
+                        .build()
+        );
+    }
+
     /** GET /api/v1/appointments?patientId=7: the patient's appointments, newest first. */
     @GetMapping
     public ResponseEntity<ApiResponse<List<AppointmentResponse>>> list(
@@ -108,5 +153,22 @@ public class AppointmentController {
                         .payload(appointments)
                         .build()
         );
+    }
+
+    /**
+     * GET /api/v1/appointments/7/result.pdf: the "Kết quả khám bệnh" PDF of a completed visit (UC-27), for the
+     * elderly user, an accepted family member or a doctor who treats the patient. Shown inline; the apps save it.
+     */
+    @GetMapping(value = "/{appointmentId}/result.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> resultPdf(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Integer appointmentId,
+            HttpServletRequest httpRequest) {
+        byte[] pdf = visitResultPdfService.export(user, appointmentId, ClientIp.of(httpRequest));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename("ket-qua-kham-" + appointmentId + ".pdf").build().toString())
+                .body(pdf);
     }
 }

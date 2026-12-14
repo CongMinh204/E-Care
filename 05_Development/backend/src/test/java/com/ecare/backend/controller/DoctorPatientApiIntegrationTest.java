@@ -315,6 +315,7 @@ class DoctorPatientApiIntegrationTest {
         User user = new User();
         user.setFullName("API test " + nextPhone);
         user.setPhone("090" + nextPhone++);
+        user.setCccd("00" + user.getPhone());
         user.setRole(role);
         user.setStatus(UserStatus.Active);
         user.setPasswordHash("unused-test-hash");

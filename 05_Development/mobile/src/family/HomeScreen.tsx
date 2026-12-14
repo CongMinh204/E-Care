@@ -13,6 +13,7 @@ import { useRecentHeartRate, getHrStats } from "../components/useRecentHeartRate
 import { MedicationSummary } from "./MedicationSummary";
 import type { useBookablePatients } from "../components/useBookablePatients";
 import { LogoutButton } from "../components/LogoutButton";
+import { NotificationBell } from "../components/NotificationBell";
 import { C } from "../components/vitalsTheme";
 import { ageFrom } from "../components/dates";
 import { Card } from "../components/Card";
@@ -422,6 +423,7 @@ export default function HomeScreen({ navigation, people }: {
               />
             )}
           </TouchableOpacity>
+          <NotificationBell />
           <LogoutButton />
         </View>
       </SafeAreaView>
@@ -543,6 +545,17 @@ export default function HomeScreen({ navigation, people }: {
             </Card>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity onPress={() => navigation.navigate('FamilyLinks')} activeOpacity={0.8}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Ionicons name="people-outline" size={24} color={C.blue} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }}>Liên kết người cao tuổi</Text>
+              <Text style={{ color: C.sub }}>Gửi yêu cầu, xác nhận hoặc hủy liên kết</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.sub} />
+          </Card>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );

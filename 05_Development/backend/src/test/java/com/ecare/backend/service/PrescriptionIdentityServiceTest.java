@@ -48,7 +48,7 @@ class PrescriptionIdentityServiceTest {
     void setUp() {
         lenient().when(prescriptions.findByIdForUpdate(any())).thenAnswer(inv -> prescriptions.findById(inv.getArgument(0)));
         service = new PrescriptionService(prescriptions, items, doses, appointments, doctors, medicines,
-                new PatientAccessService(patients, doctors, families), audit);
+                new PatientAccessService(patients, doctors, families, appointments), audit);
         patient = Patient.builder().patientId(1).userId(101).responsibleDoctorId(10).build();
         Appointment appointment = new Appointment();
         appointment.setAppointmentId(100);

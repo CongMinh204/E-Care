@@ -398,6 +398,7 @@ class WatchAlertPersistenceIntegrationTest {
         User user = new User();
         user.setFullName("Watch test " + nextPhone);
         user.setPhone("091" + nextPhone++);
+        user.setCccd("00" + user.getPhone());
         user.setRole(role);
         user.setStatus(UserStatus.Active);
         user.setPasswordHash("unused-test-hash");

@@ -2,6 +2,7 @@ package com.ecare.backend.controller;
 
 import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.dto.catalog.CaregiverTaskTypeOption;
+import com.ecare.backend.dto.catalog.CaregiverTaskTypeResponse;
 import com.ecare.backend.service.CaregiverTaskTypeService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,16 @@ public class CaregiverTaskTypeController {
     public ResponseEntity<ApiResponse<List<CaregiverTaskTypeOption>>> listActive() {
         List<CaregiverTaskTypeOption> types = caregiverTaskTypeService.listActive();
         return ResponseEntity.ok(ApiResponse.<List<CaregiverTaskTypeOption>>builder()
+                .success(true)
+                .message("Request successful")
+                .payload(types)
+                .build());
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<ApiResponse<List<CaregiverTaskTypeResponse>>> listActiveDetailed() {
+        List<CaregiverTaskTypeResponse> types = caregiverTaskTypeService.listActiveDetailed();
+        return ResponseEntity.ok(ApiResponse.<List<CaregiverTaskTypeResponse>>builder()
                 .success(true)
                 .message("Request successful")
                 .payload(types)

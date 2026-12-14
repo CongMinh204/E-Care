@@ -10,11 +10,12 @@ public record UserInfoResponse(
         String fullName,
         String email,
         String phone,
+        String cccd,
         UserRole role,
         @JsonInclude(JsonInclude.Include.NON_NULL) String gender) {
 
     public static UserInfoResponse from(User user, String gender) {
         return new UserInfoResponse(user.getUserId(), user.getFullName(), user.getEmail(),
-                user.getPhone(), user.getRole(), gender);
+                user.getPhone(), user.getCccd(), user.getRole(), gender);
     }
 }

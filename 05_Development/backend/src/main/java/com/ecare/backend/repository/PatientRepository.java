@@ -15,6 +15,11 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
 
     Optional<Patient> findByUserId(Integer userId);
 
+    /** Loads and locks the patient row so that two bookings for the same patient run one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Patient p where p.patientId = :patientId")
+    Optional<Patient> lockById(@Param("patientId") Integer patientId);
+
     Optional<Patient> findByPatientCode(String patientCode);
 
     List<Patient> findByResponsibleDoctorId(Integer responsibleDoctorId);

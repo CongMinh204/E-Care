@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { initials } from '../../common/initials'
 import { NotificationBell } from '../../common/NotificationBell'
 import { Icon } from '../../components/Icon'
 import { useI18n } from '../../i18n/context'
@@ -9,15 +10,6 @@ import { HeaderSearchContext } from '../header-search'
 import { MENUS, isWebRole } from '../menus'
 import '../../css/WebLayout.css'
 
-/** Initials of the last two words of a name: "Trần Minh Quân" -> "MQ". */
-function initials(fullName: string): string {
-  const words = fullName.trim().split(/\s+/).filter(Boolean)
-  return words
-    .slice(-2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('')
-}
-
 /** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
 export function WebLayout() {
   const { user, logout } = useAuth()
@@ -26,7 +18,6 @@ export function WebLayout() {
   const isPatientList = location.pathname === '/doctor/patients'
   const [patientTools, setPatientTools] = useState<HTMLDivElement | null>(null)
   const navigate = useNavigate()
-  // The search text belongs to one screen: opening another screen starts with an empty box.
   const [search, setSearch] = useState({ path: location.pathname, query: '' })
   const query = search.path === location.pathname ? search.query : ''
   const searchValue = useMemo(

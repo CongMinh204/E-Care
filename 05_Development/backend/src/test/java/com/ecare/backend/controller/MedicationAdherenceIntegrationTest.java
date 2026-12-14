@@ -238,6 +238,7 @@ class MedicationAdherenceIntegrationTest {
         User user = new User();
         user.setFullName("Adherence test " + nextPhone);
         user.setPhone("091" + nextPhone++);
+        user.setCccd("00" + user.getPhone());
         user.setPasswordHash("unused-test-hash");
         user.setRole(role);
         user.setStatus(UserStatus.Active);

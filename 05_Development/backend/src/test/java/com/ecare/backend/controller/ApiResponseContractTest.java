@@ -41,6 +41,7 @@ class ApiResponseContractTest {
     private static final CurrentActor ACTOR = new CurrentActor(4, "Doctor", "127.0.0.1");
     private final AuthService authService = mock(AuthService.class);
     private final PasswordResetService passwordResetService = mock(PasswordResetService.class);
+    private final ProfileService profileService = mock(ProfileService.class);
     private final PatientService patientService = mock(PatientService.class);
     private final DoctorPatientService doctorPatientService = mock(DoctorPatientService.class);
     private final DoctorPatientAlertService doctorPatientAlertService = mock(DoctorPatientAlertService.class);
@@ -48,7 +49,7 @@ class ApiResponseContractTest {
     private final CarePlanService carePlanService = mock(CarePlanService.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final UserInfoResponse userInfo =
-            new UserInfoResponse(4, "Test Doctor", null, "0900000000", UserRole.DOCTOR, null);
+            new UserInfoResponse(4, "Test Doctor", null, "0900000000", "012345678901", UserRole.DOCTOR, null);
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =
@@ -61,7 +62,7 @@ class ApiResponseContractTest {
     void setUp() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(USER, null, List.of()));
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService),
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService, profileService),
                         new PatientController(patientService), new MedicalRecordController(medicalRecordService),
                         new CarePlanController(carePlanService),
                         new DoctorPatientController(doctorPatientService, doctorPatientAlertService))
@@ -86,9 +87,9 @@ class ApiResponseContractTest {
     }
 
     @Test
-    void elderlyGenderIsIncludedOnLoginAndSessionRestore() throws Exception {
+    void elderlyCccdAndGenderAreIncludedOnLoginAndSessionRestore() throws Exception {
         var elderly = new AuthenticatedUser(6, "Sample", UserRole.ELDERLY);
-        var info = new UserInfoResponse(6, "Sample", null, "0900000006", UserRole.ELDERLY, "Female");
+        var info = new UserInfoResponse(6, "Sample", null, "0900000006", "012345678901", UserRole.ELDERLY, "Female");
         var request = new LoginRequest("0900000006", "fake-test-password", Platform.MOBILE);
         when(authService.login(request, "127.0.0.1")).thenReturn(new LoginResponse("test", Instant.EPOCH, info));
         when(authService.currentUser(elderly)).thenReturn(info);
@@ -97,10 +98,12 @@ class ApiResponseContractTest {
 
         mvc.perform(json(post("/api/v1/auth/login"), request))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.payload.user.gender").value("Female"));
+                .andExpect(jsonPath("$.payload.user.gender").value("Female"))
+                .andExpect(jsonPath("$.payload.user.cccd").value("012345678901"));
         mvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.payload.gender").value("Female"));
+                .andExpect(jsonPath("$.payload.gender").value("Female"))
+                .andExpect(jsonPath("$.payload.cccd").value("012345678901"));
     }
 
     @Test

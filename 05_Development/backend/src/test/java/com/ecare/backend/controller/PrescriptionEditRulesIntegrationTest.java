@@ -326,6 +326,7 @@ class PrescriptionEditRulesIntegrationTest {
         User user = new User();
         user.setFullName("Test prescription edit");
         user.setPhone(phone);
+        user.setCccd("00" + user.getPhone());
         user.setPasswordHash("unused-test-hash");
         user.setRole(role);
         user.setStatus(UserStatus.Active);

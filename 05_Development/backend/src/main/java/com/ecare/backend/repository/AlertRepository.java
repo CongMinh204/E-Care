@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -94,4 +95,6 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
     int resolve(@Param("patientId") Integer patientId, @Param("alertId") Long alertId,
                 @Param("doctorId") Integer doctorId,
                 @Param("actor") User actor, @Param("note") String note);
+
+    List<Alert> findByTriggeredAtBetween(LocalDateTime from, LocalDateTime to);
 }

@@ -1,15 +1,16 @@
+// UC-47 View Notifications: the in-app notifications of the logged-in user (every mobile role).
+import type { NotificationList } from '../../types/notification'
 import { apiRequest } from '../client'
 
-export interface NotificationList {
-  unreadCount: number
-  items: {
-    notificationId: number
-    title: string
-    content: string
-    read: boolean
-  }[]
+/** Newest notifications of the logged-in user and the unread count. */
+export function fetchNotifications(limit = 50): Promise<NotificationList> {
+  return apiRequest<NotificationList>(`/api/v1/notifications?limit=${limit}`)
 }
 
-export function fetchNotifications() {
-  return apiRequest<NotificationList>('/api/v1/notifications?limit=20')
+export function markNotificationRead(notificationId: number): Promise<void> {
+  return apiRequest<void>(`/api/v1/notifications/${notificationId}/read`, { method: 'PATCH' })
+}
+
+export function markAllNotificationsRead(): Promise<void> {
+  return apiRequest<void>('/api/v1/notifications/read-all', { method: 'PATCH' })
 }

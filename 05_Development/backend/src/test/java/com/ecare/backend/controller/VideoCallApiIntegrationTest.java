@@ -98,6 +98,7 @@ class VideoCallApiIntegrationTest {
     private User user(UserRole role) {
         var u = new User(); u.setFullName(role == UserRole.DOCTOR ? "Doctor test" : "Patient test");
         u.setPhone("091"+(++phone)); u.setRole(role); u.setStatus(UserStatus.Active); u.setPasswordHash("test");
+        u.setCccd("00" + u.getPhone());
         em.persist(u); return u;
     }
     private org.springframework.test.web.servlet.request.RequestPostProcessor auth(User user) {

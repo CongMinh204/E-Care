@@ -156,7 +156,8 @@ class PrescriptionEditConcurrencyTest {
 
     private User user(String phone, UserRole role) {
         User user = new User();
-        user.setFullName("Test race"); user.setPhone(phone); user.setPasswordHash("unused-test-hash");
+        user.setFullName("Test race"); user.setPhone(phone);
+        user.setCccd("00" + user.getPhone()); user.setPasswordHash("unused-test-hash");
         user.setRole(role); user.setStatus(UserStatus.Active);
         entities.persist(user);
         return user;

@@ -1,23 +1,29 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
-import { AccountListPage } from '../admin/AccountListPage'
 import { ComingSoon } from '../components/ComingSoon'
+import { AccountManagementPage } from '../common/AccountManagementPage'
+import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
 import { AppointmentDetailPage } from '../doctor/AppointmentDetailPage'
 import { AppointmentListPage } from '../doctor/AppointmentListPage'
+import CareOrdersPage from '../doctor/CareOrdersPage'
 import PatientDetailPage from '../doctor/PatientDetailPage'
 import { PatientListPage } from '../doctor/PatientListPage'
 import SymptomReportsPage from '../doctor/SymptomReportsPage'
 import { WorkSchedulePage } from '../doctor/WorkSchedulePage'
 import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
+import { GuestHomePage } from '../guest/GuestHomePage'
 import { LoginPage } from '../guest/LoginPage'
 import AlertsPage from '../staff/AlertsPage'
+import CaregiverTasksPage from '../staff/CaregiverTasksPage'
 import { CheckInPage } from '../staff/CheckInPage'
 import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
 import StaffPatientListPage from '../staff/StaffPatientListPage'
 import StaffPatientProfilePage from '../staff/StaffPatientProfilePage'
+import OperationReportPage from '../staff/OperationReportPage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
+import TaskCatalogPage from '../staff/TaskCatalogPage'
 import type { WebRole } from '../types/auth'
 import { RequireRole } from './RequireRole'
 import { RootRedirect } from './RootRedirect'
@@ -41,14 +47,19 @@ const PAGES: Record<string, ReactNode> = {
   '/doctor/appointments': <AppointmentListPage />,
   '/doctor/alerts': <AlertListPage />,
   '/doctor/symptom-reports': <SymptomReportsPage />,
+  '/doctor/care-orders': <CareOrdersPage />,
   '/doctor/work-schedule': <WorkSchedulePage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
   '/staff/patients': <StaffPatientListPage />,
   '/staff/alerts': <AlertsPage />,
+  '/staff/caregiver-tasks': <CaregiverTasksPage />,
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
+  '/staff/reports': <OperationReportPage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
-  [HOME_PATH.ADMINISTRATOR]: <AccountListPage />,
+  [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,
+  '/staff/accounts': <AccountManagementPage />,
+  '/staff/task-catalog': <TaskCatalogPage />,
 }
 
 function roleRoutes(role: WebRole): RouteObject {
@@ -78,8 +89,8 @@ export const router = createBrowserRouter([
         <WebLayout />
       </RequireRole>
     ),
-    children: [{ path: '/profile', element: <ComingSoon /> }],
+    children: [{ path: '/profile', element: <ProfilePage /> }],
   },
-  { path: '/', element: <RootRedirect /> },
+  { path: '/', element: <RootRedirect guestHome={<GuestHomePage />} /> },
   { path: '*', element: <RootRedirect /> },
 ])

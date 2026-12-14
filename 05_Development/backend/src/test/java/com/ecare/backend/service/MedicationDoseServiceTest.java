@@ -8,6 +8,7 @@ import com.ecare.backend.entity.Prescription;
 import com.ecare.backend.entity.PrescriptionItem;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
@@ -51,6 +52,8 @@ class MedicationDoseServiceTest {
     @Mock
     private FamilyLinkRepository familyLinkRepository;
     @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
     private AuditLogService auditLogService;
     @Mock
     private PrescriptionRepository prescriptionRepository;
@@ -63,7 +66,7 @@ class MedicationDoseServiceTest {
         lenient().when(prescriptionRepository.findByIdForUpdate(55))
                 .thenReturn(Optional.of(Prescription.builder().prescriptionId(55).build()));
         PatientAccessService accessService = new PatientAccessService(
-                patientRepository, doctorRepository, familyLinkRepository);
+                patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicationDoseService = new MedicationDoseService(
                 medicationDoseRepository, nursingCareOrderRepository, accessService, auditLogService, prescriptionRepository);
     }
@@ -82,7 +85,7 @@ class MedicationDoseServiceTest {
         assertThat(res.getStatus()).isEqualTo("Taken");
         assertThat(res.getConfirmedBy()).isEqualTo(101);
         assertThat(res.getConfirmedAt()).isNotNull();
-        verify(auditLogService).record(
+        verify(auditLogService).recordInTransaction(
                 eq(101), eq("CONFIRM_MEDICATION_DOSE"), eq("MedicationDose"), eq(1001L), anyString(), eq("127.0.0.1"));
     }
 

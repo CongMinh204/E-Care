@@ -157,6 +157,8 @@
 .appt-badge.CheckedIn { background: #efe9fd; color: #6b3fd4; }
 .appt-badge.Completed { background: #e3f6ea; color: #1d8a4a; }
 .appt-badge.Cancelled { background: #eef1f6; color: #566680; }
+.appt-badge.InExam { background: #fff4e0; color: #a35b00; }
+.appt-badge.NoShow { background: #fdecea; color: #b42318; }
 
 .appt-muted { color: var(--color-muted); font-size: 13px; }
 .appt-checkin-time { color: #1d8a4a; font-weight: 600; white-space: nowrap; }
@@ -267,3 +269,149 @@
 .appt-dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; margin: 16px 0 20px; }
 .appt-dialog dt { color: var(--color-muted); font-weight: 600; }
 .appt-dialog dd { margin: 0; font-weight: 600; }
+
+/* Rows of the previous page or search while the back end answers. */
+.appt-table-wrap.pending {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.appt-row-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.appt-action.danger { color: var(--color-danger, #c62828); border-color: currentColor; background: #fff; }
+
+.appt-info.danger { background: #fdecea; color: #8a1c1c; }
+.appt-info.warning { background: #fff4e0; color: #7a4a00; margin-top: 10px; }
+
+.btn-primary.btn-danger { background: var(--color-danger, #c62828); border-color: var(--color-danger, #c62828); }
+
+.appt-reason {
+  margin-top: 2px;
+  max-width: 280px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--color-text-muted, #69758c);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.appt-reason-block { white-space: pre-wrap; }
+
+/* Check-in tabs and queue (ST_CheckIn, DR_LichKham) */
+.appt-day-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.appt-day-total { font-size: 22px; font-weight: 700; }
+.appt-tab-count {
+  display: inline-block; min-width: 22px; padding: 0 6px; margin-left: 4px; border-radius: 999px;
+  background: #eef1f6; color: #3c4a60; font-size: 12px; font-weight: 700; text-align: center;
+}
+.appt-tab.active .appt-tab-count { background: var(--color-primary); color: #fff; }
+.appt-queue {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+  border-radius: 10px; background: #e8f0fd; color: #1f5fd6; font-weight: 800; font-size: 15px;
+}
+.appt-timing { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.appt-late { color: #b42318; font-weight: 600; font-size: 13px; }
+.appt-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.appt-verify { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: 14px; font-weight: 600; }
+.appt-verify input { width: 18px; height: 18px; }
+
+.appt-choice { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--color-border, #dde3ec); border-radius: 12px; padding: 12px 14px; margin: 0; }
+.appt-choice legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
+.appt-choice > label:not(.appt-choice-date) { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+.appt-choice input[type='radio'] { width: 16px; height: 16px; }
+.appt-required { color: #c62828; }
+
+.appt-queue-card { margin-bottom: 20px; }
+.appt-queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.appt-queue-list li {
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: 14px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px;
+}
+.appt-queue-list li.in-exam { border-color: #f2c27a; background: #fffaf1; }
+.appt-queue-person { min-width: 0; }
+.appt-queue-wait { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; }
+
+/* Exam page (DR_KetQuaKham) */
+.appt-side { display: flex; flex-direction: column; gap: 20px; }
+.appt-soap-head {
+  margin-top: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--color-border);
+  color: var(--color-primary); font-size: 13px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+}
+.appt-vitals { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.appt-vital-input { display: flex; align-items: center; gap: 6px; }
+.appt-vital-input input { width: 100%; min-width: 0; }
+.appt-vital-input span { color: var(--color-text-muted, #6b7a90); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.appt-saved-at { margin-left: auto; font-size: 13px; font-weight: 500; }
+.appt-allergy { color: #b42318; font-weight: 700; }
+.appt-prev-visit { padding: 6px 0; border-bottom: 1px dashed var(--color-border); font-size: 14px; }
+.appt-prev-visit:last-child { border-bottom: none; }
+
+/* Prescription inside the exam note (UC-18 in UC-26) */
+.rx { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.rx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rx-title { font-weight: 700; font-size: 15px; }
+.rx-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rx-allergy { background: #fef3f2; color: #b42318; font-weight: 700; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+.rx-allergy.none { background: transparent; color: var(--color-muted); font-weight: 500; padding: 0; }
+.rx-row { border: 1px dashed var(--color-input-border); border-radius: 10px; padding: 10px 12px; }
+.rx-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.rx-index { font-weight: 700; color: var(--color-primary); }
+.rx-remove { border: none; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--color-muted); }
+.rx-remove:hover { color: var(--color-danger); }
+.rx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.rx-grid .rx-wide { grid-column: 1 / -1; }
+.rx-warn { margin-top: 8px; font-size: 13px; color: #b54708; }
+.rx-warn.danger { color: var(--color-danger); font-weight: 600; }
+.rx-list { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.rx-picker { position: relative; }
+.rx-picker input { width: 100%; box-sizing: border-box; }
+.rx-picker input.rx-unpicked { border-color: #f79009; }
+.rx-options {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  background: var(--color-surface, #fff); border: 1px solid var(--color-input-border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12); max-height: 260px; overflow-y: auto;
+}
+.rx-option { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+.rx-option span { font-size: 12px; color: var(--color-muted); }
+.rx-option.active { background: var(--color-primary-soft); }
+.rx-option-empty { padding: 8px 10px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
+.appt-readonly { margin-bottom: 12px; }
+
+/* Previous visits in the patient summary open a dialog with the full result */
+button.appt-prev-visit {
+  display: block; width: 100%; text-align: left; background: none; border: none;
+  border-bottom: 1px dashed var(--color-border); padding: 8px 6px; margin: 0 -6px; width: calc(100% + 12px);
+  border-radius: 8px; font: inherit; color: inherit; cursor: pointer;
+}
+button.appt-prev-visit:hover { background: var(--color-primary-soft); }
+.appt-prev-more { font-size: 12px; font-weight: 600; color: var(--color-primary); }
+.appt-link {
+  margin-top: 8px; padding: 0; background: none; border: none; font: inherit; font-size: 13px;
+  font-weight: 600; color: var(--color-primary); cursor: pointer;
+}
+.appt-link:hover { text-decoration: underline; }
+.appt-modal-backdrop {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+}
+.appt-modal {
+  width: 100%; max-width: 620px; max-height: calc(100vh - 32px); display: flex; flex-direction: column;
+  background: var(--color-surface, #fff); border-radius: 16px; box-shadow: 0 20px 48px rgba(15, 23, 42, 0.2);
+}
+.appt-modal-head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  padding: 18px 22px 12px; border-bottom: 1px solid var(--color-border);
+}
+.appt-modal-head h3 { margin: 0 0 4px; font-size: 17px; }
+.appt-modal-close {
+  width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 8px; font-size: 20px; line-height: 1;
+  background: var(--color-primary-soft); color: var(--color-muted); cursor: pointer;
+}
+.appt-modal-body { padding: 16px 22px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.appt-modal-reason { font-size: 14px; }
+
+/* Visit result PDF button (card title and dialog head) */
+.appt-pdf { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+.appt-pdf .appt-error { margin: 0; }
+.appt-modal-actions { display: flex; align-items: center; gap: 10px; flex: none; }

@@ -102,9 +102,15 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       if (!active || document.hidden || pending) return
       pending = true
       try {
-        const data = await fetchMyAppointments('ALL')
+        const data = await fetchMyAppointments('ALL', { q: '', page: 0, size: 100 })
         if (!active) return
-        setAppointment(selectNextPatientAppointment(data.items, patientId, new Date()))
+        const items = [...data.items]
+        for (let page = 1; page < data.totalPages; page++) {
+          const nextPage = await fetchMyAppointments('ALL', { q: '', page, size: 100 })
+          if (!active) return
+          items.push(...nextPage.items)
+        }
+        setAppointment(selectNextPatientAppointment(items, patientId, new Date()))
         setToday(clinicDateTime(new Date()).slice(0, 10))
         setAppointmentError('')
       } catch (err) {

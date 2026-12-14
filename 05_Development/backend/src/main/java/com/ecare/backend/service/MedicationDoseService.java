@@ -88,7 +88,7 @@ public class MedicationDoseService {
 
         MedicationDose saved = medicationDoseRepository.save(dose);
 
-        auditLogService.record(
+        auditLogService.recordInTransaction(
                 actor.userId(),
                 "CONFIRM_MEDICATION_DOSE",
                 "MedicationDose",
