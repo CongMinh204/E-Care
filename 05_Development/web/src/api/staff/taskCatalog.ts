@@ -44,3 +44,9 @@ export function updateTaskCatalogItem(
     body: payload,
   })
 }
+
+export function deleteTaskCatalogItem(id: number): Promise<void> {
+  return apiRequest<void>(`/api/v1/staff/caregiver-task-types/${id}`, {
+    method: 'DELETE',
+  })
+}

@@ -3,6 +3,7 @@ package com.ecare.backend.controller;
 import com.ecare.backend.dto.ApiResponse;
 import com.ecare.backend.dto.caretask.CareTaskResponse;
 import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
+import com.ecare.backend.dto.caretask.SubmitCareTaskFeedbackRequest;
 import com.ecare.backend.service.CaregiverTaskService;
 import com.ecare.backend.service.CurrentActor;
 import jakarta.servlet.http.HttpServletRequest;
@@ -89,6 +90,20 @@ public class CareTaskController {
         return ResponseEntity.ok(ApiResponse.<CareTaskResponse>builder()
                 .success(true)
                 .message("Check-out confirmed")
+                .payload(updated)
+                .build());
+    }
+
+    @PostMapping("/{id}/feedback")
+    public ResponseEntity<ApiResponse<CareTaskResponse>> submitFeedback(
+            @PathVariable Integer id,
+            @Valid @RequestBody SubmitCareTaskFeedbackRequest request,
+            HttpServletRequest httpRequest) {
+        CurrentActor actor = CurrentActor.fromRequest(httpRequest);
+        CareTaskResponse updated = caregiverTaskService.submitFeedback(id, request, actor);
+        return ResponseEntity.ok(ApiResponse.<CareTaskResponse>builder()
+                .success(true)
+                .message("Feedback submitted")
                 .payload(updated)
                 .build());
     }

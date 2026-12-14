@@ -18,12 +18,19 @@ export interface StaffCareTaskItem {
   estimatedCost?: number
   assignedCaregiverId: number | null
   assignedCaregiverName: string | null
+  assignedCaregiverPhone?: string | null
   preferredStart: string
   preferredEnd: string
   requestNote: string | null
   status: CareTaskStatus
   checkInTime: string | null
   checkOutTime: string | null
+  isLate?: boolean
+  lateMinutes?: number
+  lateNotifiedAt?: string | null
+  customerFeedbackType?: string | null
+  customerFeedbackMessage?: string | null
+  customerFeedbackAt?: string | null
   taskResult: string | null
   observations: string | null
   optionalMeasurements: string | null
@@ -36,10 +43,25 @@ export interface StaffCareTaskListResponse {
   items: StaffCareTaskItem[]
 }
 
+export interface ContactPerson {
+  name: string
+  phone: string | null
+  roleLabel: string
+}
+
 export interface StaffCareTaskDetail extends StaffCareTaskItem {
   patientAge: number | null
+  patientPhone?: string | null
+  requesterName?: string | null
+  requesterPhone?: string | null
+  familyContacts?: ContactPerson[]
   allergies: string | null
   activeChronicConditions: string[]
+}
+
+export interface NotifyLateArrivalPayload {
+  etaMinutes?: number
+  note?: string
 }
 
 export function listStaffCaregiverTasks(params?: {
@@ -55,4 +77,14 @@ export function listStaffCaregiverTasks(params?: {
 
 export function getStaffCaregiverTaskDetail(id: number): Promise<StaffCareTaskDetail> {
   return apiRequest<StaffCareTaskDetail>(`/api/v1/staff/caregiver-tasks/${id}`)
+}
+
+export function notifyStaffCaregiverLate(
+  id: number,
+  body: NotifyLateArrivalPayload,
+): Promise<StaffCareTaskDetail> {
+  return apiRequest<StaffCareTaskDetail>(`/api/v1/staff/caregiver-tasks/${id}/notify-late`, {
+    method: 'POST',
+    body,
+  })
 }

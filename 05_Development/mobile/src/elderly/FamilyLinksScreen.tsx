@@ -30,7 +30,23 @@ import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { errorKey, useI18n } from '../i18n/context'
 
-const RELATIONSHIP_PRESETS = ['Con trai', 'Con gái', 'Vợ / Chồng', 'Cháu', 'Anh / Chị / Em']
+const ELDERLY_RELATIONSHIP_PRESETS = ['Con trai', 'Con gái', 'Vợ / Chồng', 'Cháu', 'Anh / Chị / Em']
+const FAMILY_RELATIONSHIP_PRESETS = ['Bố', 'Mẹ', 'Ông', 'Bà', 'Chú / Bác', 'Cô / Dì', 'Vợ / Chồng']
+
+const YOUNGER_TERMS = new Set(['con', 'con trai', 'con gái', 'con dâu', 'con rể', 'cháu', 'cháu trai', 'cháu gái'])
+const ELDER_TERMS = new Set(['bố', 'ba', 'cha', 'mẹ', 'má', 'ông', 'bà', 'ông nội', 'bà nội', 'ông ngoại', 'bà ngoại', 'chú', 'bác', 'chú / bác', 'cô', 'dì', 'cô / dì'])
+
+function formatRelationshipLabel(relationship: string, isElderly: boolean): string {
+  const clean = relationship.trim()
+  const lower = clean.toLowerCase()
+  if (!isElderly && YOUNGER_TERMS.has(lower)) {
+    return `Người thân (bạn là ${clean})`
+  }
+  if (isElderly && ELDER_TERMS.has(lower)) {
+    return `Người thân (gọi bạn là ${clean})`
+  }
+  return clean
+}
 
 /** ND_LienKet (Elderly) & NN_LienKet (Family Member) — UC-09, UC-11, BR-02. */
 export function FamilyLinksScreen() {
@@ -216,7 +232,7 @@ export function FamilyLinksScreen() {
                   <View style={styles.info}>
                     <Text style={styles.name}>{item.counterpartName}</Text>
                     <Text style={styles.meta}>
-                      {item.relationship} · {item.counterpartPhone}
+                      {formatRelationshipLabel(item.relationship, isElderly)} · {item.counterpartPhone}
                     </Text>
                   </View>
                 </View>
@@ -259,11 +275,11 @@ export function FamilyLinksScreen() {
             />
 
             <Text style={styles.label}>
-              {isElderly ? 'Quan hệ' : 'Quan hệ với người cao tuổi'}{' '}
+              {isElderly ? 'Người thân là gì của bạn?' : 'Người cao tuổi là gì của bạn?'}{' '}
               <Text style={styles.requiredMark}>*</Text>
             </Text>
             <View style={styles.presetRow}>
-              {RELATIONSHIP_PRESETS.map((preset) => {
+              {(isElderly ? ELDERLY_RELATIONSHIP_PRESETS : FAMILY_RELATIONSHIP_PRESETS).map((preset) => {
                 const active = relationship.trim() === preset
                 return (
                   <Pressable
@@ -282,7 +298,11 @@ export function FamilyLinksScreen() {
               style={styles.input}
               value={relationship}
               onChangeText={setRelationship}
-              placeholder="Hoặc nhập mối quan hệ khác..."
+              placeholder={
+                isElderly
+                  ? 'Hoặc nhập mối quan hệ khác (vd: Con dâu, Cháu ngoại)...'
+                  : 'Hoặc nhập mối quan hệ khác (vd: Bố vợ, Mẹ chồng)...'
+              }
               maxLength={50}
             />
 
@@ -314,7 +334,7 @@ export function FamilyLinksScreen() {
                   <View style={styles.info}>
                     <Text style={styles.name}>{item.counterpartName}</Text>
                     <Text style={styles.meta}>
-                      {item.relationship} · {item.counterpartPhone}
+                      {formatRelationshipLabel(item.relationship, isElderly)} · {item.counterpartPhone}
                     </Text>
                   </View>
                   <View style={styles.pillAmber}>
@@ -361,7 +381,7 @@ export function FamilyLinksScreen() {
                       )}
                     </View>
                     <Text style={styles.meta}>
-                      {item.relationship} · {item.counterpartPhone}
+                      {formatRelationshipLabel(item.relationship, isElderly)} · {item.counterpartPhone}
                     </Text>
                   </View>
                   <View style={styles.pillGreen}>

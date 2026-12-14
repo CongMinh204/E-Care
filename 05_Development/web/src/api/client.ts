@@ -18,13 +18,21 @@ export class ApiError extends Error {
   readonly code: string
   readonly fieldErrors?: Record<string, string>
   readonly payload?: unknown
+  readonly serverMessage?: string
 
-  constructor(status: number, code: string, fieldErrors?: Record<string, string>, payload?: unknown) {
+  constructor(
+    status: number,
+    code: string,
+    fieldErrors?: Record<string, string>,
+    payload?: unknown,
+    serverMessage?: string,
+  ) {
     super(code)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
     this.payload = payload
+    this.serverMessage = serverMessage
   }
 }
 
@@ -100,13 +108,17 @@ async function toApiError(response: Response): Promise<ApiError> {
   let code = 'UNKNOWN_ERROR'
   let fieldErrors: Record<string, string> | undefined
   let payload: unknown
+  let serverMessage: string | undefined
   try {
     const body = (await response.json()) as Partial<ApiResponse<unknown>>
     if (body.code) code = body.code
     fieldErrors = body.fieldErrors
     payload = body.payload
+    if (typeof body.message === 'string' && body.message.trim()) {
+      serverMessage = body.message
+    }
   } catch {
     // body is not JSON
   }
-  return new ApiError(response.status, code, fieldErrors, payload)
+  return new ApiError(response.status, code, fieldErrors, payload, serverMessage)
 }

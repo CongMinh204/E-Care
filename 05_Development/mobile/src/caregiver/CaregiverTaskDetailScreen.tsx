@@ -128,7 +128,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
     })
   }
 
-  const handleRequestCheckIn = async () => {
+  const handleCheckIn = async () => {
     setBusy(true)
     setFeedback(null)
     try {
@@ -136,7 +136,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
       syncForm(updated, false)
       setFeedback({
         ok: true,
-        text: 'Đã gửi yêu cầu Check-in. Vui lòng nhờ Người cao tuổi hoặc Người thân bấm xác nhận trên ứng dụng.',
+        text: 'Check-in thành công! Hệ thống đã tự động thông báo cho Người cao tuổi & gia đình.',
       })
     } catch (e) {
       setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
@@ -163,7 +163,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
     }
   }
 
-  const executeRequestCheckOut = async () => {
+  const executeCheckOut = async () => {
     setBusy(true)
     setFeedback(null)
     try {
@@ -175,8 +175,8 @@ export function CaregiverTaskDetailScreen({ route }: any) {
       const updated = await checkOutCaregiverTask(taskId)
       syncForm(updated, false)
       showNotice(
-        'Đã gửi yêu cầu Check-out',
-        'Hệ thống đã gửi báo cáo kết quả đến Người cao tuổi & gia đình. Công việc sẽ hoàn thành ngay khi gia đình bấm xác nhận.',
+        'Hoàn thành công việc',
+        'Đã Check-out thành công và gửi báo cáo kết quả đến Người cao tuổi & gia đình.',
       )
     } catch (e) {
       setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
@@ -187,16 +187,16 @@ export function CaregiverTaskDetailScreen({ route }: any) {
 
   const handleCheckOut = () => {
     if (!taskResult.trim()) {
-      setFeedback({ ok: false, text: 'Vui lòng nhập kết quả đã làm trước khi gửi yêu cầu check-out.' })
+      setFeedback({ ok: false, text: 'Vui lòng nhập kết quả đã làm trước khi check-out.' })
       return
     }
     confirmAction(
-      'Gửi yêu cầu Check-out & Hoàn thành',
-      'Hệ thống sẽ gửi kết quả bạn vừa ghi đến Người cao tuổi / Người thân để xác nhận hoàn thành công việc. Bạn muốn tiếp tục?',
+      'Xác nhận Check-out & Hoàn thành',
+      'Hệ thống sẽ hoàn tất công việc và gửi báo cáo kết quả cho Người cao tuổi & gia đình. Bạn muốn tiếp tục?',
       () => {
-        void executeRequestCheckOut()
+        void executeCheckOut()
       },
-      'Gửi yêu cầu',
+      'Check-out & Hoàn thành',
     )
   }
 
@@ -207,8 +207,6 @@ export function CaregiverTaskDetailScreen({ route }: any) {
   const isAssigned = detail.status === 'Assigned'
   const isInProgress = detail.status === 'In Progress'
   const isCompleted = detail.status === 'Completed'
-  const waitingCheckInConfirm = isAssigned && detail.checkInRequestedAt != null
-  const waitingCheckOutConfirm = isInProgress && detail.checkOutRequestedAt != null
 
   const services =
     detail.selectedServices && detail.selectedServices.length > 0
@@ -288,7 +286,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Số điện thoại liên hệ</Text>
             <Text style={styles.contactHint}>
-              Liên hệ trực tiếp nếu cần hỗ trợ vào nhà hoặc nhắc xác nhận Check-in / Check-out.
+              Liên hệ trực tiếp với Người cao tuổi hoặc Người thân nếu cần hỗ trợ vào nhà hoặc trao đổi thêm.
             </Text>
             {contacts.map((c, idx) => (
               <View key={`${c.phone}-${idx}`} style={styles.contactRow}>
@@ -332,50 +330,20 @@ export function CaregiverTaskDetailScreen({ route }: any) {
           </View>
         </View>
 
-        {/* Two-way Check-in area */}
-        {isAssigned && !waitingCheckInConfirm && (
+        {/* Direct Check-in */}
+        {isAssigned && (
           <PrimaryButton
-            label={busy ? 'Đang gửi yêu cầu...' : 'Gửi yêu cầu Check-in'}
+            label={busy ? 'Đang Check-in...' : 'Check-in (Đã đến nhà)'}
             busy={busy}
-            onPress={handleRequestCheckIn}
+            onPress={handleCheckIn}
           />
-        )}
-
-        {waitingCheckInConfirm && (
-          <View style={styles.waitingCard}>
-            <View style={styles.waitingHeader}>
-              <Ionicons name="time-outline" size={20} color="#b45309" />
-              <Text style={styles.waitingTitle}>
-                Đang chờ xác nhận Check-in (đã gửi lúc {formatTimeOnly(detail.checkInRequestedAt)})
-              </Text>
-            </View>
-            <Text style={styles.waitingDesc}>
-              Người cao tuổi hoặc Người thân cần bấm "Xác nhận đã đến" trên app để bắt đầu ca làm. Nếu chưa thấy xác nhận, hãy gọi số liên hệ phía trên.
-            </Text>
-            <View style={styles.waitingActions}>
-              <Pressable
-                style={[styles.refreshStatusBtn, busy && styles.disabled]}
-                disabled={busy}
-                onPress={onRefresh}
-              >
-                <Text style={styles.refreshStatusText}>Kiểm tra xác nhận</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.resendBtn, busy && styles.disabled]}
-                disabled={busy}
-                onPress={handleRequestCheckIn}
-              >
-                <Text style={styles.resendText}>Gửi nhắc lại</Text>
-              </Pressable>
-            </View>
-          </View>
         )}
 
         {isInProgress && (
           <View style={styles.checkedInBar}>
             <Ionicons name="checkmark-circle" size={20} color="#15803d" />
             <Text style={styles.checkedInText}>
-              Đã xác nhận Check-in lúc {formatTimeOnly(detail.checkInTime)}
+              Đã Check-in lúc {formatTimeOnly(detail.checkInTime)}
             </Text>
           </View>
         )}
@@ -395,7 +363,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
           <Text style={styles.sectionTitle}>Kết quả thực hiện</Text>
           {isAssigned && (
             <Text style={styles.lockHint}>
-              Chỉ nhập được kết quả sau khi Người cao tuổi hoặc Người thân xác nhận Check-in.
+              Vui lòng bấm Check-in khi đến nơi để bắt đầu ghi nhận kết quả thực hiện.
             </Text>
           )}
 
@@ -434,36 +402,6 @@ export function CaregiverTaskDetailScreen({ route }: any) {
             placeholder="Ví dụ: Uống đủ 1.5L nước, ăn hết suất"
           />
 
-          {waitingCheckOutConfirm && (
-            <View style={styles.waitingCard}>
-              <View style={styles.waitingHeader}>
-                <Ionicons name="time-outline" size={20} color="#b45309" />
-                <Text style={styles.waitingTitle}>
-                  Đang chờ xác nhận Check-out (gửi lúc {formatTimeOnly(detail.checkOutRequestedAt)})
-                </Text>
-              </View>
-              <Text style={styles.waitingDesc}>
-                Người cao tuổi hoặc Người thân đang xem kết quả để xác nhận hoàn thành công việc.
-              </Text>
-              <View style={styles.waitingActions}>
-                <Pressable
-                  style={[styles.refreshStatusBtn, busy && styles.disabled]}
-                  disabled={busy}
-                  onPress={onRefresh}
-                >
-                  <Text style={styles.refreshStatusText}>Kiểm tra xác nhận</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.resendBtn, busy && styles.disabled]}
-                  disabled={busy}
-                  onPress={handleCheckOut}
-                >
-                  <Text style={styles.resendText}>Gửi nhắc lại</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
-
           {isInProgress && (
             <View style={styles.actionStack}>
               <Pressable
@@ -473,14 +411,12 @@ export function CaregiverTaskDetailScreen({ route }: any) {
               >
                 <Text style={styles.secondaryBtnText}>Lưu kết quả</Text>
               </Pressable>
-              {!waitingCheckOutConfirm && (
-                <PrimaryButton
-                  label={busy ? 'Đang gửi yêu cầu...' : 'Gửi yêu cầu Check-out & Hoàn thành'}
-                  busy={busy}
-                  disabled={!taskResult.trim()}
-                  onPress={handleCheckOut}
-                />
-              )}
+              <PrimaryButton
+                label={busy ? 'Đang xử lý...' : 'Check-out & Hoàn thành'}
+                busy={busy}
+                disabled={!taskResult.trim()}
+                onPress={handleCheckOut}
+              />
             </View>
           )}
         </View>
