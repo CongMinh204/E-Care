@@ -63,9 +63,9 @@ export function PrescriptionDetailsDialog({ patientId, prescriptionId, appointme
       }}>Thử lại chi tiết</button>
     </div> : !prescription ? <p>Đang tải chi tiết đơn thuốc...</p> : <>
       <dl className="dr-rx-detail-meta">
-        <div><dt>Buổi khám</dt><dd><Link to={`/doctor/appointments/${prescription.appointmentId}`}>
+        {prescription.appointmentId != null && <div><dt>Buổi khám</dt><dd><Link to={`/doctor/appointments/${prescription.appointmentId}`}>
           {appointment ? formatClinicDate(appointment.scheduledStart) : `Buổi khám #${prescription.appointmentId}`} ↗
-        </Link></dd></div>
+        </Link></dd></div>}
         <div><dt>Bác sĩ kê đơn</dt><dd>{prescription.doctorName || 'Chưa ghi nhận'}</dd></div>
         <div><dt>Ngày bắt đầu</dt><dd>{formatClinicDate(prescription.startDate)}</dd></div>
         <div><dt>Ngày kết thúc của đơn</dt><dd>{prescription.endDate ? formatClinicDate(prescription.endDate) : 'Không đặt'}</dd></div>

@@ -4,12 +4,12 @@ import { ApiError } from '../api/client'
 import { fetchMedicalRecord } from '../api/doctor/medicalRecord'
 import { fetchMedicationAdherence, fetchPrescriptions, stopPrescription } from '../api/doctor/prescription'
 import { errorMessage, useI18n } from '../i18n/context'
-import type { AppointmentSummary, MedicationAdherence, Prescription } from '../types/clinical'
+import type { AppointmentSummary, MedicationAdherence, PatientProfile, Prescription } from '../types/clinical'
 import { getPrescriptionErrorMessage } from './clinicalErrors'
 import { IconCheck } from './DoctorUi'
 import { formatClinicDate } from './patientList'
 import { PrescriptionDetailsDialog } from './PrescriptionDetailsDialog'
-import { PrescriptionEditDialog } from './PrescriptionEditDialog'
+import { PrescriptionCreateForm } from './PrescriptionCreateForm'
 import { currentPrescriptionItems } from './prescriptionItems'
 import { PrescriptionMedicines } from './PrescriptionMedicines'
 import { getAdherenceRange, splitPrescriptions } from './prescriptionView'
@@ -17,6 +17,7 @@ import type { AdherencePeriod } from './prescriptionView'
 
 interface Props {
   patientId: string
+  profile: PatientProfile | null
 }
 
 function PrescriptionState({ status }: { status: string }) {
@@ -25,7 +26,8 @@ function PrescriptionState({ status }: { status: string }) {
   return <span className={`dr-rx-badge dr-rx-badge--${status.toLowerCase()}`}>{label}</span>
 }
 
-function AppointmentLink({ id, appointments }: { id: number; appointments: AppointmentSummary[] }) {
+function AppointmentLink({ id, appointments }: { id?: number | null; appointments: AppointmentSummary[] }) {
+  if (id == null) return null
   const appointment = appointments.find(row => row.appointmentId === id)
   return <Link className="dr-rx-visit" to={`/doctor/appointments/${id}`}>
     Buổi khám {appointment ? formatClinicDate(appointment.scheduledStart) : `#${id}`} ↗
@@ -33,11 +35,11 @@ function AppointmentLink({ id, appointments }: { id: number; appointments: Appoi
 }
 
 /** Keep patient-scoped requests, dialogs and drafts isolated when the route changes. */
-export default function PrescriptionTab({ patientId }: Props) {
-  return <PrescriptionContent key={patientId} patientId={patientId} />
+export default function PrescriptionTab({ patientId, profile }: Props) {
+  return <PrescriptionContent key={patientId} patientId={patientId} profile={profile} />
 }
 
-function PrescriptionContent({ patientId }: Props) {
+function PrescriptionContent({ patientId, profile }: Props) {
   const { t } = useI18n()
   const listVersion = useRef(0)
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
@@ -51,11 +53,11 @@ function PrescriptionContent({ patientId }: Props) {
   const [period, setPeriod] = useState<AdherencePeriod>('30d')
   const [statsRetry, setStatsRetry] = useState(0)
   const [stats, setStats] = useState<{ key: string; data?: MedicationAdherence; error?: unknown } | null>(null)
-  const [editing, setEditing] = useState<number | null>(null)
+  const [mutationBusy, setMutationBusy] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [viewing, setViewing] = useState<number | null>(null)
   const [stopping, setStopping] = useState<Prescription | null>(null)
   const [success, setSuccess] = useState('')
-  const [today] = useState(() => getAdherenceRange('7d', new Date()).to.slice(0, 10))
   const statsKey = `${period}:${statsRetry}`
 
   useEffect(() => {
@@ -96,7 +98,7 @@ function PrescriptionContent({ patientId }: Props) {
 
   function applyPrescription(updated: Prescription) {
     listVersion.current++
-    setPrescriptions(previous => previous.map(row => row.prescriptionId === updated.prescriptionId ? updated : row))
+    setPrescriptions(previous => [updated, ...previous.filter(row => row.prescriptionId !== updated.prescriptionId)])
     setListRetry(value => value + 1)
     setStatsRetry(value => value + 1)
   }
@@ -124,8 +126,6 @@ function PrescriptionContent({ patientId }: Props) {
             onClick={() => setStatsRetry(value => value + 1)}>Thử lại thống kê</button>
         </div>
       ) : adherence && <>
-        <p className="dr-rx-range-note">{formatClinicDate(adherence.from)} – {formatClinicDate(adherence.to)}
-          {' · Tính theo ngày dự kiến uống'}</p>
         <div className="dr-rx-stats">
           <div className="dr-rx-stat dr-rx-stat--rate"><small>Tỷ lệ tuân thủ</small>
             <strong>{hasCompletedDoses ? `${adherence.adherenceRate}%` : '—'}</strong>
@@ -138,6 +138,7 @@ function PrescriptionContent({ patientId }: Props) {
       </>}
     </section>
 
+    <div className="dr-rx-workspace"><div className="dr-rx-courses">
     {listLoading ? <p className="dr-card dr-section">Đang tải đơn thuốc...</p> : listError ? (
       <div className="dr-card dr-section dr-rx-error" role="alert">
         <p>Không tải được danh sách đơn thuốc. {errorMessage(t, listError)}</p>
@@ -154,7 +155,6 @@ function PrescriptionContent({ patientId }: Props) {
       <section aria-labelledby="rx-active-title">
         <div className="dr-rx-heading-row dr-rx-group-head">
           <h3 id="rx-active-title">Các đơn đang dùng <span className="dr-rx-count">{active.length}</span></h3>
-          <span className="dr-rx-muted">Hiển thị theo từng đơn</span>
         </div>
         {active.length === 0 ? <div className="dr-card dr-empty">Không có đơn thuốc đang dùng.</div>
           : active.map(prescription => {
@@ -169,9 +169,7 @@ function PrescriptionContent({ patientId }: Props) {
                   Bắt đầu {formatClinicDate(prescription.startDate)}</p></div>
                 <div className="dr-rx-card-actions">
                   <AppointmentLink id={prescription.appointmentId} appointments={appointments} />
-                  <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
-                    onClick={() => { setSuccess(''); setEditing(prescription.prescriptionId) }}>Sửa đơn</button>
-                  <button type="button" className="dr-btn dr-rx-stop dr-btn--sm"
+                  <button type="button" className="dr-btn dr-rx-stop dr-btn--sm" disabled={mutationBusy}
                     onClick={() => { setSuccess(''); setStopping(prescription) }}>Dừng đơn</button>
                   <button type="button" className="dr-rx-toggle" aria-expanded={open}
                     aria-controls={`rx-items-${prescription.prescriptionId}`}
@@ -185,17 +183,17 @@ function PrescriptionContent({ patientId }: Props) {
                 </div>
               </div>
               <div id={`rx-items-${prescription.prescriptionId}`} hidden={!open}>
-                <PrescriptionMedicines items={items} startDate={prescription.startDate} today={today} />
+                <PrescriptionMedicines items={items} />
                 <div className="dr-rx-card-foot"><span>{prescription.doctorName || 'Chưa ghi nhận bác sĩ kê đơn'}</span></div>
               </div>
             </article>
           })}
       </section>
-      <section className="dr-card dr-rx-history" aria-labelledby="rx-history-title">
-        <div className="dr-rx-heading-row">
+      <details open={historyOpen} onToggle={e => setHistoryOpen(e.currentTarget.open)} className="dr-card dr-rx-history" aria-labelledby="rx-history-title">
+        <summary className="dr-rx-heading-row">
           <h3 id="rx-history-title">Lịch sử đơn thuốc <span className="dr-rx-count">{history.length}</span></h3>
-          <span className="dr-rx-muted">Ngày bắt đầu mới nhất trước</span>
-        </div>
+          <span className="dr-rx-muted">{historyOpen ? 'Thu gọn' : 'Mở lịch sử'}</span>
+        </summary>
         <div className="dr-table-wrap"><table className="dr-table">
           <thead><tr><th>Đơn thuốc</th><th>Ngày bắt đầu</th><th>Buổi khám</th><th>Thuốc</th><th>Trạng thái</th><th></th></tr></thead>
           <tbody>{history.map(prescription => <tr key={prescription.prescriptionId}>
@@ -210,29 +208,30 @@ function PrescriptionContent({ patientId }: Props) {
             {history.length === 0 && <tr><td colSpan={6} className="dr-empty">Chưa có lịch sử đơn thuốc.</td></tr>}
           </tbody>
         </table></div>
-      </section>
+      </details>
     </>}
 
-    {editing !== null && <PrescriptionEditDialog key={editing} patientId={patientId} prescriptionId={editing}
-      onClose={() => { setEditing(null); setListRetry(value => value + 1) }}
-      onSaved={updated => {
-        applyPrescription(updated); setEditing(null); setSuccess('Đã cập nhật đơn thuốc.')
-        setExpanded(previous => new Set(previous).add(updated.prescriptionId))
-      }} />}
+    </div><PrescriptionCreateForm patientId={patientId} profile={profile} disabled={mutationBusy}
+      onBusy={setMutationBusy} onCreated={created => {
+        applyPrescription(created); setSuccess('Đã kê đơn mới.');
+        setExpanded(previous => new Set(previous).add(created.prescriptionId))
+      }} /></div>
     {viewing !== null && <PrescriptionDetailsDialog key={viewing} patientId={patientId} prescriptionId={viewing}
       appointments={appointments} onClose={() => setViewing(null)} />}
     {stopping && <StopPrescriptionDialog key={stopping.prescriptionId} prescription={stopping}
-      onStart={() => { listVersion.current++ }} onClose={() => setStopping(null)}
+      onStart={() => { listVersion.current++; setMutationBusy(true) }} onClose={() => { setStopping(null); setMutationBusy(false) }}
+      onFinish={() => setMutationBusy(false)}
       onStopped={updated => {
-        applyPrescription(updated); setStopping(null)
+        applyPrescription(updated); setStopping(null); setMutationBusy(false); setHistoryOpen(true)
         setSuccess('Đã dừng đơn thuốc và hủy các cữ chờ uống trong tương lai.')
       }} />}
   </div>
 }
 
-function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped }: {
+function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped, onFinish }: {
   prescription: Prescription
   onStart: () => void
+  onFinish: () => void
   onClose: () => void
   onStopped: (prescription: Prescription) => void
 }) {
@@ -268,7 +267,7 @@ function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped }: {
       if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
     } finally {
       pending.current = false
-      if (alive.current) setBusy(false)
+      if (alive.current) { setBusy(false); onFinish() }
     }
   }
 
