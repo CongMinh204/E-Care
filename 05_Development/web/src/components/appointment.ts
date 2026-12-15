@@ -60,6 +60,16 @@ export function minutesSince(dateTime: string, now: Date): number {
   return Math.floor((now.getTime() - new Date(dateTime).getTime()) / 60000)
 }
 
+const BADGE_LABELS: Record<StatusBadge, string> = {
+  Booked: 'Đã đặt',
+  CheckedIn: 'Đã check-in',
+  InExam: 'Đang khám',
+  Completed: 'Hoàn tất',
+  Cancelled: 'Đã hủy',
+  NoShow: 'Không đến',
+}
+
+/** Vietnamese label of an appointment badge. */
 export function badgeLabel(badge: StatusBadge): string {
-  return `appt.status.${badge}`
+  return BADGE_LABELS[badge]
 }

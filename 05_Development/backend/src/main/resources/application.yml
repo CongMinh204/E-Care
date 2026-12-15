@@ -64,8 +64,8 @@ ecare:
     baud: 115200
     device-uid: ${ECARE_SERIAL_DEVICE_UID:WATCH-COM6-01}
   cors:
-    # Web apps allowed to call the API (comma separated). Default: the Vite dev server.
-    allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173}
+    # Web apps allowed to call the API (comma separated). Default: the Vite dev server and Expo web (mobile).
+    allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173,http://localhost:8081}
 
 management:
   endpoints:

@@ -32,6 +32,13 @@ const STATUS_TONE: Record<string, 'green' | 'blue' | 'grey' | 'amber'> = {
   Cancelled: 'grey',
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  Completed: 'Đã khám',
+  Booked: 'Đã đặt',
+  NoShow: 'Không đến',
+  Cancelled: 'Đã hủy',
+}
+
 function formatIsoDate(isoDate: string | null): string | null {
   if (!isoDate) return null
   const parts = isoDate.split('-')
@@ -130,7 +137,6 @@ export default function ExamResultsTab({ patientId }: Props) {
             </thead>
             <tbody>
               {visible.map((a) => {
-                const statusKey = `results.status.${a.status}` as string
                 return (
                   <tr key={a.appointmentId}>
                     <td className="dr-nowrap">{fmtDay(a.scheduledStart, true)}</td>
@@ -138,7 +144,7 @@ export default function ExamResultsTab({ patientId }: Props) {
                     <td className="dr-nowrap">
                       <Chip tone={STATUS_TONE[a.status] ?? 'grey'}>
                         {a.status === 'Booked' && a.checkInTime ? 'Chờ khám'
-                          : STATUS_TONE[a.status] ? statusKey : a.status}
+                          : STATUS_LABEL[a.status] ?? a.status}
                       </Chip>
                     </td>
                     <td className="dr-note-cell" title={a.findings?.trim() || undefined}>

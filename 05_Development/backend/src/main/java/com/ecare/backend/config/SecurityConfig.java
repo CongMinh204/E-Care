@@ -70,7 +70,7 @@ public class SecurityConfig {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("${ecare.cors.allowed-origins:http://localhost:5173}") String allowedOrigins) {
+            @Value("${ecare.cors.allowed-origins:http://localhost:5173,http://localhost:8081}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
