@@ -62,7 +62,7 @@ class PrescriptionStopConcurrencyTest {
             var transition = executor.submit(() -> tx.executeWithoutResult(status -> {
                 if (finalStatus.equals("Taken")) {
                     medicationDoses.confirmDose(new CurrentActor(fixture.patientUserId(), "Elderly", "test"), fixture.doseId());
-                } else scheduler.markMissedDosesAt(LocalDateTime.now());
+                } else scheduler.markMissedDosesAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
                 entities.flush();
                 transitioned.countDown();
                 await(releaseTransition);
@@ -132,7 +132,10 @@ class PrescriptionStopConcurrencyTest {
         entities.persist(item);
         // Historical Pending can survive older course edits; both transition paths must coordinate.
         MedicationDose dose = MedicationDose.builder().prescriptionItem(item).patient(patient)
-                .scheduledAt(LocalDateTime.now().minusHours(1)).status("Pending").build();
+                .scheduledAt(suffix.equals("Taken")
+                        ? LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).atTime(0, 0)
+                        : LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1).atTime(23, 59))
+                .status("Pending").build();
         entities.persist(dose);
         entities.flush();
         return new Fixture(rx.getPrescriptionId(), dose.getDoseId(), doctorUser.getUserId(),

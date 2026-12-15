@@ -12,7 +12,7 @@ import { datePart, timePart } from '../components/dates'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import type { MedicationRoutes } from './MedicationScreen'
-import { isOngoingPrescription, partitionMedicationSchedule, prescriptionEndDate } from './medicationSchedule'
+import { isOngoingPrescription, medicationDoseLabel, partitionMedicationSchedule, prescriptionEndDate } from './medicationSchedule'
 
 function fullDate(date: string) {
   return date.split('-').reverse().join('/')
@@ -38,6 +38,7 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
   const [refreshing, setRefreshing] = useState(false)
   const focused = useIsFocused()
   const [today, setToday] = useState('')
+  const [now, setNow] = useState('')
 
   useEffect(() => {
     if (!focused) return
@@ -48,7 +49,9 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
       if (loading) return
       loading = true
       const id = ++request
-      day = datePart(new Date(Date.now() + 7 * 3600000).toISOString())
+      const time = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19)
+      setNow(time)
+      day = datePart(time)
       const from = datePart(new Date(Date.parse(day) - (days - 1) * 86400000).toISOString()) + 'T00:00:00'
       const to = day + 'T23:59:59'
       setError(false)
@@ -211,7 +214,7 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
                   {!!dose.viName?.trim() && <Text style={styles.doseLabel}>{dose.viName.trim()}</Text>}
                   <Text style={styles.detail}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
                 </View>
-                <Text style={[styles.badge, statusStyle]}>● {taken ? 'Đã uống' : missed ? 'Quên uống' : 'Chờ uống'}</Text>
+                <Text style={[styles.badge, statusStyle]}>● {medicationDoseLabel(dose, now)}</Text>
               </View>
             )
           })}

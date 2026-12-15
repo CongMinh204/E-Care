@@ -75,6 +75,8 @@ class PrescriptionReplacementTransactionTest {
     void outerFailureRollsBackDoseConfirmationAndItsSuccessAudit() {
         var tx = new TransactionTemplate(transactionManager);
         var fixture = tx.execute(status -> seed(false));
+        tx.executeWithoutResult(status -> entities.find(MedicationDose.class, fixture.pendingDose())
+                .setScheduledAt(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).atStartOfDay()));
 
         assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
             medicationDoses.confirmDose(new CurrentActor(fixture.patientUser(), "Elderly", "test"), fixture.pendingDose());

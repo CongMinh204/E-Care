@@ -1,5 +1,15 @@
 import type { MedicationDose, Prescription } from '../api/common/medication'
 
+/** Display lateness without changing the persisted Pending status or adherence totals. */
+export function medicationDoseLabel(dose: MedicationDose, now: string) {
+  if (dose.status === 'Taken') return 'Đã uống'
+  if (dose.status === 'Missed') return 'Bỏ lỡ'
+  const scheduled = Date.parse(dose.scheduledAt + '+07:00')
+  const current = Date.parse(now + '+07:00')
+  return dose.scheduledAt.slice(0, 10) === now.slice(0, 10) && current - scheduled >= 30 * 60000
+    ? 'Quá giờ, chưa xác nhận' : 'Chờ uống'
+}
+
 export function prescriptionEndDate(order: Prescription) {
   if (order.endDate) return order.endDate
   const days = Math.max(1, ...order.items.filter(item => item.current).map(item => item.durationDays))

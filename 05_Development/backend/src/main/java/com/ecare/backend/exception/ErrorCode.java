@@ -39,6 +39,8 @@ public enum ErrorCode {
     APPOINTMENT_NOT_READY_FOR_PRESCRIPTION(HttpStatus.CONFLICT,
             "Appointment must be checked in or completed before creating a prescription"),
     MEDICATION_DOSE_NOT_PENDING(HttpStatus.CONFLICT, "Only pending medication doses can be confirmed"),
+    MEDICATION_DOSE_OUTSIDE_CONFIRMATION_WINDOW(HttpStatus.CONFLICT,
+            "Intake can only be confirmed on the scheduled clinic day and at most five hours early"),
     DUPLICATE_CHRONIC_CONDITION(HttpStatus.CONFLICT, "An active chronic condition with this name already exists"),
     PHONE_ALREADY_USED(HttpStatus.CONFLICT, "This phone number is already used by another account"),
     EMAIL_ALREADY_USED(HttpStatus.CONFLICT, "This email is already used by another account"),
