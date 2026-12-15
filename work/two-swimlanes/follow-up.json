@@ -1,0 +1,683 @@
+{
+  "key": "follow-up",
+  "title": "Patient Follow-up and Medical Record Management Flow",
+  "stem": "Patient_Follow_up_and_Medical_Record_Management",
+  "actors": [
+    "Doctor",
+    "System",
+    "Elderly"
+  ],
+  "width": 1200,
+  "height": 2105,
+  "description": "The responsible doctor reviews an assigned patient. Video contact, record updates and prescription management are optional. Branches connect directly to the next activity or decision, without merge nodes. The doctor may create or stop a prescription when needed.",
+  "nodes": {
+    "start": {
+      "id": "start",
+      "kind": "start",
+      "x": 180,
+      "y": 175,
+      "w": 40,
+      "h": 40,
+      "lines": [],
+      "size": 26
+    },
+    "select": {
+      "id": "select",
+      "kind": "action",
+      "x": 55,
+      "y": 255,
+      "w": 290,
+      "h": 80,
+      "lines": [
+        "1. Select a patient",
+        "from the assigned list"
+      ],
+      "size": 26
+    },
+    "review": {
+      "id": "review",
+      "kind": "action",
+      "x": 55,
+      "y": 390,
+      "w": 290,
+      "h": 105,
+      "lines": [
+        "2. Review medical record,",
+        "current prescriptions",
+        "and medication adherence"
+      ],
+      "size": 25
+    },
+    "need_video": {
+      "id": "need_video",
+      "kind": "decision",
+      "x": 70,
+      "y": 550,
+      "w": 260,
+      "h": 150,
+      "lines": [
+        "3. Video",
+        "contact",
+        "needed?"
+      ],
+      "size": 26
+    },
+    "invite": {
+      "id": "invite",
+      "kind": "action",
+      "x": 455,
+      "y": 575,
+      "w": 290,
+      "h": 100,
+      "lines": [
+        "4. Send video invitation",
+        "to the selected patient"
+      ],
+      "size": 26
+    },
+    "accepted": {
+      "id": "accepted",
+      "kind": "decision",
+      "x": 870,
+      "y": 550,
+      "w": 260,
+      "h": 150,
+      "lines": [
+        "Invitation",
+        "accepted?"
+      ],
+      "size": 26
+    },
+    "patient_call": {
+      "id": "patient_call",
+      "kind": "action",
+      "x": 855,
+      "y": 755,
+      "w": 290,
+      "h": 80,
+      "lines": [
+        "Join video call and",
+        "provide information"
+      ],
+      "size": 26
+    },
+    "doctor_call": {
+      "id": "doctor_call",
+      "kind": "action",
+      "x": 55,
+      "y": 755,
+      "w": 290,
+      "h": 80,
+      "lines": [
+        "5. Discuss health and",
+        "medication use via video"
+      ],
+      "size": 26
+    },
+    "need_record": {
+      "id": "need_record",
+      "kind": "decision",
+      "x": 70,
+      "y": 940,
+      "w": 260,
+      "h": 150,
+      "lines": [
+        "6. Record",
+        "update",
+        "needed?"
+      ],
+      "size": 26
+    },
+    "edit": {
+      "id": "edit",
+      "kind": "action",
+      "x": 55,
+      "y": 1150,
+      "w": 290,
+      "h": 105,
+      "lines": [
+        "7. Edit history, allergies",
+        "or chronic conditions;",
+        "submit changes"
+      ],
+      "size": 26
+    },
+    "record_valid": {
+      "id": "record_valid",
+      "kind": "decision",
+      "x": 470,
+      "y": 1127.5,
+      "w": 260,
+      "h": 150,
+      "lines": [
+        "8. Valid",
+        "record data?"
+      ],
+      "size": 26
+    },
+    "save": {
+      "id": "save",
+      "kind": "action",
+      "x": 455,
+      "y": 1340,
+      "w": 290,
+      "h": 90,
+      "lines": [
+        "9. Save record changes",
+        "and audit log"
+      ],
+      "size": 26
+    },
+    "need_rx": {
+      "id": "need_rx",
+      "kind": "decision",
+      "x": 70,
+      "y": 1475,
+      "w": 260,
+      "h": 150,
+      "lines": [
+        "10. Prescription",
+        "action needed?"
+      ],
+      "size": 25
+    },
+    "manage_rx": {
+      "id": "manage_rx",
+      "kind": "action",
+      "x": 55,
+      "y": 1690,
+      "w": 290,
+      "h": 90,
+      "lines": [
+        "11. Create or stop",
+        "prescription"
+      ],
+      "size": 26
+    },
+    "finish": {
+      "id": "finish",
+      "kind": "action",
+      "x": 55,
+      "y": 1880,
+      "w": 290,
+      "h": 85,
+      "lines": [
+        "12. Finish the current",
+        "follow-up review"
+      ],
+      "size": 26
+    },
+    "end": {
+      "id": "end",
+      "kind": "end",
+      "x": 177,
+      "y": 2020,
+      "w": 46,
+      "h": 46,
+      "lines": [],
+      "size": 26
+    }
+  },
+  "edges": [
+    {
+      "id": "f01",
+      "source": "start",
+      "target": "select",
+      "pts": [
+        [
+          200,
+          215
+        ],
+        [
+          200,
+          255
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f02",
+      "source": "select",
+      "target": "review",
+      "pts": [
+        [
+          200,
+          335
+        ],
+        [
+          200,
+          390
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f03",
+      "source": "review",
+      "target": "need_video",
+      "pts": [
+        [
+          200,
+          495
+        ],
+        [
+          200,
+          550
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f04",
+      "source": "need_video",
+      "target": "invite",
+      "pts": [
+        [
+          330,
+          625
+        ],
+        [
+          455,
+          625
+        ]
+      ],
+      "label": "Yes",
+      "label_at": [
+        386,
+        604
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f05",
+      "source": "invite",
+      "target": "accepted",
+      "pts": [
+        [
+          745,
+          625
+        ],
+        [
+          870,
+          625
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f06",
+      "source": "accepted",
+      "target": "patient_call",
+      "pts": [
+        [
+          1000,
+          700
+        ],
+        [
+          1000,
+          755
+        ]
+      ],
+      "label": "Yes",
+      "label_at": [
+        1031,
+        726
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f07",
+      "source": "patient_call",
+      "target": "doctor_call",
+      "pts": [
+        [
+          855,
+          795
+        ],
+        [
+          345,
+          795
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f08",
+      "source": "doctor_call",
+      "target": "need_record",
+      "pts": [
+        [
+          200,
+          835
+        ],
+        [
+          200,
+          940
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f09",
+      "source": "need_video",
+      "target": "need_record",
+      "pts": [
+        [
+          70,
+          625
+        ],
+        [
+          25,
+          625
+        ],
+        [
+          25,
+          900
+        ],
+        [
+          200,
+          900
+        ],
+        [
+          200,
+          940
+        ]
+      ],
+      "label": "No",
+      "label_at": [
+        43,
+        604
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f10",
+      "source": "accepted",
+      "target": "need_record",
+      "pts": [
+        [
+          1130,
+          625
+        ],
+        [
+          1180,
+          625
+        ],
+        [
+          1180,
+          900
+        ],
+        [
+          200,
+          900
+        ],
+        [
+          200,
+          940
+        ]
+      ],
+      "label": "No",
+      "label_at": [
+        1155,
+        604
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f11",
+      "source": "need_record",
+      "target": "edit",
+      "pts": [
+        [
+          200,
+          1090
+        ],
+        [
+          200,
+          1150
+        ]
+      ],
+      "label": "Yes",
+      "label_at": [
+        230,
+        1120
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f12",
+      "source": "edit",
+      "target": "record_valid",
+      "pts": [
+        [
+          345,
+          1202.5
+        ],
+        [
+          470,
+          1202.5
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f13",
+      "source": "save",
+      "target": "need_rx",
+      "pts": [
+        [
+          600,
+          1430
+        ],
+        [
+          600,
+          1450
+        ],
+        [
+          200,
+          1450
+        ],
+        [
+          200,
+          1475
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f14",
+      "source": "need_record",
+      "target": "need_rx",
+      "pts": [
+        [
+          70,
+          1015
+        ],
+        [
+          25,
+          1015
+        ],
+        [
+          25,
+          1450
+        ],
+        [
+          200,
+          1450
+        ],
+        [
+          200,
+          1475
+        ]
+      ],
+      "label": "No",
+      "label_at": [
+        43,
+        994
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f15",
+      "source": "need_rx",
+      "target": "manage_rx",
+      "pts": [
+        [
+          200,
+          1625
+        ],
+        [
+          200,
+          1690
+        ]
+      ],
+      "label": "Yes",
+      "label_at": [
+        230,
+        1655
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f16",
+      "source": "manage_rx",
+      "target": "finish",
+      "pts": [
+        [
+          200,
+          1780
+        ],
+        [
+          200,
+          1880
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f17",
+      "source": "need_rx",
+      "target": "finish",
+      "pts": [
+        [
+          70,
+          1550
+        ],
+        [
+          25,
+          1550
+        ],
+        [
+          25,
+          1820
+        ],
+        [
+          200,
+          1820
+        ],
+        [
+          200,
+          1880
+        ]
+      ],
+      "label": "No",
+      "label_at": [
+        43,
+        1529
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f18",
+      "source": "finish",
+      "target": "end",
+      "pts": [
+        [
+          200,
+          1965
+        ],
+        [
+          200,
+          2020
+        ]
+      ],
+      "label": "",
+      "label_at": null,
+      "dashed": false
+    },
+    {
+      "id": "f19",
+      "source": "record_valid",
+      "target": "save",
+      "pts": [
+        [
+          600,
+          1277.5
+        ],
+        [
+          600,
+          1340
+        ]
+      ],
+      "label": "Yes",
+      "label_at": [
+        632,
+        1308
+      ],
+      "dashed": false
+    },
+    {
+      "id": "f20",
+      "source": "record_valid",
+      "target": "edit",
+      "pts": [
+        [
+          730,
+          1202.5
+        ],
+        [
+          780,
+          1202.5
+        ],
+        [
+          780,
+          1115
+        ],
+        [
+          270,
+          1115
+        ],
+        [
+          270,
+          1150
+        ]
+      ],
+      "label": "No",
+      "label_at": [
+        754,
+        1181
+      ],
+      "dashed": false
+    }
+  ],
+  "captions": [],
+  "bands": []
+}
