@@ -8,7 +8,6 @@ import com.ecare.backend.entity.PrescriptionItem;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.MedicationDoseRepository;
-import com.ecare.backend.repository.NursingCareOrderRepository;
 import com.ecare.backend.repository.PrescriptionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,7 +33,6 @@ public class MedicationDoseService {
     private static final String STATUS_MISSED = "Missed";
 
     private final MedicationDoseRepository medicationDoseRepository;
-    private final NursingCareOrderRepository nursingCareOrderRepository;
     private final PatientAccessService patientAccessService;
     private final AuditLogService auditLogService;
     private final PrescriptionRepository prescriptionRepository;
@@ -162,7 +160,7 @@ public class MedicationDoseService {
 
     /**
      * UC-20 View Medication Schedule whitelist:
-     * Elderly (self), Accepted Family Member (BR-02), or Nurse assigned an Open care order for this patient.
+     * Elderly (self) or Accepted Family Member (BR-02).
      */
     private void requireCanViewDoses(CurrentActor actor, Patient patient) {
         if (actor.isElderly() && actor.userId().equals(patient.getUserId())) {
@@ -171,29 +169,18 @@ public class MedicationDoseService {
         if (patientAccessService.isAcceptedFamilyMember(actor, patient)) {
             return;
         }
-        if (actor.isNurse()
-                && nursingCareOrderRepository.hasOpenAssignedOrder(actor.userId(), patient.getPatientId())) {
-            return;
-        }
         throw new ApiException(ErrorCode.FORBIDDEN,
-                "Only the patient, an accepted family member, or an assigned nurse can view medication schedule");
+                "Only the patient or an accepted family member can view medication schedule");
     }
 
     /**
-     * Enforces BR-04: Elderly self-confirms, or a Nurse currently checked in (not
-     * yet checked out)
-     * on a care order for the same patient confirms on their behalf.
+     * Enforces BR-04: only the elderly user confirms their own intake.
      */
     private void requireCanConfirmDose(CurrentActor actor, Patient patient) {
         if (actor.isElderly() && actor.userId().equals(patient.getUserId())) {
             return;
         }
-        if (actor.isNurse()
-                && nursingCareOrderRepository.hasActiveCheckedInOrder(actor.userId(), patient.getPatientId())) {
-            return;
-        }
-        throw new ApiException(ErrorCode.FORBIDDEN,
-                "Only the patient or a checked-in nurse for this patient can confirm medication intake");
+        throw new ApiException(ErrorCode.FORBIDDEN, "Only the patient can confirm medication intake");
     }
 
     private void validateRange(LocalDateTime from, LocalDateTime to) {

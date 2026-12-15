@@ -29,8 +29,8 @@ E-Care (Elderly Care Center) is a web + mobile platform attached to a **medical 
 | Elderly | Mobile | The patient: reminders, confirms medication, views vitals, reports symptoms, requests caregiver tasks, family link, confirms/cancels fall and SOS on the watch. |
 | Family Member | Mobile | Linked to patients by phone number (the other side accepts). Follows vitals, alerts, prescriptions, adherence and appointment results; books appointments; requests caregiver tasks. |
 | Doctor | Web | Medical records, care plans, personal thresholds, prescriptions, appointment results, alerts, symptom reports, proposals. Has a working schedule. |
-| Staff | Web | Creates Doctor/Nurse/Caregiver accounts, **checks in patients**, registers devices, enters **doctors'** working schedules, assigns the responsible doctor, configures default thresholds and the symptom and caregiver-task catalogs, views operation reports. |
-| Nurse | Mobile | **Care orders were removed (2026-12-13, team decision):** the account and role stay, but the mobile app has no nurse screens now and the duties are not defined yet. No working schedule. |
+| Staff | Web | Creates Doctor/Caregiver accounts, **checks in patients**, registers devices, enters **doctors'** working schedules, assigns the responsible doctor, configures default thresholds and the symptom and caregiver-task catalogs, views operation reports. |
+| ~~Nurse~~ | - | **Removed from the system (2026-12-15, team decision).** No screens, API or account creation. Old Nurse accounts are locked by `V18` and cannot log in; `UserRole.NURSE` and the DB value `'Nurse'` stay only so old audit rows can still be read. |
 | Caregiver | Mobile | Caregiver tasks (assigned automatically), check-in/out, results. No working schedule. |
 | Administrator | Web | Creates **Staff** accounts, views audit log and statistics. The role of an account cannot be changed after creation. |
 | Smart Watch (simulated) | Device | Sends abnormal readings, fall events, SOS; applies personal thresholds and the confirmation time on the watch. |
@@ -64,7 +64,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
   - Hibernate uses names exactly as written (`PhysicalNamingStrategyStandardImpl`): every entity sets `@Table(name = "AuditLog")` and `@Column(name = "full_name")`. Table `User` is written ``@Table(name = "`User`")``.
   - JWT HS256, subject = user id; key from `ECARE_JWT_SECRET` (random at start if empty), lifetime `ECARE_JWT_EXPIRATION_MINUTES` (default 480). No refresh token; logout only deletes the token in the app (plus audit entry). The filter reloads the account on every request, so a locked account loses access at once.
   - URL rules: `/api/auth/login` public; `/api/admin/**` Administrator, `/api/staff/**` Staff, `/api/doctor/**` Doctor; everything else needs a login. Errors are `{"code": "...", "message": "..."}` (`ErrorCode` enum); the apps translate the code.
-  - Web roles: Doctor, Staff, Administrator. Mobile roles: Elderly, Family Member, Nurse, Caregiver. Login sends `platform` WEB/MOBILE and a wrong platform is refused (`WRONG_PLATFORM`).
+  - Web roles: Doctor, Staff, Administrator. Mobile roles: Elderly, Family Member, Caregiver. Login sends `platform` WEB/MOBILE and a wrong platform is refused (`WRONG_PLATFORM`).
 - **Database:** **SQL Server** (replaced PostgreSQL). The whole team uses **one shared Azure SQL database** (database `ecare`, one shared user `ecare_app`); a private local SQL Server is optional. Schema managed by **Flyway** (T-SQL files in `src/main/resources/db/migration`), `spring.jpa.hibernate.ddl-auto=validate` (Hibernate only checks the schema). Driver `mssql-jdbc` + `flyway-sqlserver`. Types: `uniqueidentifier` for UUID, `bit` for boolean, `nvarchar` for text, `datetimeoffset` for timestamps (appointment times use `DATETIME2(0)`).
 - **Primary keys:** `INT IDENTITY(1,1)`; `BIGINT IDENTITY` for VitalReading, Alert, Notification, AuditLog, MedicationDose.
 - **Connection** comes only from environment variables: `ECARE_DB_HOST`, `ECARE_DB_USER` (`ecare_app`), `ECARE_DB_PASSWORD` (secret), `ECARE_DB_TRUST_CERT` (`false` for the cloud, `true` for local), optional `ECARE_DB_NAME`, `ECARE_DB_PORT`, `ECARE_DB_URL`. `application.yml` holds no secret.
@@ -84,13 +84,13 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - Canonical continuation aligned with `dev_dangpt`: `V7__add_user_cccd.sql`, `V8__add_appointment_reason.sql`, `V9__visit_queue_and_exam_note.sql`, `V10__add_medicine_catalog.sql`, `V11__link_prescription_items_to_medicine.sql`, then this branch's `V12__patient_review.sql`. The local Docker database was explicitly reset with owner approval on 2026-12-14 and migrated from V1 through V12. Existing databases with the earlier numbering need their own migration-history reconciliation; do not rename applied scripts or reset a shared database based on this local setup.
 - `V13__add_patient_video_room_name.sql` adds nullable `Patient.video_room_name` with a filtered unique index; the local Docker database is now at V13. The first authorized video-call request assigns `ecare-` plus 16 random lowercase letters/digits under the patient row lock. Later invitations reuse that saved room. Room allocation uses `PatientRepository.assignVideoRoomName`; ordinary entity updates cannot overwrite the column, so a concurrent profile save preserves it.
 - Test a migration that is not merged yet only on a private local database (see `SETUP.md` section 5). `EcareBackendApplicationTests` (starts the app and runs Flyway) runs only with `ECARE_DB_TESTS=true`.
-- Physical schema: 31 tables: `User`, `Staff`, `Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Patient`, `FamilyLink`, `PasswordResetToken`, `WorkSchedule`, `MedicalRecord`, `ChronicCondition`, `CarePlan`, `Appointment`, `Prescription`, `PrescriptionItem`, `MedicationDose`, `AlertThreshold`, `CaregiverTaskType`, `CaregiverTask`, `NursingCareOrder`, `Device`, `VitalReading`, `FallEvent`, `Symptom`, `SymptomReport`, `SymptomReportItem`, `Alert`, `Notification`, `AuditLog`, `SystemSetting` (plus `flyway_schema_history`).
+- Physical schema: 29 tables (after `V18`): `User`, `Staff`, `Doctor`, `Caregiver`, `FamilyMember`, `Patient`, `FamilyLink`, `PasswordResetToken`, `WorkSchedule`, `MedicalRecord`, `ChronicCondition`, `CarePlan`, `Appointment`, `Prescription`, `PrescriptionItem`, `MedicationDose`, `AlertThreshold`, `CaregiverTaskType`, `CaregiverTask`, `Device`, `VitalReading`, `FallEvent`, `Symptom`, `SymptomReport`, `SymptomReportItem`, `Alert`, `Notification`, `AuditLog`, `SystemSetting` (plus `flyway_schema_history`).
 
 ## 6. Domain decisions that affect code (latest wins)
 
 **Accounts and roles**
-- Administrator creates Staff; Staff create Doctor, Nurse and Caregiver; Elderly and Family Member self-register. The role is set at creation and cannot be changed (BR-03).
-- Each role has its own table linked 1-1 to `User` (`Doctor`, `Nurse`, `Caregiver`, `FamilyMember`, `Staff`). No Administrator table: it is a role value in `User` only.
+- Administrator creates Staff; Staff create Doctor and Caregiver; Elderly and Family Member self-register. The role is set at creation and cannot be changed (BR-03).
+- Each role has its own table linked 1-1 to `User` (`Doctor`, `Caregiver`, `FamilyMember`, `Staff`). No Administrator table: it is a role value in `User` only.
 - Password rule **BR-22**: at least 8 characters with an uppercase letter, a number and a special character.
 - Login (UC-01) by phone number or email. Email is optional but, when given, **unique** (like the phone number; `UQ_User_email` from V5, upper/lower case ignored). Checks in order: account exists, password, status Active, platform.
 - Audit log for login: `LOGIN`, `LOGIN_FAILED`, `LOGOUT`. `LOGIN_FAILED` is also kept for a phone/email that matches no account (V16: `actor_user_id` may be empty; `attempted_identifier` keeps the typed text masked, e.g. `0900***001`).
@@ -100,25 +100,25 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 
 **Tables and naming**
 - `Appointment` (a medical appointment with its result: `findings`, `conclusion`, notes; keeps `scheduled_by` FK to `User`, has `scheduled_end` and `check_in_time`; no `measurements` column, numbers go in `findings`) and `MedicalRecord` (one per patient). The name `Examination` is retired everywhere. Use "medical appointment" in text.
-- `CaregiverTask`, `CaregiverTaskType` (column `caregiver_task_type_id`). `NursingCareOrder` stays in the database and entity code but is no longer used by any screen or API (see "Care orders removed" below). Use "Caregiver Task" for caregiver work.
+- `CaregiverTask`, `CaregiverTaskType` (column `caregiver_task_type_id`). `Nurse` and `NursingCareOrder` were dropped by `V18` (see "Nurse removed" below). Use "Caregiver Task" for caregiver work.
 - `AuditLog` and `PasswordResetToken` are kept. `DeviceType`, `Permission`, `RolePermission`, `MedicalServiceProposal` are dropped.
 - `WorkSchedule` is a **doctor's** shift only.
 
 **Booking and assignment**
 - Patients and families **self-book** a free doctor slot; the system confirms automatically; if several doctors have earlier free slots, the patient chooses the doctor. Staff do not arrange appointments manually.
 - **Staff assign the responsible doctor** (BR-01: exactly one responsible doctor at a time).
-- Staff enter only doctors' working schedules. Nurse and Caregiver have **no** working schedule.
+- Staff enter only doctors' working schedules. Caregiver has **no** working schedule.
 - Caregiver tasks are **auto-assigned** by the system to whoever is free (busy = checked in). No claiming. Caregiver task booking shows only free slots. A caregiver task can be cancelled only **before** check-in (UC-29).
 - The doctor's recommended frequency and re-examination date are only **notes**; the patient books normally.
 - **UC-65 Check In Patient (Staff):** the staff member verifies the patient's identity at the visit; if valid, selects today's confirmed appointment and clicks Check In; the system saves `Appointment.check_in_time` and notifies the doctor. No "Checked In" status exists. If the identity is not valid nothing is saved.
 
 **Care orders removed (decided by the team, commit `fbf4d39` on `dev_hieppt`, 2026-12-13)**
 - UC-58 Create Care Order, UC-59 View Care Order List and UC-61 Record Care Order Result, the Doctor's care order page, the Nurse's order screens and the Care Order Execution workflow are removed from the code. The numbers stay as gaps (do not renumber). Documents (SRS, diagrams, mock-up) are updated by Aiden later.
-- The table `NursingCareOrder` and its entity are still there (no migration drops them yet); do not build new features on them.
+- `V18__remove_nurse.sql` drops `NursingCareOrder`, `Nurse` and `VitalReading.nursing_care_order_id`, and locks old Nurse accounts (2026-12-15: the Nurse actor is removed from the system). Run V18 on the shared database only after the team agrees.
 
 **Medication**
 - Issued prescriptions are immutable. The responsible doctor explicitly stops a course and can create a new independent course from the Prescription tab. `appointmentId` is optional on creation; never attach an independent course to an old visit. Retain prior records, item versions and Taken/Missed doses. The visit-completion automatic-stop exception remains unchanged. PUT prescription editing is removed; `startDateEditable` remains false for response compatibility.
-- The elderly user confirms intake. The old rule that a nurse may confirm a dose while checked in on a care order is **obsolete**, because care orders were removed; who else may record a dose is not decided yet.
+- The elderly user confirms intake. **Only** the elderly user confirms a dose (the nurse rule was removed with the Nurse actor); family and doctors keep their view rights.
 - A dose not confirmed within the missed-dose time (default 30 min) becomes Missed and linked family members are notified (BR-05).
 
 **Monitoring and alerts**

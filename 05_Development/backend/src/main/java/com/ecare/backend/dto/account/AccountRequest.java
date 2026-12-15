@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
  * UC-06 / UC-64: create or edit an account. {@code role} is needed when creating and ignored when editing
  * (the role never changes, BR-03). The details of the role's own table are checked by the service, because
  * each role needs different ones: Doctor (specialty, licenseNumber, qualification, yearsOfExperience, room, bio),
- * Staff (department, position), Nurse (licenseNumber, qualification, specialty, yearsOfExperience),
+ * Staff (department, position),
  * Caregiver (skills, certifications, yearsOfExperience).
  */
 public record AccountRequest(

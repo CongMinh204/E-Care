@@ -8,7 +8,6 @@ import com.ecare.backend.dto.auth.ProfileResponse.DoctorDetails;
 import com.ecare.backend.dto.auth.ProfileResponse.StaffDetails;
 import com.ecare.backend.entity.Caregiver;
 import com.ecare.backend.entity.Doctor;
-import com.ecare.backend.entity.Nurse;
 import com.ecare.backend.entity.Staff;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.UserRole;
@@ -17,7 +16,6 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.CaregiverRepository;
 import com.ecare.backend.repository.DoctorRepository;
-import com.ecare.backend.repository.NurseRepository;
 import com.ecare.backend.repository.StaffRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.AuthenticatedUser;
@@ -33,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * UC-06 Manage Staff Accounts (Administrator) and UC-64 Manage Employee Accounts (Staff).
- * The Administrator manages Staff accounts; Staff manage Doctor, Nurse and Caregiver accounts.
+ * The Administrator manages Staff accounts; Staff manage Doctor and Caregiver accounts.
  * Accounts are locked, never deleted, and the role never changes (BR-03).
  */
 @Service
@@ -43,7 +41,7 @@ public class AccountService {
     private static final String TARGET_USER = "User";
     private static final Map<UserRole, Set<UserRole>> MANAGED_ROLES = Map.of(
             UserRole.ADMINISTRATOR, Set.of(UserRole.STAFF),
-            UserRole.STAFF, Set.of(UserRole.DOCTOR, UserRole.NURSE, UserRole.CAREGIVER));
+            UserRole.STAFF, Set.of(UserRole.DOCTOR, UserRole.CAREGIVER));
 
     private static final String UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final String LOWER = "abcdefghijkmnopqrstuvwxyz";
@@ -54,7 +52,6 @@ public class AccountService {
     private final UserRepository userRepository;
     private final DoctorRepository doctorRepository;
     private final StaffRepository staffRepository;
-    private final NurseRepository nurseRepository;
     private final CaregiverRepository caregiverRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogService auditLogService;
@@ -201,7 +198,7 @@ public class AccountService {
         });
     }
 
-    /** Doctor and Nurse licence numbers are unique. */
+    /** Doctor licence numbers are unique. */
     private void checkLicense(UserRole role, String licenseNumber, Integer ownUserId) {
         if (licenseNumber == null || licenseNumber.isBlank()) {
             return;
@@ -213,12 +210,6 @@ public class AccountService {
             if (!own && doctorRepository.existsByLicenseNumberIgnoreCase(license)) {
                 throw new ApiException(ErrorCode.LICENSE_ALREADY_USED);
             }
-        } else if (role == UserRole.NURSE) {
-            boolean own = ownUserId != null && nurseRepository.findByUser_UserId(ownUserId)
-                    .map(n -> n.getLicenseNumber().equalsIgnoreCase(license)).orElse(false);
-            if (!own && nurseRepository.existsByLicenseNumberIgnoreCase(license)) {
-                throw new ApiException(ErrorCode.LICENSE_ALREADY_USED);
-            }
         }
     }
 
@@ -228,8 +219,6 @@ public class AccountService {
             case DOCTOR -> filled(r.specialty()) && filled(r.licenseNumber()) && filled(r.qualification())
                     && validYears(r.yearsOfExperience()) && filled(r.room());
             case STAFF -> filled(r.department()) && filled(r.position());
-            case NURSE -> filled(r.licenseNumber()) && filled(r.qualification()) && filled(r.specialty())
-                    && validYears(r.yearsOfExperience());
             case CAREGIVER -> validYears(r.yearsOfExperience());
             default -> false;
         };
@@ -265,12 +254,6 @@ public class AccountService {
                 fillStaff(s, r);
                 staffRepository.save(s);
             }
-            case NURSE -> {
-                Nurse n = new Nurse();
-                n.setUser(user);
-                fillNurse(n, r);
-                nurseRepository.save(n);
-            }
             case CAREGIVER -> {
                 Caregiver c = new Caregiver();
                 c.setUser(user);
@@ -291,10 +274,6 @@ public class AccountService {
             case STAFF -> staffRepository.findByUser_UserId(id).ifPresent(s -> {
                 fillStaff(s, r);
                 staffRepository.save(s);
-            });
-            case NURSE -> nurseRepository.findByUser_UserId(id).ifPresent(n -> {
-                fillNurse(n, r);
-                nurseRepository.save(n);
             });
             case CAREGIVER -> caregiverRepository.findByUser_UserId(id).ifPresent(c -> {
                 fillCaregiver(c, r);
@@ -318,13 +297,6 @@ public class AccountService {
         s.setPosition(r.position().trim());
     }
 
-    private static void fillNurse(Nurse n, AccountRequest r) {
-        n.setLicenseNumber(r.licenseNumber().trim());
-        n.setQualification(r.qualification().trim());
-        n.setSpecialty(r.specialty().trim());
-        n.setYearsOfExperience(r.yearsOfExperience());
-    }
-
     private static void fillCaregiver(Caregiver c, AccountRequest r) {
         c.setSkills(trimmed(r.skills()));
         c.setCertifications(trimmed(r.certifications()));
@@ -335,18 +307,15 @@ public class AccountService {
         Integer id = user.getUserId();
         DoctorDetails doctor = null;
         StaffDetails staff = null;
-        AccountDetail.NurseDetails nurse = null;
         AccountDetail.CaregiverDetails caregiver = null;
         switch (user.getRole()) {
             case DOCTOR -> doctor = doctorRepository.findByUser_UserId(id).map(DoctorDetails::from).orElse(null);
             case STAFF -> staff = staffRepository.findByUser_UserId(id).map(StaffDetails::from).orElse(null);
-            case NURSE -> nurse = nurseRepository.findByUser_UserId(id)
-                    .map(AccountDetail.NurseDetails::from).orElse(null);
             case CAREGIVER -> caregiver = caregiverRepository.findByUser_UserId(id)
                     .map(AccountDetail.CaregiverDetails::from).orElse(null);
             default -> { }
         }
-        return new AccountDetail(AccountSummary.fromFull(user), doctor, staff, nurse, caregiver);
+        return new AccountDetail(AccountSummary.fromFull(user), doctor, staff, caregiver);
     }
 
     /** 12 characters with an uppercase letter, a lowercase letter, a number and a special character (BR-22). */

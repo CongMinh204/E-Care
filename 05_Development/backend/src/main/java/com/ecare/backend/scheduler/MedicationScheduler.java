@@ -8,7 +8,6 @@ import com.ecare.backend.entity.User;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
 import com.ecare.backend.repository.NotificationRepository;
-import com.ecare.backend.repository.NursingCareOrderRepository;
 import com.ecare.backend.repository.PrescriptionRepository;
 import com.ecare.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +40,6 @@ public class MedicationScheduler {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final FamilyLinkRepository familyLinkRepository;
-    private final NursingCareOrderRepository nursingCareOrderRepository;
     private final PrescriptionRepository prescriptionRepository;
 
     @Value("${ecare.medication.missed-dose-minutes:30}")
@@ -49,7 +47,7 @@ public class MedicationScheduler {
 
     /**
      * Runs every minute: sends in-app reminders for Pending doses due in the current minute
-     * to the elderly patient and any nurse currently checked in on a care order for that patient.
+     * to the elderly patient.
      */
     @Scheduled(fixedRate = 60_000) // run automatically in each 60 seconds 
     @Transactional
@@ -85,13 +83,7 @@ public class MedicationScheduler {
             userRepository.findById(patient.getUserId())
                     .ifPresent(elderly -> createNotificationIfAbsent(
                             elderly, TYPE_MEDICATION_REMINDER, title, content, dose.getDoseId()));
- 
-            List<User> checkedInNurses = nursingCareOrderRepository.findCheckedInNurseUsers(patient.getPatientId());
-            for (User nurse : checkedInNurses) {
-                createNotificationIfAbsent(
-                        nurse, TYPE_MEDICATION_REMINDER, title, content, dose.getDoseId());
-            }
-        }
+         }
     }
 
     void markMissedDosesAt(LocalDateTime now) {

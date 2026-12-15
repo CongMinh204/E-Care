@@ -23,10 +23,6 @@ public interface VitalReadingRepository extends JpaRepository<VitalReading, Long
     /** The vital signs recorded for one visit. */
     Optional<VitalReading> findFirstByAppointmentIdOrderByIdDesc(Integer appointmentId);
 
-    List<VitalReading> findByNursingCareOrder_IdOrderByMeasuredAtDesc(Integer nursingCareOrderId);
-
-    boolean existsByNursingCareOrder_Id(Integer nursingCareOrderId);
-
     /** Readings of the device's current patient only: a reassigned watch must not show the previous patient's data. */
     @Query("""
             SELECT v FROM VitalReading v

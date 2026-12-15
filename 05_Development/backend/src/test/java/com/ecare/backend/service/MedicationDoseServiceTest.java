@@ -12,7 +12,6 @@ import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
-import com.ecare.backend.repository.NursingCareOrderRepository;
 import com.ecare.backend.repository.PatientRepository;
 import com.ecare.backend.repository.PrescriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +43,6 @@ class MedicationDoseServiceTest {
     @Mock
     private MedicationDoseRepository medicationDoseRepository;
     @Mock
-    private NursingCareOrderRepository nursingCareOrderRepository;
-    @Mock
     private PatientRepository patientRepository;
     @Mock
     private DoctorRepository doctorRepository;
@@ -68,7 +65,7 @@ class MedicationDoseServiceTest {
         PatientAccessService accessService = new PatientAccessService(
                 patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicationDoseService = new MedicationDoseService(
-                medicationDoseRepository, nursingCareOrderRepository, accessService, auditLogService, prescriptionRepository);
+                medicationDoseRepository, accessService, auditLogService, prescriptionRepository);
     }
 
     @Test
@@ -90,28 +87,11 @@ class MedicationDoseServiceTest {
     }
 
     @Test
-    void checkedInNurseConfirmsDoseForPatient() {
+    void nurseCannotConfirmDose() {
         Patient patient = samplePatient(1, 101, 10);
         MedicationDose dose = sampleDose(1001L, patient, "Pending");
 
         when(medicationDoseRepository.findById(1001L)).thenReturn(Optional.of(dose));
-        when(nursingCareOrderRepository.hasActiveCheckedInOrder(401, 1)).thenReturn(true);
-        when(medicationDoseRepository.save(any(MedicationDose.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        CurrentActor nurse = new CurrentActor(401, "Nurse", "127.0.0.1");
-        MedicationDoseResponse res = medicationDoseService.confirmDose(nurse, 1001L);
-
-        assertThat(res.getStatus()).isEqualTo("Taken");
-        assertThat(res.getConfirmedBy()).isEqualTo(401);
-    }
-
-    @Test
-    void nurseNotCheckedInCannotConfirmDose() {
-        Patient patient = samplePatient(1, 101, 10);
-        MedicationDose dose = sampleDose(1001L, patient, "Pending");
-
-        when(medicationDoseRepository.findById(1001L)).thenReturn(Optional.of(dose));
-        when(nursingCareOrderRepository.hasActiveCheckedInOrder(402, 1)).thenReturn(false);
 
         CurrentActor nurse = new CurrentActor(402, "Nurse", "127.0.0.1");
 
@@ -156,37 +136,17 @@ class MedicationDoseServiceTest {
     }
 
     @Test
-    void assignedNurseWithOpenCareOrderCanViewPatientDoses() {
-        Patient patient = samplePatient(1, 101, 10);
-        MedicationDose dose = sampleDose(1001L, patient, "Pending");
-        LocalDateTime from = LocalDateTime.of(2026, 12, 9, 0, 0);
-        LocalDateTime to = LocalDateTime.of(2026, 12, 9, 23, 59);
-
-        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
-        when(nursingCareOrderRepository.hasOpenAssignedOrder(401, 1)).thenReturn(true);
-        when(medicationDoseRepository.findByPatientPatientIdAndScheduledAtBetweenOrderByScheduledAtAsc(1, from, to))
-                .thenReturn(List.of(dose));
-
-        CurrentActor nurse = new CurrentActor(401, "Nurse", "127.0.0.1");
-        List<MedicationDoseResponse> doses = medicationDoseService.listDoses(nurse, 1, from, to);
-
-        assertThat(doses).hasSize(1);
-        assertThat(doses.getFirst().getMedicineName()).isEqualTo("Amlodipine");
-    }
-
-    @Test
-    void unassignedNurseAndStaffCannotViewPatientDoses() {
+    void nurseAndStaffCannotViewPatientDoses() {
         Patient patient = samplePatient(1, 101, 10);
         LocalDateTime from = LocalDateTime.of(2026, 12, 9, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 12, 9, 23, 59);
 
         when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
-        when(nursingCareOrderRepository.hasOpenAssignedOrder(499, 1)).thenReturn(false);
 
-        CurrentActor unassignedNurse = new CurrentActor(499, "Nurse", "127.0.0.1");
+        CurrentActor nurse = new CurrentActor(499, "Nurse", "127.0.0.1");
         CurrentActor staff = new CurrentActor(500, "Staff", "127.0.0.1");
 
-        assertThatThrownBy(() -> medicationDoseService.listDoses(unassignedNurse, 1, from, to))
+        assertThatThrownBy(() -> medicationDoseService.listDoses(nurse, 1, from, to))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.FORBIDDEN);

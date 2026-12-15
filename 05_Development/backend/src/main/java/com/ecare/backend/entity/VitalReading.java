@@ -28,10 +28,6 @@ public class VitalReading {
     private Device device;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "nursing_care_order_id")
-    private NursingCareOrder nursingCareOrder;
-
-    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recorded_by")
     private User recordedBy;
 

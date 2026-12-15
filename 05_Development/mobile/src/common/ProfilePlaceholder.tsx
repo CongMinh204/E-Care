@@ -5,7 +5,7 @@ import { PrimaryButton } from '../components/PrimaryButton'
 import { colors } from '../components/theme'
 import { useI18n } from '../i18n/context'
 
-/** Temporary profile tab for nurses and caregivers: name and logout only. */
+/** Temporary profile tab for caregivers: name and logout only. */
 export function ProfilePlaceholder() {
   const { t } = useI18n()
   const { user, logout } = useAuth()

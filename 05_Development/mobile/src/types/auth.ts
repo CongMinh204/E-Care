@@ -4,7 +4,6 @@ export type Role =
   | 'ELDERLY'
   | 'FAMILY_MEMBER'
   | 'DOCTOR'
-  | 'NURSE'
   | 'CAREGIVER'
   | 'STAFF'
   | 'ADMINISTRATOR'

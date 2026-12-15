@@ -10,6 +10,7 @@ public enum UserRole {
     ELDERLY("Elderly", Platform.MOBILE),
     FAMILY_MEMBER("Family Member", Platform.MOBILE),
     DOCTOR("Doctor", Platform.WEB),
+    /** Retired (2026-12-15): kept only to read old accounts and audit entries; no new account, no login. */
     NURSE("Nurse", Platform.MOBILE),
     CAREGIVER("Caregiver", Platform.MOBILE),
     STAFF("Staff", Platform.WEB),

@@ -78,7 +78,6 @@ public enum ErrorCode {
     CAREGIVER_TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "Caregiver task not found"),
     FAMILY_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "Family link not found"),
     NO_AVAILABLE_CAREGIVER(HttpStatus.CONFLICT, "No caregiver is available for the selected time slot"),
-    NO_AVAILABLE_NURSE(HttpStatus.CONFLICT, "No nurse is available for the selected time slot"),
     TASK_CANNOT_CANCEL(HttpStatus.CONFLICT, "This task can no longer be cancelled"),
     TASK_RESULT_REQUIRED(HttpStatus.BAD_REQUEST, "Task result is required before check-out"),
     INVALID_TASK_STATE(HttpStatus.CONFLICT, "Action is not allowed in the current task state"),

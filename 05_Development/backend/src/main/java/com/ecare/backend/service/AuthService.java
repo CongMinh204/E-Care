@@ -61,7 +61,8 @@ public class AuthService {
             logFailure(user, "Wrong password, " + platform, ipAddress);
             throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
-        if (user.getStatus() != UserStatus.Active) {
+        if (user.getRole() == UserRole.NURSE || user.getStatus() != UserStatus.Active) {
+            // The Nurse role was removed from the system: such an account is always treated as locked.
             logFailure(user, "Account locked, " + platform, ipAddress);
             throw new ApiException(ErrorCode.ACCOUNT_LOCKED);
         }

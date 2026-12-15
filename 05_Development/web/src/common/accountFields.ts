@@ -2,10 +2,10 @@ import type { AccountDetail, AccountInput } from '../types/account'
 import type { Role } from '../types/auth'
 import type { MessageKey } from '../i18n/vi'
 
-/** Roles each manager may create: the Administrator creates Staff, Staff create Doctor, Nurse and Caregiver. */
+/** Roles each manager may create: the Administrator creates Staff, Staff create Doctor and Caregiver. */
 export const MANAGED_ROLES: Record<string, Role[]> = {
   ADMINISTRATOR: ['STAFF'],
-  STAFF: ['DOCTOR', 'NURSE', 'CAREGIVER'],
+  STAFF: ['DOCTOR', 'CAREGIVER'],
 }
 
 export type FieldKey =
@@ -33,12 +33,6 @@ export const ROLE_FIELDS: Partial<Record<Role, FieldSpec[]>> = {
     { key: 'department', labelKey: 'profile.department', required: true },
     { key: 'position', labelKey: 'profile.position', required: true },
   ],
-  NURSE: [
-    { key: 'licenseNumber', labelKey: 'profile.licenseNumber', required: true },
-    { key: 'qualification', labelKey: 'profile.qualification', required: true },
-    { key: 'specialty', labelKey: 'profile.specialty', required: true },
-    { key: 'yearsOfExperience', labelKey: 'profile.experience', required: true, kind: 'number' },
-  ],
   CAREGIVER: [
     { key: 'skills', labelKey: 'account.skills', required: false, kind: 'textarea' },
     { key: 'certifications', labelKey: 'account.certifications', required: false, kind: 'textarea' },
@@ -62,7 +56,7 @@ export const EMPTY_FORM: FormState = {
 export function formFromDetail(detail: AccountDetail): FormState {
   const { account } = detail
   const source: Record<string, string | number | null | undefined> = {
-    ...(detail.doctor ?? {}), ...(detail.staff ?? {}), ...(detail.nurse ?? {}), ...(detail.caregiver ?? {}),
+    ...(detail.doctor ?? {}), ...(detail.staff ?? {}), ...(detail.caregiver ?? {}),
   }
   const form: FormState = { ...EMPTY_FORM, fullName: account.fullName, phone: account.phone, email: account.email ?? '', cccd: account.cccd }
   for (const field of ROLE_FIELDS[account.role] ?? []) {

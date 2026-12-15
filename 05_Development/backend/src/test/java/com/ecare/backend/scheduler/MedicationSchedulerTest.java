@@ -9,7 +9,6 @@ import com.ecare.backend.entity.User;
 import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.MedicationDoseRepository;
 import com.ecare.backend.repository.NotificationRepository;
-import com.ecare.backend.repository.NursingCareOrderRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.repository.PrescriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +43,6 @@ class MedicationSchedulerTest {
     @Mock
     private FamilyLinkRepository familyLinkRepository;
     @Mock
-    private NursingCareOrderRepository nursingCareOrderRepository;
-    @Mock
     private PrescriptionRepository prescriptionRepository;
 
     private MedicationScheduler scheduler;
@@ -57,36 +54,30 @@ class MedicationSchedulerTest {
                 notificationRepository,
                 userRepository,
                 familyLinkRepository,
-                nursingCareOrderRepository,
                 prescriptionRepository
         );
     }
 
     @Test
-    void reminderNotifiesElderlyAndCheckedInNurseOnce() {
+    void reminderNotifiesElderlyOnce() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 9, 8, 0, 30);
         Patient patient = samplePatient(1, 101);
         MedicationDose dose = sampleDose(500L, patient, LocalDateTime.of(2026, 12, 9, 8, 0));
         User elderly = sampleUser(101, "Nguyen Van A");
-        User nurse = sampleUser(401, "Nurse Lan");
 
         when(medicationDoseRepository.findByStatusAndScheduledAtBetween("Pending", now.minusMinutes(1), now))
                 .thenReturn(List.of(dose));
         when(userRepository.findById(101)).thenReturn(Optional.of(elderly));
-        when(nursingCareOrderRepository.findCheckedInNurseUsers(1)).thenReturn(List.of(nurse));
         when(notificationRepository.existsByRecipientUserUserIdAndNotificationTypeAndReferenceTypeAndReferenceId(
                 eq(101), eq(MedicationScheduler.TYPE_MEDICATION_REMINDER), eq(MedicationScheduler.REF_MEDICATION_DOSE), eq(500L)))
-                .thenReturn(false);
-        when(notificationRepository.existsByRecipientUserUserIdAndNotificationTypeAndReferenceTypeAndReferenceId(
-                eq(401), eq(MedicationScheduler.TYPE_MEDICATION_REMINDER), eq(MedicationScheduler.REF_MEDICATION_DOSE), eq(500L)))
                 .thenReturn(false);
 
         scheduler.sendMedicationRemindersAt(now);
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationRepository, times(2)).save(captor.capture());
+        verify(notificationRepository, times(1)).save(captor.capture());
         List<Notification> saved = captor.getAllValues();
-        assertThat(saved).extracting(n -> n.getRecipientUser().getUserId()).containsExactly(101, 401);
+        assertThat(saved).extracting(n -> n.getRecipientUser().getUserId()).containsExactly(101);
         assertThat(saved).allSatisfy(n -> {
             assertThat(n.getNotificationType()).isEqualTo(MedicationScheduler.TYPE_MEDICATION_REMINDER);
             assertThat(n.getTitle()).isEqualTo("Nhắc uống thuốc");
@@ -128,7 +119,6 @@ class MedicationSchedulerTest {
         when(medicationDoseRepository.findByStatusAndScheduledAtBetween("Pending", now.minusMinutes(1), now))
                 .thenReturn(List.of(dose));
         when(userRepository.findById(101)).thenReturn(Optional.of(elderly));
-        when(nursingCareOrderRepository.findCheckedInNurseUsers(1)).thenReturn(List.of());
         when(notificationRepository.existsByRecipientUserUserIdAndNotificationTypeAndReferenceTypeAndReferenceId(
                 101, MedicationScheduler.TYPE_MEDICATION_REMINDER, MedicationScheduler.REF_MEDICATION_DOSE, 500L))
                 .thenReturn(true);
