@@ -40,6 +40,9 @@ spring:
     locations: classpath:db/migration
 
 ecare:
+  account:
+    # Password set by "reset password" on an account (BR-22). Default is for testing: change it before real use.
+    reset-password: ${ECARE_RESET_PASSWORD:Ecare@2026}
   jitsi:
     base-url: ${ECARE_JITSI_BASE_URL:https://meet.jit.si}
   mail:

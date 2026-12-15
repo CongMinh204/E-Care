@@ -7,6 +7,12 @@ export const MANAGED_ROLES: Record<string, Role[]> = {
   STAFF: ['DOCTOR', 'CAREGIVER'],
 }
 
+/** Roles each manager sees in the list and may lock or unlock. The Administrator sees every account except Administrators. */
+export const VIEWED_ROLES: Record<string, Role[]> = {
+  ADMINISTRATOR: ['STAFF', 'DOCTOR', 'CAREGIVER', 'ELDERLY', 'FAMILY_MEMBER'],
+  STAFF: ['DOCTOR', 'CAREGIVER'],
+}
+
 export type FieldKey =
   | 'specialty' | 'licenseNumber' | 'qualification' | 'yearsOfExperience' | 'room' | 'bio'
   | 'department' | 'position' | 'skills' | 'certifications'

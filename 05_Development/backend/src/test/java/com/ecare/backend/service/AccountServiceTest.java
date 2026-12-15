@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ecare.backend.config.AccountProperties;
 import com.ecare.backend.dto.account.AccountDetail;
 import com.ecare.backend.dto.account.AccountRequest;
 import com.ecare.backend.dto.account.AccountSummary;
@@ -55,7 +56,7 @@ class AccountServiceTest {
         staffRepository = mock(StaffRepository.class);
         auditLogService = mock(AuditLogService.class);
         service = new AccountService(userRepository, doctorRepository, staffRepository,
-                mock(CaregiverRepository.class), encoder, auditLogService);
+                mock(CaregiverRepository.class), encoder, auditLogService, new AccountProperties("Ecare@2026"));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             if (u.getUserId() == null) {
@@ -196,6 +197,54 @@ class AccountServiceTest {
 
         assertThat(errorOf(() -> service.get(UserRole.STAFF, 7))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(errorOf(() -> service.setStatus(staff, 7, UserStatus.Locked, IP))).isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void administratorSeesAndLocksEveryRoleExceptAdministrators() {
+        User elderly = user(6, UserRole.ELDERLY, "0900000006", "elderly@ecare.test");
+        when(userRepository.findByRoleInOrderByFullNameAsc(Set.of(UserRole.STAFF, UserRole.DOCTOR,
+                UserRole.CAREGIVER, UserRole.ELDERLY, UserRole.FAMILY_MEMBER))).thenReturn(List.of(elderly));
+        when(userRepository.findById(6)).thenReturn(Optional.of(elderly));
+        when(userRepository.findById(7)).thenReturn(Optional.of(user(7, UserRole.ADMINISTRATOR, "0900000001", "a@a.a")));
+
+        assertThat(service.list(UserRole.ADMINISTRATOR, null, null, null)).hasSize(1);
+        assertThat(service.list(UserRole.ADMINISTRATOR, UserRole.ADMINISTRATOR, null, null)).isEmpty();
+        assertThat(service.get(UserRole.ADMINISTRATOR, 6).account().role()).isEqualTo(UserRole.ELDERLY);
+        assertThat(service.setStatus(admin, 6, UserStatus.Locked, IP).account().status()).isEqualTo(UserStatus.Locked);
+        // Other administrators stay out of reach, and the Administrator still creates Staff only.
+        assertThat(errorOf(() -> service.setStatus(admin, 7, UserStatus.Locked, IP))).isEqualTo(ErrorCode.NOT_FOUND);
+        assertThat(errorOf(() -> service.update(admin, 6, doctorRequest("0900000006", "elderly@ecare.test", "L-1"), IP)))
+                .isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void resetPasswordSetsTheDefaultOnlyForManagedRolesAndLogsWithoutPassword() {
+        User doctor = user(3, UserRole.DOCTOR, "0900000003", "doctor@ecare.test");
+        User staffUser = user(4, UserRole.STAFF, "0900000002", "staff@ecare.test");
+        User elderly = user(6, UserRole.ELDERLY, "0900000006", "elderly@ecare.test");
+        when(userRepository.findById(3)).thenReturn(Optional.of(doctor));
+        when(userRepository.findById(4)).thenReturn(Optional.of(staffUser));
+        when(userRepository.findById(6)).thenReturn(Optional.of(elderly));
+        String oldHash = doctor.getPasswordHash();
+
+        service.resetPassword(staff, 3, IP);
+        assertThat(doctor.getPasswordHash()).isNotEqualTo(oldHash);
+        assertThat(encoder.matches("Ecare@2026", doctor.getPasswordHash())).isTrue();
+        verify(auditLogService).record(eq(2), eq(AuditLogService.ACCOUNT_PASSWORD_RESET), eq("User"), eq(3L),
+                org.mockito.ArgumentMatchers.argThat(d -> !d.contains("Ecare@2026")), eq(IP));
+
+        // The Administrator resets Staff only; Staff reset Doctor and Caregiver only.
+        service.resetPassword(admin, 4, IP);
+        assertThat(encoder.matches("Ecare@2026", staffUser.getPasswordHash())).isTrue();
+        assertThat(errorOf(() -> service.resetPassword(admin, 3, IP))).isEqualTo(ErrorCode.NOT_FOUND);
+        assertThat(errorOf(() -> service.resetPassword(admin, 6, IP))).isEqualTo(ErrorCode.NOT_FOUND);
+        assertThat(errorOf(() -> service.resetPassword(staff, 4, IP))).isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void resetPasswordSettingMustFollowBr22() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new AccountProperties("weak"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

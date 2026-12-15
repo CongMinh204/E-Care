@@ -92,6 +92,11 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
       icon: 'file',
       subtitle: 'Ghi lại các thao tác quan trọng trong hệ thống',
     },
-    { path: '/admin/statistics', label: 'Thống kê hệ thống', icon: 'chart' },
+    {
+      path: '/admin/statistics',
+      label: 'Thống kê hệ thống',
+      icon: 'chart',
+      subtitle: 'Số trường hợp của từng dấu hiệu bất thường. Bấm vào một cột để xem danh sách.',
+    },
   ],
 }
