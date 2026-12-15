@@ -2,6 +2,8 @@ import { apiRequest } from '../client'
 
 export interface MedicationDose {
   doseId: number
+  prescriptionId?: number | null
+  prescriptionItemId?: number | null
   patientId: number
   scheduledAt: string
   status: 'Pending' | 'Taken' | 'Missed'

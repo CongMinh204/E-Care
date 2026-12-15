@@ -3,12 +3,13 @@ import { useIsFocused, useNavigation, type NavigationProp } from '@react-navigat
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { ApiError } from '../api/client'
-import { confirmMedicationDose, fetchMedicationDoses, type MedicationDose } from '../api/common/medication'
+import { confirmMedicationDose, fetchMedicationDoses, fetchPrescriptions, type MedicationDose, type Prescription } from '../api/common/medication'
 import { Card } from '../components/Card'
 import { datePart, isoWeekday, timePart } from '../components/dates'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { useBookablePatients } from '../components/useBookablePatients'
+import { partitionMedicationSchedule } from './medicationSchedule'
 
 export type MedicationRoutes = { Medication: undefined, Prescriptions: { patientId: number } }
 
@@ -25,14 +26,22 @@ export function MedicationScreen() {
   return <MedicationSchedule people={people} />
 }
 
-export function MedicationSchedule({ home = false, people }: { home?: boolean, people: ReturnType<typeof useBookablePatients> }) {
+export function MedicationSchedule({ home = false, people, refreshKey = 0, onRefreshComplete }: {
+  home?: boolean
+  people: ReturnType<typeof useBookablePatients>
+  refreshKey?: number
+  onRefreshComplete?: () => void
+}) {
   const navigation = useNavigation<NavigationProp<MedicationRoutes>>()
   const focused = useIsFocused()
   const patientId = people.selected?.patientId
   const [now, setNow] = useState(clinicTime)
   const today = datePart(now)
   const yesterday = datePart(new Date(Date.parse(today) - 86400000).toISOString())
-  const [doses, setDoses] = useState<MedicationDose[]>([])
+  const [loaded, setLoaded] = useState<{ patientId: number, day: string, doses: MedicationDose[], orders: Prescription[] } | null>(null)
+  const data = loaded && loaded.patientId === patientId && loaded.day === today ? loaded : null
+  const doses = data?.doses ?? []
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -42,36 +51,45 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
   const submitting = useRef(false)
   const request = useRef<symbol | null>(null)
 
-  const load = useCallback(async () => {
-    if (patientId === undefined) return
+  const load = useCallback(async (background = false) => {
+    if (patientId === undefined || submitting.current) { onRefreshComplete?.(); return }
+    if (background && request.current !== null) return
     const id = Symbol()
     request.current = id
-    setLoading(true)
-    setError('')
+    if (!background) setLoading(true)
     try {
-      const data = await fetchMedicationDoses(patientId, (home ? today : yesterday) + 'T00:00:00', today + 'T23:59:59')
-      if (id === request.current) setDoses(data)
+      const [rows, orders] = await Promise.all([
+        fetchMedicationDoses(patientId, (home ? today : yesterday) + 'T00:00:00', today + 'T23:59:59'),
+        fetchPrescriptions(patientId),
+      ])
+      if (id === request.current) {
+        setLoaded({ patientId, day: today, doses: rows, orders })
+        setError('')
+      }
     } catch (e) {
       if (id !== request.current) return
       if (e instanceof ApiError && e.status === 403) {
+        setLoaded(null)
         setError('Tài khoản này không có quyền xem lịch uống thuốc này.')
       } else {
         setError('Chưa tải được lịch uống thuốc. Vui lòng thử lại.')
       }
     } finally {
-      if (id === request.current) setLoading(false)
+      if (id === request.current) { request.current = null; setLoading(false); onRefreshComplete?.() }
     }
-  }, [home, patientId, today, yesterday])
+  }, [home, patientId, today, yesterday, onRefreshComplete])
 
   useEffect(() => {
     if (!focused) return
     function refresh() {
       const time = clinicTime()
       setNow(time)
-      if (datePart(time) === today) void load()
+      if (datePart(time) === today) void load(true)
     }
     refresh()
-    const timer = setInterval(() => setNow(clinicTime()), 60000)
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') refresh()
+    }, 30000)
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') refresh()
     })
@@ -80,11 +98,11 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
       clearInterval(timer)
       subscription.remove()
     }
-  }, [focused, load, today, revision])
+  }, [focused, load, today, revision, refreshKey])
 
   async function confirm(dose: MedicationDose) {
     const time = clinicTime()
-    if (submitting.current || loading || dose.status !== 'Pending') return
+    if (submitting.current || loading || error || dose.status !== 'Pending') return
     if (datePart(dose.scheduledAt) !== datePart(time) ||
         Date.parse(dose.scheduledAt + '+07:00') > Date.parse(time + '+07:00') + confirmationLeadTimeMs) {
       setNow(time)
@@ -98,7 +116,8 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
     try {
       const saved = await confirmMedicationDose(dose.doseId)
       if (request.current === id) {
-        setDoses(rows => rows.map(row => row.doseId === saved.doseId ? saved : row))
+        setLoaded(previous => previous && previous.patientId === patientId && previous.day === today
+          ? { ...previous, doses: previous.doses.map(row => row.doseId === saved.doseId ? saved : row) } : previous)
       } else {
         setLoading(true)
         setRevision(value => value + 1)
@@ -115,27 +134,28 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
       setRevision(value => value + 1)
     } finally {
       submitting.current = false
+      if (request.current === id) request.current = null
       setSaving(null)
     }
   }
 
-  if (people.loading || (patientId !== undefined && loading)) {
+  if (people.loading || (patientId !== undefined && !data && !error)) {
     return <View style={styles.center}><ActivityIndicator color={colors.primary} /><Text style={styles.detail}>Đang tải lịch uống thuốc…</Text></View>
   }
-  if (people.error || error) {
+  if (people.error || (error && !data)) {
     return <View style={styles.center}>
       {notice && <Text style={styles.detail}>{notice}</Text>}
       <Text style={styles.name}>{people.error ? 'Chưa tải được hồ sơ.' : error}</Text>
-      <PrimaryButton label="Thử lại" onPress={people.error ? people.reload : load} />
+      <PrimaryButton label="Thử lại" onPress={people.error ? people.reload : () => void load()} />
     </View>
   }
   if (patientId === undefined) {
     return <View style={styles.center}><Text style={styles.name}>Chưa tìm thấy hồ sơ bệnh nhân.</Text></View>
   }
 
-  const schedule = doses.filter(dose => datePart(dose.scheduledAt) === today)
+  const { today: schedule, yesterdayMissed: missed, history } = partitionMedicationSchedule(
+    doses, data?.orders ?? [], today, yesterday)
   const taken = schedule.filter(dose => dose.status === 'Taken').length
-  const missed = doses.filter(dose => datePart(dose.scheduledAt) === yesterday && dose.status === 'Missed')
 
   const next = schedule.find(dose => dose.status === 'Pending')
   const visible = home ? schedule.filter(dose => dose === next) : schedule
@@ -169,7 +189,7 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
         {dose.status === 'Pending' &&
           Date.parse(dose.scheduledAt + '+07:00') <= Date.parse(now + '+07:00') + confirmationLeadTimeMs && (
           <PrimaryButton label="Xác nhận đã uống" onPress={() => confirm(dose)}
-            busy={saving === dose.doseId} disabled={saving !== null} />
+            busy={saving === dose.doseId} disabled={saving !== null || !!error} />
         )}
       </Card>
     )
@@ -179,6 +199,8 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
     return (
       <>
         {notice && <Text accessibilityLiveRegion="polite" style={styles.detail}>{notice}</Text>}
+        {!!error && <><Text accessibilityLiveRegion="polite" style={styles.detail}>{error}</Text>
+          <PrimaryButton label="Thử lại" onPress={() => void load()} /></>}
         {cards}
         <Card style={styles.card}>
           <View style={styles.row}>
@@ -218,12 +240,13 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={load} enabled={saving === null} />}>
+      refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={() => void load()} enabled={saving === null} />}>
       <View style={styles.row}>
         <Text style={styles.name}>Hôm nay, {weekdays[isoWeekday(today)]}{'\n'}{today.split('-').reverse().join('/')}</Text>
         {schedule.length > 0 && <Text style={[styles.badge, styles.taken]}>{taken}/{schedule.length} liều</Text>}
       </View>
       {notice && <Text accessibilityLiveRegion="polite" style={styles.detail}>{notice}</Text>}
+      {!!error && <Text accessibilityLiveRegion="polite" style={styles.detail}>{error} Kéo xuống để cập nhật.</Text>}
       {schedule.length === 0 && <Card><Text style={styles.name}>Hôm nay không có lịch uống thuốc.</Text></Card>}
       {cards}
       {missed.length > 0 && (
@@ -241,6 +264,34 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
           <Text style={styles.detail}>Hãy bấm xác nhận ngay khi uống để người thân và bác sĩ nắm được.</Text>
         </Card>
       )}
+      {history.length > 0 && <Card style={styles.card}>
+        <Pressable style={styles.row} accessibilityRole="button" accessibilityState={{ expanded: historyOpen }}
+          onPress={() => setHistoryOpen(value => !value)}>
+          <Text style={styles.name}>Lịch sử uống thuốc</Text>
+          <MaterialCommunityIcons name={historyOpen ? 'chevron-up' : 'chevron-down'} size={22} color={colors.textMuted} />
+        </Pressable>
+        {historyOpen && <>
+          <Text style={styles.summary}>Liều đã uống và bỏ lỡ của các đơn không còn đang dùng.</Text>
+          {[today, yesterday].map(day => {
+            const rows = history.filter(row => datePart(row.dose.scheduledAt) === day)
+            if (rows.length === 0) return null
+            return <View key={day} style={styles.card}>
+              <Text style={styles.name}>{day === today ? 'Hôm nay' : 'Hôm qua'} · {day.split('-').reverse().join('/')}</Text>
+              {rows.map(({ dose, courseLabel }) => <View key={dose.doseId} style={styles.historyDose}>
+                <View style={styles.row}>
+                  <Text style={styles.time}>{timePart(dose.scheduledAt)}</Text>
+                  <Text style={[styles.badge, dose.status === 'Taken' ? styles.taken : styles.missed]}>
+                    {dose.status === 'Taken' ? 'Đã uống' : 'Quên uống'}</Text>
+                </View>
+                {!!dose.viName?.trim() && <Text style={styles.name}>{dose.viName.trim()}</Text>}
+                <Text style={styles.detail}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
+                <Text style={styles.summary}>{[dose.dosage, dose.unit].filter(Boolean).join(' ')}</Text>
+                <Text style={styles.summary}>{dose.prescriptionId != null ? `Đơn #${dose.prescriptionId} · ` : ''}{courseLabel}</Text>
+              </View>)}
+            </View>
+          })}
+        </>}
+      </Card>}
       <Pressable style={styles.link} accessibilityRole="button" onPress={() => navigation.navigate('Prescriptions', { patientId })}>
         <Text style={styles.linkText}>Xem đơn thuốc và tuân thủ</Text>
       </Pressable>
@@ -249,6 +300,7 @@ export function MedicationSchedule({ home = false, people }: { home?: boolean, p
 }
 
 const styles = StyleSheet.create({
+  historyDose: { gap: 6, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 },
   nextTime: { color: '#465775', fontSize: 15, fontWeight: '600' },
   nextName: { color: colors.text, fontSize: 19, fontWeight: '700' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },

@@ -2,7 +2,7 @@ import { HOME_TITLE, weekdayLong } from '../i18n/labels'
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { fetchAppointments } from '../api/common/appointments';
 import { fetchProfile } from '../api/common/profile';
@@ -60,6 +60,9 @@ export default function ElderlyHomeScreen({ navigation }: any) {
   const { data: watch, error: watchError } = usePolling(fetchDashboard, 5000);
   const [gender, setGender] = useState<Gender | null>(null);
   const [next, setNext] = useState<Appointment | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [medicationRefreshKey, setMedicationRefreshKey] = useState(0);
+  const onMedicationRefreshed = useCallback(() => setRefreshing(false), []);
 
   useEffect(() => {
     fetchProfile()
@@ -117,9 +120,13 @@ export default function ElderlyHomeScreen({ navigation }: any) {
         </View>
       </SafeAreaView>
 
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+          setRefreshing(true);
+          setMedicationRefreshKey(value => value + 1);
+        }} />}>
         {/* Today's medicines (mock-up ND_TrangChu); vitals live on the Health screen, reached from the tiles. */}
-        <MedicationSchedule home people={people} />
+        <MedicationSchedule home people={people} refreshKey={medicationRefreshKey} onRefreshComplete={onMedicationRefreshed} />
 
         <View style={styles.sectionHead}>
           <Text style={styles.sectionTitle}>Lịch khám sắp tới</Text>
