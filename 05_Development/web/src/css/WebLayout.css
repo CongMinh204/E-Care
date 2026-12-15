@@ -117,6 +117,60 @@
   color: #b8c6e0;
 }
 
+.layout-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  padding: 14px 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* One colour per role, so it is clear at a glance which kind of account is signed in. */
+.layout-profile.doctor { --role: #1d9e75; --role-hover: #188a66; --role-text: #0f6e56; --role-soft: #e1f5ee; }
+.layout-profile.staff { --role: #1f5fd6; --role-hover: #1a52b9; --role-text: #174cb0; --role-soft: #e6f1fb; }
+.layout-profile.administrator { --role: #534ab7; --role-hover: #463ea0; --role-text: #3c3489; --role-soft: #eeedfe; }
+
+.layout-profile { background: var(--role); }
+.layout-profile:hover { background: var(--role-hover); }
+
+.layout-profile-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--role-text);
+  font-weight: 700;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.layout-profile-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.layout-profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.layout-profile-detail {
+  font-size: 12px;
+  color: var(--role-soft);
+}
+
 .layout-logout {
   display: flex;
   align-items: center;
@@ -185,6 +239,23 @@
   align-items: center;
   gap: 10px;
 }
+
+.layout-header-title { flex: 1; }
+.layout-back {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.layout-back:hover { background: var(--color-bg); }
+.layout-eyebrow { font-size: 13px; color: var(--color-muted); }
 
 .layout-search {
   display: flex;

@@ -2,7 +2,7 @@
 // The address comes from EXPO_PUBLIC_API_URL (see .env.example). On a real phone use the
 // computer's LAN address (for example http://192.168.1.10:8080), not localhost.
 
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://172.20.10.4:8080').replace(/\/$/, '')
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080').replace(/\/$/, '')
 
 /** Shared response envelope of the back end. */
 interface ApiResponse<T> {
@@ -18,12 +18,14 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fieldErrors?: Record<string, string>
+  readonly payload?: unknown
 
-  constructor(status: number, code: string, fieldErrors?: Record<string, string>) {
+  constructor(status: number, code: string, fieldErrors?: Record<string, string>, payload?: unknown) {
     super(code)
     this.status = status
     this.code = code
     this.fieldErrors = fieldErrors
+    this.payload = payload
   }
 }
 
@@ -39,6 +41,16 @@ let unauthorizedHandler: (() => void) | null = null
 /** Called when a logged-in request gets 401 (token expired or account locked). */
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler
+}
+
+/** Full address of an API path, for downloads that do not go through fetch (for example a PDF file). */
+export function apiUrl(path: string): string {
+  return API_URL + path
+}
+
+/** The Authorization header of the logged-in user, for such downloads. */
+export function authHeaders(): Record<string, string> {
+  return currentToken ? { Authorization: `Bearer ${currentToken}` } : {}
 }
 
 interface RequestOptions {
@@ -70,14 +82,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (response.status === 401 && useAuth) unauthorizedHandler?.()
     let code = 'UNKNOWN_ERROR'
     let fieldErrors: Record<string, string> | undefined
+    let payload: unknown
     try {
-      const body = (await response.json()) as Partial<ApiResponse<never>>
+      const body = (await response.json()) as Partial<ApiResponse<unknown>>
       if (body.code) code = body.code
       fieldErrors = body.fieldErrors
+      payload = body.payload
     } catch {
       // body is not JSON
     }
-    throw new ApiError(response.status, code, fieldErrors)
+    throw new ApiError(response.status, code, fieldErrors, payload)
   }
 
   if (response.status === 204) return undefined as T

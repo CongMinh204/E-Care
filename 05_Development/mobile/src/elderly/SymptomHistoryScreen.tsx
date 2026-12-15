@@ -6,7 +6,6 @@ import { fetchSymptomReports, type SymptomReport } from '../api/elderly/symptomR
 import { usePolling } from '../components/usePolling';
 import { C } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
-import ScreenHeader from '../components/ScreenHeader';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -78,7 +77,6 @@ export default function SymptomHistoryScreen({ navigation }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScreenHeader title="Triệu chứng và phản hồi" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <TouchableOpacity onPress={() => navigation.navigate('SymptomReport')} activeOpacity={0.85}
           style={{ backgroundColor: C.blue, borderRadius: 14, padding: 18, flexDirection: 'row',

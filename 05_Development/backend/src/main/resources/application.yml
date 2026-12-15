@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: "optional:file:./.env[.properties]"
   application:
     name: ecare-backend
   autoconfigure:
@@ -38,9 +40,17 @@ spring:
     locations: classpath:db/migration
 
 ecare:
+  jitsi:
+    base-url: ${ECARE_JITSI_BASE_URL:https://meet.jit.si}
   mail:
     # Sender address shown in the email (for Gmail it must be the same as the username).
     from: ${ECARE_MAIL_FROM:}
+  sms:
+    # TextBee.dev Android SMS gateway for Elderly OTP (UC-03).
+    # Leave ECARE_TEXTBEE_API_KEY / ECARE_TEXTBEE_DEVICE_ID empty in dev to log the code instead.
+    textbee-base-url: ${ECARE_TEXTBEE_BASE_URL:https://api.textbee.dev/api/v1}
+    textbee-api-key: ${ECARE_TEXTBEE_API_KEY:}
+    textbee-device-id: ${ECARE_TEXTBEE_DEVICE_ID:}
   jwt:
     # ECARE_JWT_SECRET: at least 32 characters. If it is empty, a random key is made at every start
     # (everyone must log in again after a restart). Never write the real secret in this file.
@@ -54,8 +64,8 @@ ecare:
     baud: 115200
     device-uid: ${ECARE_SERIAL_DEVICE_UID:WATCH-COM6-01}
   cors:
-    # Web apps allowed to call the API (comma separated). Default: the Vite dev server.
-    allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173}
+    # Web apps allowed to call the API (comma separated). Default: the Vite dev server and Expo web (mobile).
+    allowed-origins: ${ECARE_CORS_ORIGINS:http://localhost:5173,http://localhost:8081}
 
 management:
   endpoints:

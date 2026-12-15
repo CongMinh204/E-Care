@@ -2,7 +2,7 @@ import type { Role } from '../../types/auth'
 import type { AccountDetail, AccountInput, AccountSummary, CreatedAccount } from '../../types/account'
 import { apiRequest } from '../client'
 
-/** The Administrator manages Staff accounts (UC-06); Staff manage Doctor, Nurse and Caregiver accounts (UC-64). */
+/** The Administrator manages Staff accounts (UC-06); Staff manage Doctor and Caregiver accounts (UC-64). */
 function base(role: Role): string {
   return role === 'ADMINISTRATOR' ? '/api/v1/admin/accounts' : '/api/v1/staff/accounts'
 }

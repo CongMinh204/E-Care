@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../api/client'
 import { fetchDoctorWeek, fetchDoctors, saveDoctorWeek } from '../api/staff/doctorSchedules'
-import { normalizeSearch, useHeaderSearch } from '../app/header-search'
 import { Icon } from '../components/Icon'
 import { WeekNav } from '../components/WeekNav'
 import { WeekScheduleGrid } from '../components/WeekScheduleGrid'
-import { appointmentCounts, cellKey, mondayOf, toIsoDate, weekRangeLabel } from '../components/week'
-import { errorKey, useI18n } from '../i18n/context'
+import { addDays, appointmentCounts, cellKey, mondayOf, toIsoDate, weekRangeLabel } from '../components/week'
+import { errorKey } from '../i18n/errors'
 import type { DoctorOption, ShiftInput, ShiftType, WeekSchedule } from '../types/workSchedule'
 
 function workingCells(week: WeekSchedule): Set<string> {
@@ -47,8 +46,6 @@ interface Loaded {
 
 /** UC-23 Manage Doctor Working Schedule (mock-up ST_LichBacSi): Staff enter a doctor's shifts week by week. */
 export function DoctorSchedulePage() {
-  const { t } = useI18n()
-  const { query } = useHeaderSearch()
   const [doctorList, setDoctorList] = useState<DoctorList | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [monday, setMonday] = useState(() => mondayOf(new Date()))
@@ -56,26 +53,21 @@ export function DoctorSchedulePage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [savedMessage, setSavedMessage] = useState(false)
+  const [copying, setCopying] = useState(false)
+  // Result of the last "Copy last week": number of shifts added (0 = nothing new to copy).
+  const [copied, setCopied] = useState<number | null>(null)
 
   const doctors = useMemo(() => doctorList?.doctors ?? [], [doctorList])
-  // The header search filters the doctor list by name or specialty.
-  const matches = useMemo(() => {
-    const q = normalizeSearch(query)
-    if (!q) return doctors
-    return doctors.filter((d) => normalizeSearch(`${d.fullName} ${d.specialty}`).includes(q))
-  }, [doctors, query])
-  // The search only filters the drop-down list; the selected doctor changes only when the user picks one.
   const doctorId = selectedId ?? doctors[0]?.userId ?? null
-  // The selected doctor stays in the list even when the search no longer matches it.
-  const options = matches.some((d) => d.userId === doctorId)
-    ? matches
-    : [...doctors.filter((d) => d.userId === doctorId), ...matches]
   const week = toIsoDate(monday)
   const key = `${doctorId}|${week}`
   const current = loaded?.key === key ? loaded : null
   const loading = doctorList === null || (doctorId !== null && current === null)
   const dirty = current !== null && !sameCells(current.saved, current.working)
-  const busy = loading || saving
+  const busy = loading || saving || copying
+  const today = toIsoDate(new Date())
+  // Whole week before today: read-only.
+  const pastWeek = toIsoDate(addDays(monday, 6)) < today
 
   // Doctor list, once.
   useEffect(() => {
@@ -97,6 +89,7 @@ export function DoctorSchedulePage() {
     if (doctorId === null) return
     let cancelled = false
     const loadKey = `${doctorId}|${week}`
+
     fetchDoctorWeek(doctorId, week)
       .then((data) => {
         const cells = workingCells(data)
@@ -114,17 +107,48 @@ export function DoctorSchedulePage() {
   }, [doctorId, week])
 
   /** Changing doctor or week drops unsaved changes, after asking. */
-  const confirmLeave = () => !dirty || window.confirm(t('schedule.staff.discardConfirm'))
+  const confirmLeave = () => !dirty || window.confirm('Bạn có thay đổi chưa lưu. Bỏ các thay đổi này?')
 
   const leaveTo = (change: () => void) => {
     if (!confirmLeave()) return
     setSaveError(null)
     setSavedMessage(false)
+    setCopied(null)
     change()
+  }
+
+  /**
+   * Copies the shifts of the previous week into this week (same weekday and shift). Shifts already in this
+   * week stay; days already past are left as they are. Nothing is saved until Staff press Save.
+   */
+  const copyLastWeek = async () => {
+    if (doctorId === null || current === null) return
+    setCopying(true)
+    setSaveError(null)
+    setSavedMessage(false)
+    setCopied(null)
+    try {
+      const previous = await fetchDoctorWeek(doctorId, toIsoDate(addDays(monday, -7)))
+      const cells = previous.shifts
+        .map((shift) => cellKey(toIsoDate(addDays(new Date(`${shift.workDate}T00:00:00`), 7)), shift.shiftType))
+        .filter((cell) => cell.slice(0, 10) >= today)
+      // Counted here, not inside the state updater (React may run the updater later).
+      const added = cells.filter((cell) => !current.working.has(cell))
+      setLoaded((prev) => {
+        if (!prev || prev.key !== key) return prev
+        return { ...prev, working: new Set([...prev.working, ...added]) }
+      })
+      setCopied(added.length)
+    } catch (err) {
+      setSaveError(codeOf(err))
+    } finally {
+      setCopying(false)
+    }
   }
 
   const toggle = (cell: string) => {
     setSavedMessage(false)
+    setCopied(null)
     setLoaded((prev) => {
       if (!prev) return prev
       const working = new Set(prev.working)
@@ -136,6 +160,7 @@ export function DoctorSchedulePage() {
 
   const handleCancel = () => {
     setSaveError(null)
+    setCopied(null)
     setLoaded((prev) => (prev ? { ...prev, working: new Set(prev.saved) } : prev))
   }
 
@@ -148,6 +173,7 @@ export function DoctorSchedulePage() {
       const cells = workingCells(data)
       setLoaded({ key, saved: cells, working: new Set(cells), appointments: appointmentCounts(data.shifts), error: null })
       setSavedMessage(true)
+      setCopied(null)
     } catch (err) {
       setSaveError(codeOf(err))
     } finally {
@@ -159,9 +185,9 @@ export function DoctorSchedulePage() {
 
   let body
   if (loading) {
-    body = <div className="schedule-loading">{t('common.loading')}</div>
+    body = <div className="schedule-loading">Đang tải…</div>
   } else if (doctors.length === 0 && !doctorList?.error) {
-    body = <div className="schedule-loading">{t('schedule.staff.noDoctors')}</div>
+    body = <div className="schedule-loading">Chưa có bác sĩ nào đang hoạt động.</div>
   } else if (current && !current.error) {
     body = (
       <WeekScheduleGrid
@@ -170,6 +196,7 @@ export function DoctorSchedulePage() {
         appointments={current.appointments}
         onToggle={toggle}
         disabled={saving}
+        today={today}
       />
     )
   }
@@ -179,21 +206,21 @@ export function DoctorSchedulePage() {
       <div className="card">
         <div className="schedule-toolbar">
           <div>
-            <div className="schedule-week-label">{t('schedule.staff.weekly')}</div>
+            <div className="schedule-week-label">Lịch làm việc theo tuần</div>
             <div className="layout-subtitle">
-              {t('schedule.week')} {weekRangeLabel(monday)}
+              Tuần {weekRangeLabel(monday)}
             </div>
           </div>
           <label className="schedule-doctor">
-            {t('schedule.staff.doctor')}
+            Bác sĩ
             <select
               value={doctorId ?? ''}
               disabled={busy || doctors.length === 0}
               onChange={(e) => leaveTo(() => setSelectedId(Number(e.target.value)))}
             >
-              {options.map((doctor) => (
+              {doctors.map((doctor) => (
                 <option key={doctor.userId} value={doctor.userId}>
-                  {t('role.doctorPrefix')} {doctor.fullName}
+                  BS. {doctor.fullName}
                 </option>
               ))}
             </select>
@@ -202,27 +229,41 @@ export function DoctorSchedulePage() {
 
         <div className="schedule-toolbar">
           <WeekNav monday={monday} disabled={busy} onChange={(next) => leaveTo(() => setMonday(next))} />
+          <button
+            type="button"
+            className="btn-outline"
+            disabled={busy || pastWeek || doctorId === null || current === null || current.error !== null}
+            title="Thêm các ca của tuần trước vào tuần này (cùng thứ, cùng ca). Ca đang có được giữ nguyên; ngày đã qua không đổi."
+            onClick={copyLastWeek}
+          >
+            {copying ? 'Đang tải…' : 'Sao chép tuần trước'}
+          </button>
         </div>
 
-        {query.trim() !== '' && matches.length === 0 && doctors.length > 0 && (
-          <div className="schedule-message">{t('schedule.staff.noMatch')}</div>
-        )}
         {body}
 
-        {error && <div className="schedule-message error">{t(errorKey(error))}</div>}
-        {savedMessage && <div className="schedule-message success">{t('schedule.staff.saved')}</div>}
+        {error && <div className="schedule-message error">{errorKey(error)}</div>}
+        {pastWeek && <div className="schedule-message">Tuần này đã qua nên chỉ xem, không sửa được.</div>}
+        {savedMessage && <div className="schedule-message success">Đã lưu lịch làm việc.</div>}
+        {copied !== null && (
+          <div className={copied > 0 ? 'schedule-message success' : 'schedule-message'}>
+            {copied > 0
+              ? `Đã thêm ${String(copied)} ca từ tuần trước. Kiểm tra lại rồi bấm "Lưu lịch".`
+              : 'Không có ca mới để thêm: tuần trước trống hoặc tuần này đã có đủ các ca đó.'}
+          </div>
+        )}
 
         <div className="schedule-actions">
           <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={handleSave}>
             <Icon name="check" size={16} />
-            {saving ? t('schedule.staff.saving') : t('schedule.staff.save')}
+            {saving ? 'Đang lưu…' : 'Lưu lịch'}
           </button>
           <button type="button" className="btn-outline" disabled={busy || !dirty} onClick={handleCancel}>
-            {t('schedule.staff.cancel')}
+            Hủy
           </button>
         </div>
       </div>
-      <div className="schedule-note">{t('schedule.staff.note')}</div>
+      <div className="schedule-note">Nhân viên nhập lịch. Khung giờ trống tự hiển thị cho người cao tuổi và người nhà khi đặt lịch khám.</div>
     </>
   )
 }

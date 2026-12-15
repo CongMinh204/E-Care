@@ -1,9 +1,16 @@
+import type { Appointment } from '../types/appointment'
+
 // Route names and parameters shared by the role navigators.
 // The appointment screens are used by both the elderly user and family members.
 
 export type AppointmentRoutes = {
   Appointments: { patientId?: number } | undefined
   BookAppointment: { patientId?: number } | undefined
+  /**
+   * One appointment opened from the list; patientName is shown at the top. visits: the patient's completed
+   * visits, newest first, to move to the previous or next result.
+   */
+  AppointmentDetail: { appointment: Appointment; patientName?: string; visits?: Appointment[] }
 }
 
 // Screens of a visitor who is not logged in (login, forgot password, registration).

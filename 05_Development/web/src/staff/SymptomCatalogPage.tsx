@@ -1,12 +1,11 @@
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { staffApi } from '../api/staff/staffApi';
-import type { SymptomItem } from '../api/staff/staffApi';
+import { createSymptom, listSymptomCatalog, updateSymptom } from '../api/staff/symptomCatalog';
+import type { SymptomCatalogItem as SymptomItem } from '../api/staff/symptomCatalog';
 import { Chip, IconCheck, IconPlus, IconSearch } from './StaffUi';
 
 export default function SymptomCatalogPage() {
-  const { t } = useI18n()
   const [list, setList] = useState<SymptomItem[]>([]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SymptomItem | null>(null);
@@ -17,11 +16,11 @@ export default function SymptomCatalogPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const reload = () => staffApi.listSymptoms().then(setList);
+  const reload = () => listSymptomCatalog().then(setList).catch(err => setMsg({ ok: false, text: errorMessage(err) }));
 
   useEffect(() => {
     let alive = true;
-    staffApi.listSymptoms().then(d => { if (alive) setList(d); });
+    listSymptomCatalog().then(d => { if (alive) setList(d); }).catch(err => { if (alive) setMsg({ ok: false, text: errorMessage(err) }); });
     return () => { alive = false; };
   }, []);
 
@@ -35,7 +34,7 @@ export default function SymptomCatalogPage() {
     nameRef.current?.focus();
   };
   const startEdit = (s: SymptomItem) => {
-    setEditing(s); setName(s.name); setInstant(s.instantAlert); setActive(s.active); setMsg(null);
+    setEditing(s); setName(s.name); setInstant(s.isDangerous); setActive(s.isActive); setMsg(null);
     nameRef.current?.focus();
   };
 
@@ -43,12 +42,14 @@ export default function SymptomCatalogPage() {
     e.preventDefault();
     setSaving(true); setMsg(null);
     try {
-      await staffApi.saveSymptom({ id: editing?.id, name, instantAlert: instant, active });
+      const input = { name, isDangerous: instant, isActive: active };
+      if (editing) await updateSymptom(editing.id, input);
+      else await createSymptom(input);
       await reload();
       setMsg({ ok: true, text: editing ? 'Đã cập nhật triệu chứng.' : 'Đã thêm triệu chứng.' });
       setEditing(null); setName(''); setInstant(false); setActive(true);
     } catch (err) {
-      setMsg({ ok: false, text: errorMessage(t, err) });
+      setMsg({ ok: false, text: errorMessage(err) });
     } finally {
       setSaving(false);
     }
@@ -56,7 +57,6 @@ export default function SymptomCatalogPage() {
 
   return (
     <div className="st-page">
-      <div className="st-sample">Dữ liệu mẫu: chức năng này chưa có API, thay đổi sẽ mất khi tải lại trang.</div>
       <div className="st-toolbar">
         <label className="st-search">
           <IconSearch />
@@ -78,9 +78,9 @@ export default function SymptomCatalogPage() {
                 <tr key={s.id}>
                   <td>{s.code}</td>
                   <td>{s.name}</td>
-                  <td>{s.instantAlert ? 'Có' : 'Không'}</td>
+                  <td>{s.isDangerous ? 'Có' : 'Không'}</td>
                   <td>
-                    <Chip tone={s.active ? 'green' : 'grey'}>{s.active ? 'Đang dùng' : 'Ngừng dùng'}</Chip>
+                    <Chip tone={s.isActive ? 'green' : 'grey'}>{s.isActive ? 'Đang dùng' : 'Ngừng dùng'}</Chip>
                   </td>
                   <td><button type="button" className="st-link" onClick={() => startEdit(s)}>Sửa</button></td>
                 </tr>

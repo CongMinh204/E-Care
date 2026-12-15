@@ -45,7 +45,8 @@ public class RegistrationService {
         User user = transactionTemplate.execute(status -> createAccount(request));
         auditLogService.record(user.getUserId(), AuditLogService.ACCOUNT_REGISTER, TARGET_USER,
                 user.getUserId().longValue(), "Registered " + user.getRole().getDbValue() + " account", ipAddress);
-        return UserInfoResponse.from(user);
+        return UserInfoResponse.from(user, user.getRole() == UserRole.ELDERLY
+                ? request.gender().getDbValue() : null);
     }
 
     private User createAccount(RegisterRequest request) {

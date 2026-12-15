@@ -13,13 +13,6 @@ export interface AccountSummary {
   status: AccountStatus
 }
 
-export interface NurseDetails {
-  licenseNumber: string
-  qualification: string
-  specialty: string
-  yearsOfExperience: number
-}
-
 export interface CaregiverDetails {
   skills: string | null
   certifications: string | null
@@ -31,7 +24,6 @@ export interface AccountDetail {
   account: AccountSummary
   doctor: DoctorDetails | null
   staff: StaffDetails | null
-  nurse: NurseDetails | null
   caregiver: CaregiverDetails | null
 }
 

@@ -1,13 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { useI18n } from '../i18n/context'
 import { colors } from './theme'
 
 /** Placeholder for screens that are not built yet. */
 export function ComingSoonScreen() {
-  const { t } = useI18n()
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>{t('common.comingSoon')}</Text>
+      <Text style={styles.text}>Màn hình đang được phát triển</Text>
     </View>
   )
 }

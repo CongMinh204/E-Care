@@ -1,5 +1,3 @@
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import { SHIFT_TYPES, type ShiftType } from '../types/workSchedule'
 import { cellKey, toIsoDate, weekDays } from './week'
 import '../css/WeekScheduleGrid.css'
@@ -10,19 +8,19 @@ const SHIFT_HOURS: Record<ShiftType, string> = {
   Afternoon: '13:00 - 17:00',
 }
 
-const DAY_KEYS: MessageKey[] = [
-  'schedule.day.mon',
-  'schedule.day.tue',
-  'schedule.day.wed',
-  'schedule.day.thu',
-  'schedule.day.fri',
-  'schedule.day.sat',
-  'schedule.day.sun',
+const DAY_KEYS: string[] = [
+  'Thứ 2',
+  'Thứ 3',
+  'Thứ 4',
+  'Thứ 5',
+  'Thứ 6',
+  'Thứ 7',
+  'CN',
 ]
 
-const SHIFT_KEYS: Record<ShiftType, MessageKey> = {
-  Morning: 'schedule.shift.Morning',
-  Afternoon: 'schedule.shift.Afternoon',
+const SHIFT_KEYS: Record<ShiftType, string> = {
+  Morning: 'Ca sáng',
+  Afternoon: 'Ca chiều',
 }
 
 interface WeekScheduleGridProps {
@@ -34,41 +32,50 @@ interface WeekScheduleGridProps {
   /** Given: cells are buttons that switch between working and day off. */
   onToggle?: (key: string) => void
   disabled?: boolean
+  /** yyyy-MM-dd; days before it are history and cannot be changed (shown as past). */
+  today?: string
+}
+
+/** "15/12" of a date. */
+function dayMonth(date: Date): string {
+  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
 /** Grid of one week: rows Morning / Afternoon, columns Monday ... Sunday. */
-export function WeekScheduleGrid({ monday, working, appointments, onToggle, disabled }: WeekScheduleGridProps) {
-  const { t } = useI18n()
+export function WeekScheduleGrid({ monday, working, appointments, onToggle, disabled, today }: WeekScheduleGridProps) {
   const days = weekDays(monday)
 
   return (
     <div className="week-grid" role="table">
       <div className="week-grid-row" role="row">
         <div className="week-grid-corner" role="columnheader" />
-        {DAY_KEYS.map((key) => (
+        {DAY_KEYS.map((key, i) => (
           <div key={key} className="week-grid-day" role="columnheader">
-            {t(key)}
+            {key}
+            <span className="week-grid-date">{dayMonth(days[i])}</span>
           </div>
         ))}
       </div>
       {SHIFT_TYPES.map((shift) => (
         <div key={shift} className="week-grid-row" role="row">
           <div className="week-grid-shift" role="rowheader">
-            {t(SHIFT_KEYS[shift])}
+            {SHIFT_KEYS[shift]}
           </div>
           {days.map((day) => {
             const key = cellKey(toIsoDate(day), shift)
             const isWorking = working.has(key)
             const booked = appointments?.get(key) ?? 0
+            const past = today !== undefined && toIsoDate(day) < today
             const locked = isWorking && booked > 0
             const className =
-              `week-grid-cell${isWorking ? ' working' : ''}${onToggle ? ' editable' : ''}${locked ? ' locked' : ''}`
+              `week-grid-cell${isWorking ? ' working' : ''}${onToggle && !past ? ' editable' : ''}` +
+              `${locked ? ' locked' : ''}${past ? ' past' : ''}`
             const content = (
               <>
-                <span>{isWorking ? SHIFT_HOURS[shift] : t('schedule.dayOff')}</span>
+                <span>{isWorking ? SHIFT_HOURS[shift] : 'Nghỉ'}</span>
                 {locked && (
                   <span className="week-grid-booked">
-                    {booked} {t('schedule.appointments')}
+                    {booked} lịch hẹn
                   </span>
                 )}
               </>
@@ -80,8 +87,10 @@ export function WeekScheduleGrid({ monday, working, appointments, onToggle, disa
                     type="button"
                     className={className}
                     aria-pressed={isWorking}
-                    disabled={disabled || locked}
-                    title={locked ? t('schedule.staff.lockedHint') : undefined}
+                    disabled={disabled || locked || past}
+                    title={
+                      past ? 'Ngày đã qua, không sửa được lịch.' : locked ? 'Ca này đã có lịch hẹn nên không bỏ được. Hãy hủy hoặc dời lịch hẹn trước.' : undefined
+                    }
                     onClick={() => onToggle(key)}
                   >
                     {content}

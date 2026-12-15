@@ -14,7 +14,6 @@ import com.ecare.backend.entity.FamilyLink;
 import com.ecare.backend.entity.FamilyMember;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.MedicationDose;
-import com.ecare.backend.entity.NursingCareOrder;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.Prescription;
 import com.ecare.backend.entity.PrescriptionItem;
@@ -26,6 +25,7 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.service.CarePlanService;
 import com.ecare.backend.service.AuditLogService;
+import com.ecare.backend.service.AuditPatientResolver;
 import com.ecare.backend.service.CurrentActor;
 import com.ecare.backend.service.MedicalRecordService;
 import com.ecare.backend.service.PatientAccessService;
@@ -34,7 +34,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -48,6 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,13 +65,14 @@ import static org.assertj.core.api.Assertions.tuple;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PatientAccessService.class, PatientService.class, CarePlanService.class,
-        MedicalRecordService.class, AuditLogService.class})
+        MedicalRecordService.class, AuditLogService.class, AuditPatientResolver.class})
 class ClinicalJpaQueriesTest {
 
     @Autowired private TestEntityManager entityManager;
     @Autowired private DoctorRepository doctorRepository;
     @Autowired private FamilyLinkRepository familyLinkRepository;
     @Autowired private AppointmentRepository appointmentRepository;
+    @Autowired private MedicationDoseRepository medicationDoseRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientAccessService patientAccessService;
     @Autowired private PatientService patientService;
@@ -122,10 +123,10 @@ class ClinicalJpaQueriesTest {
 
         CurrentActor actor = actor(family.getUser(), "Family Member");
         if (allowed) {
-            assertThatCode(() -> patientAccessService.requireCanViewPatient(actor, patient))
+            assertThatCode(() -> patientAccessService.requireCanViewPatientProfile(actor, patient))
                     .doesNotThrowAnyException();
         } else {
-            assertForbidden(() -> patientAccessService.requireCanViewPatient(actor, patient));
+            assertForbidden(() -> patientAccessService.requireCanViewPatientProfile(actor, patient));
         }
     }
 
@@ -136,6 +137,7 @@ class ClinicalJpaQueriesTest {
         Patient otherPatient = patient(doctor, "P002");
         Appointment older = appointment(patient, doctor, LocalDateTime.of(2026, 12, 1, 9, 0));
         older.setStatus("Completed");
+        older.setCheckInTime(LocalDateTime.of(2026, 12, 1, 8, 25));
         older.setFindings("Stable");
         older.setConclusion("Continue treatment");
         older.setSuggestedReexamDate(LocalDate.of(2027, 1, 1));
@@ -148,11 +150,16 @@ class ClinicalJpaQueriesTest {
         assertThat(appointmentRepository.findRecentAppointments(patient.getPatientId())).containsExactly(
                 new AppointmentSummaryDto(newer.getAppointmentId(), doctor.getDoctorId(), "Bác sĩ Bình",
                         LocalDateTime.of(2026, 12, 8, 9, 0), LocalDateTime.of(2026, 12, 8, 9, 30),
-                        "Cancelled", null, null, null),
+                        "Cancelled", null, null, null, null),
                 new AppointmentSummaryDto(older.getAppointmentId(), doctor.getDoctorId(), "Bác sĩ Bình",
                         LocalDateTime.of(2026, 12, 1, 9, 0), LocalDateTime.of(2026, 12, 1, 9, 30),
-                        "Completed", "Stable", "Continue treatment", LocalDate.of(2027, 1, 1)));
+                        "Completed", "Stable", "Continue treatment", LocalDate.of(2027, 1, 1),
+                        LocalDateTime.of(2026, 12, 1, 8, 25)));
         assertThat(appointmentRepository.findRecentAppointments(-1)).isEmpty();
+        assertThat(appointmentRepository.findRecentAppointments(patient.getPatientId()))
+                .element(1)
+                .extracting(appointment -> appointment.checkInTime())
+                .isEqualTo(LocalDateTime.of(2026, 12, 1, 8, 25));
     }
 
     @Test
@@ -191,13 +198,13 @@ class ClinicalJpaQueriesTest {
         User unrelated = user("Other elderly", UserRole.ELDERLY);
         User staff = user("Staff", UserRole.STAFF);
 
-        assertThatCode(() -> patientAccessService.requireCanViewPatient(actor(staff, "Staff"), patient))
+        assertThatCode(() -> patientAccessService.requireCanViewPatientProfile(actor(staff, "Staff"), patient))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> patientAccessService.requireCanViewPatient(actor(elderly, "Elderly"), patient))
+        assertThatCode(() -> patientAccessService.requireCanViewPatientProfile(actor(elderly, "Elderly"), patient))
                 .doesNotThrowAnyException();
         assertThat(patientAccessService.requireResponsibleDoctor(actor(doctor.getUser(), "Doctor"), patient))
                 .isEqualTo(doctor.getDoctorId());
-        assertForbidden(() -> patientAccessService.requireCanViewPatient(actor(unrelated, "Elderly"), patient));
+        assertForbidden(() -> patientAccessService.requireCanViewPatientProfile(actor(unrelated, "Elderly"), patient));
         assertForbidden(() -> patientAccessService.requireResponsibleDoctor(actor(staff, "Staff"), patient));
         assertForbidden(() -> patientAccessService.requireResponsibleDoctor(
                 actor(otherDoctor.getUser(), "Doctor"), patient));
@@ -418,45 +425,135 @@ class ClinicalJpaQueriesTest {
         assertThat(reloadedPrescription.getDiagnosis()).isEqualTo("Tăng huyết áp");
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void vitalReadingKeepsOptionalNursingCareOrderAfterReload(boolean linkedToCareOrder) {
-        Doctor doctor = doctor("Test Doctor");
-        Patient patient = patient(doctor, "P001");
-        LocalDateTime measuredAt = LocalDateTime.of(2026, 12, 8, 9, 5);
-        NursingCareOrder order = null;
-        if (linkedToCareOrder) {
-            order = new NursingCareOrder();
-            order.setPatient(patient);
-            order.setDoctor(doctor);
-            order.setOrderTitle("Measure vital signs");
-            order.setOrderType("Monitoring");
-            order.setScheduledStart(measuredAt.minusMinutes(5));
-            order.setScheduledEnd(measuredAt.plusMinutes(25));
-            order.setRequiresVitals(true);
-            order.setRequiresMedAdmin(false);
-            order.setStatus("Open");
-            entityManager.persist(order);
-        }
-        VitalReading reading = new VitalReading();
-        reading.setPatient(patient);
-        reading.setNursingCareOrder(order);
-        reading.setHeartRate(80);
-        reading.setIsSimulated(false);
-        reading.setMeasuredAt(measuredAt);
-        entityManager.persistAndFlush(reading);
+    @Test
+    void latestSavedVitalsUseMeasurementTimeThenIdAndNeverAnotherPatient() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V001");
+        Patient otherPatient = patient(doctor, "V002");
+        LocalDateTime latestTime = LocalDateTime.of(2026, 12, 3, 8, 25);
+        savedVitals(patient, latestTime, 80, "97");
+        savedVitals(patient, latestTime, 85, "96.50");
+        savedVitals(patient, latestTime.minusDays(1), 70, "98");
+        savedVitals(otherPatient, latestTime.plusDays(2), 110, "90");
+        savedVitals(patient, latestTime.plusDays(3), null, null);
+        savedVitals(patient, latestTime.plusDays(4), 0, "0");
+        entityManager.flush();
         entityManager.clear();
 
-        VitalReading reloaded = entityManager.find(VitalReading.class, reading.getId());
+        var result = medicalRecordService.getLatestVitals(actor(doctor.getUser(), "Doctor"), patient.getPatientId());
 
-        assertThat(reloaded.getPatient().getPatientId()).isEqualTo(patient.getPatientId());
-        assertThat(reloaded.getHeartRate()).isEqualTo(80);
-        assertThat(reloaded.getMeasuredAt()).isEqualTo(measuredAt);
-        if (linkedToCareOrder) {
-            assertThat(reloaded.getNursingCareOrder().getId()).isEqualTo(order.getId());
-        } else {
-            assertThat(reloaded.getNursingCareOrder()).isNull();
-        }
+        assertThat(result.patientId()).isEqualTo(patient.getPatientId());
+        assertThat(result.heartRate()).isEqualTo(85);
+        assertThat(result.spo2()).isEqualByComparingTo("96.50");
+        assertThat(result.measuredAt()).isEqualTo(latestTime);
+    }
+
+    @Test
+    void latestSavedVitalsDoNotFillMissingMetricsFromOlderMeasurements() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V003");
+        LocalDateTime latestTime = LocalDateTime.of(2026, 12, 4, 9, 0);
+        savedVitals(patient, latestTime.minusDays(1), 80, "97");
+        savedVitals(patient, latestTime, 0, "95.50");
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = medicalRecordService.getLatestVitals(actor(doctor.getUser(), "Doctor"), patient.getPatientId());
+
+        assertThat(result.heartRate()).isNull();
+        assertThat(result.spo2()).isEqualByComparingTo("95.50");
+        assertThat(result.measuredAt()).isEqualTo(latestTime);
+    }
+
+    @Test
+    void latestSavedVitalsAreEmptyWhenOnlyOtherPatientsHaveReadings() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V004");
+        Patient otherPatient = patient(doctor, "V005");
+        savedVitals(otherPatient, LocalDateTime.of(2026, 12, 3, 8, 25), 80, "97");
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(medicalRecordService.getLatestVitals(
+                actor(doctor.getUser(), "Doctor"), patient.getPatientId())).isNull();
+    }
+
+    @Test
+    void latestSavedVitalsKeepValidHeartRateWithoutNonPositiveSpo2() {
+        Doctor doctor = doctor("Vitals Doctor");
+        Patient patient = patient(doctor, "V006");
+        savedVitals(patient, LocalDateTime.of(2026, 12, 3, 8, 25), 78, "-1");
+        entityManager.flush();
+        entityManager.clear();
+
+        var result = medicalRecordService.getLatestVitals(actor(doctor.getUser(), "Doctor"), patient.getPatientId());
+
+        assertThat(result.heartRate()).isEqualTo(78);
+        assertThat(result.spo2()).isNull();
+    }
+
+    private VitalReading savedVitals(Patient patient, LocalDateTime measuredAt, Integer heartRate, String spo2) {
+        VitalReading reading = new VitalReading();
+        reading.setPatient(patient);
+        reading.setMeasuredAt(measuredAt);
+        reading.setHeartRate(heartRate);
+        reading.setSpo2(spo2 == null ? null : new BigDecimal(spo2));
+        return entityManager.persist(reading);
+    }
+
+    @Test
+    void deleteFutureDosesPreservesHistoryBoundaryAndOtherPrescriptions() {
+        Doctor doctor = doctor("Test Doctor");
+        Patient patient = patient(doctor, "P001");
+        LocalDateTime cutoff = LocalDateTime.of(2026, 12, 9, 10, 0);
+        Appointment appointment = appointment(patient, doctor, cutoff);
+        Prescription prescription = entityManager.persist(Prescription.builder()
+                .patient(patient).doctorId(doctor.getDoctorId())
+                .appointmentId(appointment.getAppointmentId())
+                .startDate(cutoff.toLocalDate()).status("Active").build());
+        Prescription otherPrescription = entityManager.persist(Prescription.builder()
+                .patient(patient).doctorId(doctor.getDoctorId())
+                .appointmentId(appointment.getAppointmentId())
+                .startDate(cutoff.toLocalDate()).status("Active").build());
+        PrescriptionItem firstItem = medicationItem(prescription, "First medicine");
+        PrescriptionItem secondItem = medicationItem(prescription, "Second medicine");
+        PrescriptionItem otherItem = medicationItem(otherPrescription, "Other medicine");
+
+        medicationDose(firstItem, patient, "Pending", cutoff.plusHours(1));
+        medicationDose(secondItem, patient, "Pending", cutoff.plusHours(2));
+        MedicationDose past = medicationDose(firstItem, patient, "Pending", cutoff.minusMinutes(1));
+        MedicationDose atCutoff = medicationDose(firstItem, patient, "Pending", cutoff);
+        MedicationDose taken = medicationDose(firstItem, patient, "Taken", cutoff.plusHours(1));
+        MedicationDose missed = medicationDose(secondItem, patient, "Missed", cutoff.plusHours(1));
+        MedicationDose other = medicationDose(otherItem, patient, "Pending", cutoff.plusHours(1));
+        entityManager.flush();
+        entityManager.clear();
+
+        medicationDoseRepository.deleteFutureDoses(-1, "Pending", cutoff);
+        assertThat(medicationDoseRepository.count()).isEqualTo(7);
+
+        medicationDoseRepository.deleteFutureDoses(prescription.getPrescriptionId(), "Pending", cutoff);
+        entityManager.clear();
+
+        assertThat(medicationDoseRepository.findAll())
+                .extracting(MedicationDose::getDoseId)
+                .containsExactlyInAnyOrder(past.getDoseId(), atCutoff.getDoseId(),
+                        taken.getDoseId(), missed.getDoseId(), other.getDoseId());
+        assertThat(entityManager.find(Prescription.class, prescription.getPrescriptionId())).isNotNull();
+        assertThat(entityManager.find(PrescriptionItem.class, firstItem.getItemId())).isNotNull();
+        assertThat(entityManager.find(PrescriptionItem.class, secondItem.getItemId())).isNotNull();
+    }
+
+    private PrescriptionItem medicationItem(Prescription prescription, String name) {
+        return entityManager.persist(PrescriptionItem.builder()
+                .prescription(prescription).medicineName(name).dosage("1").unit("tablet")
+                .frequencyPerDay(1).scheduleTimes("10:00").durationDays(1).build());
+    }
+
+    private MedicationDose medicationDose(PrescriptionItem item, Patient patient,
+                                          String status, LocalDateTime scheduledAt) {
+        return entityManager.persist(MedicationDose.builder()
+                .prescriptionItem(item).patient(patient).status(status).scheduledAt(scheduledAt).build());
     }
 
     private User user(String name, UserRole role) {

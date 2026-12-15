@@ -1,4 +1,4 @@
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { staffApi } from '../api/staff/staffApi';
@@ -13,7 +13,6 @@ const STATUS: Record<DeviceStatus, { tone: 'green' | 'red' | 'grey'; label: stri
 };
 
 export default function DevicesPage() {
-  const { t } = useI18n()
   const [devices, setDevices] = useState<Device[]>([]);
   const [patients, setPatients] = useState<PatientRef[]>([]);
   const [code, setCode] = useState('');
@@ -48,7 +47,7 @@ export default function DevicesPage() {
       setMsg({ ok: true, text: 'Đã lưu thiết bị.' });
       setCode(''); setPatientId('');
     } catch (err) {
-      setMsg({ ok: false, text: errorMessage(t, err) });
+      setMsg({ ok: false, text: errorMessage(err) });
     } finally {
       setSaving(false);
     }

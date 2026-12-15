@@ -1,3 +1,4 @@
+import { GENDER_LABEL } from '../i18n/labels'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useState } from 'react'
@@ -6,8 +7,6 @@ import { AuthShell } from '../components/AuthShell'
 import { FormField } from '../components/FormField'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { GuestRoutes } from '../navigation/routes'
 import { formatBirthInput, isCccd, isPhone, parseBirthDate } from './registerRules'
 
@@ -16,23 +15,22 @@ const GENDERS: Gender[] = ['FEMALE', 'MALE', 'OTHER']
 
 /** UC-08 Register Account, older adult, step 1/2 (mock-up DK_NguoiCaoTuoi): personal information. */
 export function RegisterElderlyScreen() {
-  const { t } = useI18n()
   const navigation = useNavigation<NativeStackNavigationProp<GuestRoutes>>()
   const [fullName, setFullName] = useState('')
   const [birth, setBirth] = useState('')
   const [gender, setGender] = useState<Gender | null>(null)
   const [cccd, setCccd] = useState('')
   const [phone, setPhone] = useState('')
-  const [error, setError] = useState<MessageKey | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const next = () => {
     const dateOfBirth = parseBirthDate(birth)
-    let problem: MessageKey | null = null
-    if (!fullName.trim() || !birth || !cccd || !phone) problem = 'register.err.required'
-    else if (!dateOfBirth) problem = 'register.err.dob'
-    else if (!gender) problem = 'register.err.gender'
-    else if (!isCccd(cccd)) problem = 'register.err.cccd'
-    else if (!isPhone(phone)) problem = 'register.err.phone'
+    let problem: string | null = null
+    if (!fullName.trim() || !birth || !cccd || !phone) problem = 'Vui lòng nhập đủ thông tin.'
+    else if (!dateOfBirth) problem = 'Ngày sinh không hợp lệ (dd/mm/yyyy).'
+    else if (!gender) problem = 'Vui lòng chọn giới tính.'
+    else if (!isCccd(cccd)) problem = 'Số CCCD phải có đúng 12 chữ số.'
+    else if (!isPhone(phone)) problem = 'Số điện thoại phải có đúng 10 chữ số.'
     setError(problem)
     if (problem || !dateOfBirth || !gender) return
 
@@ -43,16 +41,16 @@ export function RegisterElderlyScreen() {
 
   return (
     <AuthShell
-      title={t('register.title.elderly')}
+      title="ĐĂNG KÝ NGƯỜI CAO TUỔI"
       onBack={() => navigation.goBack()}
-      footerLabel={t('register.haveAccount')}
+      footerLabel="Bạn đã có tài khoản? Đăng nhập ngay"
       onFooterPress={() => navigation.navigate('Login')}
     >
-      <Text style={styles.step}>{t('register.step').replace('{n}', '1')}</Text>
-      <FormField label={t('register.fullName')} value={fullName} onChangeText={setFullName} icon="person-outline" />
+      <Text style={styles.step}>{`Bước 1/2`}</Text>
+      <FormField label="Họ và tên" value={fullName} onChangeText={setFullName} icon="person-outline" />
       <FormField
-        label={t('register.dob')}
-        placeholder={t('register.dobPlaceholder')}
+        label="Ngày sinh"
+        placeholder="Ngày sinh (dd/mm/yyyy)"
         value={birth}
         onChangeText={(text) => setBirth(formatBirthInput(text))}
         icon="calendar-outline"
@@ -61,7 +59,7 @@ export function RegisterElderlyScreen() {
         showCounter
       />
 
-      <Text style={styles.label}>{t('register.gender')}</Text>
+      <Text style={styles.label}>Giới tính</Text>
       <View style={styles.genders}>
         {GENDERS.map((item) => (
           <Pressable
@@ -71,15 +69,15 @@ export function RegisterElderlyScreen() {
             style={[styles.gender, gender === item && styles.genderOn]}
           >
             <Text style={[styles.genderText, gender === item && styles.genderTextOn]}>
-              {t(`register.gender.${item}` as MessageKey)}
+              {GENDER_LABEL[item]}
             </Text>
           </Pressable>
         ))}
       </View>
 
       <FormField
-        label={t('register.cccd')}
-        placeholder={t('register.cccdPlaceholder')}
+        label="Số CCCD"
+        placeholder="Số CCCD (12 chữ số)"
         value={cccd}
         onChangeText={(text) => setCccd(text.replace(/\D/g, ''))}
         icon="card-outline"
@@ -88,7 +86,7 @@ export function RegisterElderlyScreen() {
         showCounter
       />
       <FormField
-        label={t('register.phone')}
+        label="Số điện thoại"
         value={phone}
         onChangeText={(text) => setPhone(text.replace(/\D/g, ''))}
         icon="call-outline"
@@ -97,8 +95,8 @@ export function RegisterElderlyScreen() {
         showCounter
       />
 
-      {error && <Text style={styles.error}>{t(error)}</Text>}
-      <PrimaryButton label={t('register.next')} onPress={next} style={styles.submit} />
+      {error && <Text style={styles.error}>{error}</Text>}
+      <PrimaryButton label="Tiếp tục" onPress={next} style={styles.submit} />
     </AuthShell>
   )
 }

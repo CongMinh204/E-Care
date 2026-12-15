@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import { acknowledgeAlert, fetchAlerts, fetchDashboard, type LiveAlert } from '../api/common/watch';
-import { errorKey, useI18n } from '../i18n/context';
+import { errorKey } from '../i18n/errors'
 import { usePolling } from '../components/usePolling';
 import { C, statusStyle } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
@@ -26,10 +26,10 @@ function Chip({ text, fg, bg }: { text: string; fg: string; bg: string }) {
 }
 
 const icon = (t: string) =>
-  t === 'SPO2_LOW' ? 'water-outline' : t === 'HEART_RATE_HIGH' ? 'pulse' : 'warning-outline';
+  t === 'SPO2_LOW' || t === 'SPO2' ? 'water-outline'
+    : t === 'HEART_RATE_HIGH' || t === 'HEART_RATE' ? 'pulse' : 'warning-outline';
 
 export default function AlertsScreen() {
-  const { t } = useI18n();
   const { data, error, reload } = usePolling(fetchAlerts, 3000);
   const { data: watch } = usePolling(fetchDashboard, 10000);
 
@@ -47,7 +47,7 @@ export default function AlertsScreen() {
       await acknowledgeAlert(id);
       void reload();
     } catch (e) {
-      Alert.alert('Chưa xác nhận được', t(errorKey(e instanceof ApiError ? e.code : 'UNKNOWN_ERROR')));
+      Alert.alert('Chưa xác nhận được', errorKey(e instanceof ApiError ? e.code : 'UNKNOWN_ERROR'));
     }
   };
   const list = data ?? [];

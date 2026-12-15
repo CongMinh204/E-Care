@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Avatar } from './Avatar'
 import { ageFrom } from './dates'
 import { colors, radius } from './theme'
-import { useI18n } from '../i18n/context'
 import type { BookablePatient } from '../types/appointment'
 
 interface PatientSwitcherProps {
@@ -15,7 +14,6 @@ interface PatientSwitcherProps {
 
 /** Family member's card "who is this for" at the top of the appointment screens; opens a list when tapped. */
 export function PatientSwitcher({ patients, selected, onSelect }: PatientSwitcherProps) {
-  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const canSwitch = patients.length > 1
 
@@ -31,7 +29,7 @@ export function PatientSwitcher({ patients, selected, onSelect }: PatientSwitche
         <View style={styles.info}>
           <Text style={styles.name}>{selected.fullName}</Text>
           <Text style={styles.meta}>
-            {ageFrom(selected.dateOfBirth)} {t('common.yearsOld')} · {t('appointment.following')}
+            {ageFrom(selected.dateOfBirth)} tuổi · Đang theo dõi
           </Text>
         </View>
         {canSwitch && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />}

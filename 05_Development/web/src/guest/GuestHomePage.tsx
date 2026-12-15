@@ -1,27 +1,25 @@
 import { Link } from 'react-router-dom'
 import { Icon, type IconName } from '../components/Icon'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import '../css/GuestHomePage.css'
 
 interface Service {
   icon: IconName
   tone: string
-  title: MessageKey
-  text: MessageKey
+  title: string
+  text: string
 }
 
 const SERVICES: Service[] = [
-  { icon: 'activity', tone: 'gh-tone-red', title: 'guest.services.vitals.title', text: 'guest.services.vitals.text' },
-  { icon: 'pill', tone: 'gh-tone-amber', title: 'guest.services.medicine.title', text: 'guest.services.medicine.text' },
-  { icon: 'calendar', tone: 'gh-tone-purple', title: 'guest.services.booking.title', text: 'guest.services.booking.text' },
-  { icon: 'heart', tone: 'gh-tone-teal', title: 'guest.services.home.title', text: 'guest.services.home.text' },
+  { icon: 'activity', tone: 'gh-tone-red', title: 'Theo dõi sức khỏe', text: 'Đồng hồ thông minh gửi nhịp tim, SpO₂, huyết áp và nhiệt độ. Hệ thống cảnh báo khi có chỉ số bất thường.' },
+  { icon: 'pill', tone: 'gh-tone-amber', title: 'Nhắc uống thuốc', text: 'Lịch uống thuốc theo đơn của bác sĩ, có xác nhận đã uống và theo dõi tuân thủ.' },
+  { icon: 'calendar', tone: 'gh-tone-purple', title: 'Đặt lịch khám', text: 'Chọn bác sĩ và khung giờ còn trống. Nhận kết quả khám và ghi chú của bác sĩ trên ứng dụng.' },
+  { icon: 'heart', tone: 'gh-tone-teal', title: 'Chăm sóc tại nhà', text: 'Yêu cầu tắm rửa, hỗ trợ ăn uống, đưa đi khám.' },
 ]
 
-const STEPS: { title: MessageKey; text: MessageKey }[] = [
-  { title: 'guest.how.step1.title', text: 'guest.how.step1.text' },
-  { title: 'guest.how.step2.title', text: 'guest.how.step2.text' },
-  { title: 'guest.how.step3.title', text: 'guest.how.step3.text' },
+const STEPS: { title: string; text: string }[] = [
+  { title: 'Đăng ký tài khoản', text: 'Người cao tuổi hoặc người nhà đăng ký bằng số điện thoại.' },
+  { title: 'Liên kết người thân', text: 'Hai bên liên kết bằng số điện thoại và xác nhận với nhau.' },
+  { title: 'Sử dụng dịch vụ', text: 'Đặt lịch khám, theo dõi sức khỏe và yêu cầu chăm sóc tại nhà.' },
 ]
 
 /**
@@ -29,7 +27,6 @@ const STEPS: { title: MessageKey; text: MessageKey }[] = [
  * There is no register button: accounts are created in the mobile app (see CLAUDE.md).
  */
 export function GuestHomePage() {
-  const { t } = useI18n()
 
   return (
     <div className="gh">
@@ -38,25 +35,25 @@ export function GuestHomePage() {
           <span className="gh-brand-icon">
             <Icon name="heart" />
           </span>
-          {t('app.name')}
+          E-Care
         </div>
         <nav className="gh-nav">
-          <a href="#dichvu">{t('guest.nav.services')}</a>
-          <a href="#hoatdong">{t('guest.nav.how')}</a>
-          <a href="#doingu">{t('guest.nav.team')}</a>
+          <a href="#dichvu">Dịch vụ</a>
+          <a href="#hoatdong">Cách hoạt động</a>
+          <a href="#doingu">Đội ngũ</a>
         </nav>
         <Link to="/login" className="gh-btn">
-          {t('guest.login')}
+          Đăng nhập
         </Link>
       </header>
 
       <section className="gh-hero">
         <div className="gh-hero-text">
-          <span className="gh-badge">{t('guest.badge')}</span>
-          <h1>{t('guest.heroTitle')}</h1>
-          <p>{t('guest.heroText')}</p>
+          <span className="gh-badge">Trung tâm y tế chăm sóc người cao tuổi</span>
+          <h1>Chăm sóc người cao tuổi tại nhà, an tâm từ xa</h1>
+          <p>E-Care kết nối người cao tuổi, người nhà, bác sĩ và người chăm sóc trên một nền tảng. Theo dõi sức khỏe qua đồng hồ thông minh, nhắc uống thuốc và đặt dịch vụ chăm sóc tại nhà.</p>
           <Link to="/login" className="gh-btn gh-btn--big">
-            {t('guest.login')}
+            Đăng nhập
           </Link>
         </div>
 
@@ -66,15 +63,15 @@ export function GuestHomePage() {
               <div className="gh-person">
                 <span className="gh-avatar">NL</span>
                 <div>
-                  <strong>{t('guest.demo.name')}</strong>
-                  <div className="gh-small">{t('guest.demo.measured')}</div>
+                  <strong>Bà Nguyễn Thị Lan</strong>
+                  <div className="gh-small">Đo lúc 09:12 · đồng hồ</div>
                 </div>
               </div>
-              <span className="gh-pill gh-pill--green">{t('guest.demo.normal')}</span>
+              <span className="gh-pill gh-pill--green">Bình thường</span>
             </div>
             <div className="gh-metrics">
               <div className="gh-metric gh-metric--red">
-                <div className="gh-metric-label">{t('guest.demo.heartRate')}</div>
+                <div className="gh-metric-label">Nhịp tim</div>
                 <div className="gh-metric-value">
                   78 <small>bpm</small>
                 </div>
@@ -93,41 +90,41 @@ export function GuestHomePage() {
                   <Icon name="pill" size={19} />
                 </span>
                 <div>
-                  <strong>{t('guest.demo.medicine')}</strong>
-                  <div className="gh-small">{t('guest.demo.medicineTime')}</div>
+                  <strong>Amlodipine 5 mg</strong>
+                  <div className="gh-small">12:00 · sau ăn trưa</div>
                 </div>
               </div>
-              <span className="gh-pill gh-pill--amber">{t('guest.demo.waiting')}</span>
+              <span className="gh-pill gh-pill--amber">Chờ uống</span>
             </div>
           </div>
         </div>
       </section>
 
       <section id="dichvu" className="gh-section gh-section--soft">
-        <h2>{t('guest.services.title')}</h2>
-        <div className="gh-section-sub">{t('guest.services.subtitle')}</div>
+        <h2>Dịch vụ của trung tâm</h2>
+        <div className="gh-section-sub">Bốn nhóm chức năng chính, dùng được trên ứng dụng di động.</div>
         <div className="gh-grid4">
           {SERVICES.map((service) => (
             <div key={service.title} className="gh-card gh-service">
               <span className={`gh-service-icon ${service.tone}`}>
                 <Icon name={service.icon} size={28} />
               </span>
-              <h3>{t(service.title)}</h3>
-              <div className="gh-service-text">{t(service.text)}</div>
+              <h3>{service.title}</h3>
+              <div className="gh-service-text">{service.text}</div>
             </div>
           ))}
         </div>
       </section>
 
       <section id="hoatdong" className="gh-section">
-        <h2>{t('guest.how.title')}</h2>
+        <h2>Cách hoạt động</h2>
         <div className="gh-steps">
           {STEPS.map((step, index) => (
             <div key={step.title} className="gh-step">
               <span className="gh-step-no">{index + 1}</span>
               <div>
-                <h3>{t(step.title)}</h3>
-                <div className="gh-service-text">{t(step.text)}</div>
+                <h3>{step.title}</h3>
+                <div className="gh-service-text">{step.text}</div>
               </div>
             </div>
           ))}
@@ -135,21 +132,21 @@ export function GuestHomePage() {
       </section>
 
       <section id="doingu" className="gh-section gh-section--soft">
-        <h2>{t('guest.team.title')}</h2>
+        <h2>Đội ngũ bác sĩ</h2>
         <div className="gh-team">
           <div className="gh-card gh-doctor">
             <span className="gh-avatar gh-avatar--big">BS</span>
             <div>
-              <div className="gh-doctor-name">{t('guest.team.doctor1.name')}</div>
-              <div className="gh-doctor-specialty">{t('guest.team.doctor1.specialty')}</div>
+              <div className="gh-doctor-name">BS. Trần Minh Quân</div>
+              <div className="gh-doctor-specialty">Nội tổng quát</div>
             </div>
           </div>
         </div>
       </section>
 
       <footer className="gh-footer">
-        <div className="gh-footer-name">{t('app.name')}</div>
-        {t('guest.badge')}
+        <div className="gh-footer-name">E-Care</div>
+        Trung tâm y tế chăm sóc người cao tuổi
       </footer>
     </div>
   )

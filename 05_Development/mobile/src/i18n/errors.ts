@@ -1,0 +1,46 @@
+// Vietnamese messages for the error codes of the API (ErrorCode).
+const ERROR_MESSAGES: Record<string, string> = {
+  PHONE_ALREADY_USED: 'Số điện thoại này đã được dùng bởi tài khoản khác',
+  EMAIL_ALREADY_USED: 'Email này đã được dùng bởi tài khoản khác',
+  CCCD_ALREADY_USED: 'Số CCCD này đã được dùng bởi tài khoản khác',
+  INVALID_OTP: 'Mã không đúng hoặc đã hết hạn. Vui lòng thử lại hoặc gửi lại mã.',
+  NETWORK_ERROR: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+  INVALID_CREDENTIALS: 'Sai số điện thoại, email hoặc mật khẩu',
+  ACCOUNT_LOCKED: 'Tài khoản đã bị khóa',
+  WRONG_PLATFORM: 'Tài khoản này chỉ đăng nhập trên trang web',
+  UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
+  FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này',
+  VALIDATION_ERROR: 'Thông tin chưa hợp lệ',
+  DEVICE_NOT_ASSIGNED: 'Đồng hồ chưa được đăng ký hoặc chưa gán cho bệnh nhân nào',
+  ALERT_NOT_FOUND: 'Không tìm thấy cảnh báo, hoặc cảnh báo đã được xử lý',
+  SYMPTOM_REPORT_NOT_FOUND: 'Không tìm thấy báo cáo triệu chứng',
+  NOT_FOUND: 'Không tìm thấy dữ liệu',
+  DOCTOR_NOT_FOUND: 'Không tìm thấy bác sĩ',
+  SLOT_NOT_AVAILABLE: 'Khung giờ này vừa có người đặt. Vui lòng chọn khung giờ khác.',
+  PATIENT_TIME_CONFLICT: 'Người khám đã có lịch hẹn khác vào giờ này',
+  APPOINTMENT_NOT_FOUND: 'Không tìm thấy lịch khám',
+  APPOINTMENT_NOT_OPEN: 'Lịch khám này đã hoàn tất hoặc đã hủy',
+  ALREADY_CHECKED_IN: 'Bạn đã check-in tại trung tâm, không thể hủy lịch này',
+  APPOINTMENT_ALREADY_STARTED: 'Lịch khám đã bắt đầu, không thể hủy',
+  PATIENT_DAY_LIMIT: 'Người này đã có lịch khám trong ngày đó. Mỗi người chỉ đặt 1 lịch mỗi ngày',
+  PATIENT_UPCOMING_LIMIT: 'Người này đã có đủ 2 lịch khám sắp tới',
+  CANCEL_TOO_LATE: 'Chỉ hủy được lịch trước giờ hẹn ít nhất 2 giờ. Vui lòng gọi trung tâm',
+  USER_NOT_FOUND: 'Không tìm thấy tài khoản với số điện thoại này',
+  FAMILY_LINK_ALREADY_EXISTS: 'Đã tồn tại yêu cầu hoặc liên kết với tài khoản này',
+  INVALID_FAMILY_LINK_TARGET: 'Tài khoản này không thể liên kết với vai trò của bạn',
+  FAMILY_LINK_NOT_FOUND: 'Không tìm thấy yêu cầu liên kết',
+  NOT_LINKED_PATIENT: 'Bạn chưa được liên kết với người cao tuổi này',
+  CAREGIVER_TASK_TYPE_NOT_FOUND: 'Dịch vụ chăm sóc này hiện không còn hoạt động',
+  NO_AVAILABLE_CAREGIVER: 'Hiện đã hết nhân viên chăm sóc rảnh trong khung giờ này',
+  TASK_CANNOT_CANCEL: 'Không thể hủy yêu cầu vì nhân viên đã check-in hoặc đã hoàn thành',
+  TASK_RESULT_REQUIRED: 'Vui lòng nhập kết quả thực hiện trước khi check-out',
+  CAREGIVER_TASK_NOT_FOUND: 'Không tìm thấy công việc chăm sóc',
+  DOSE_OUT_OF_ORDER_WINDOW: 'Liều thuốc không nằm trong khung giờ của y lệnh',
+  INVALID_TASK_STATE: 'Thao tác không hợp lệ ở trạng thái hiện tại',
+  UNKNOWN: 'Có lỗi xảy ra, vui lòng thử lại',
+}
+
+/** Message for an API error code; unknown codes get a general message. */
+export function errorKey(code: string): string {
+  return ERROR_MESSAGES[code] ?? ERROR_MESSAGES.UNKNOWN
+}

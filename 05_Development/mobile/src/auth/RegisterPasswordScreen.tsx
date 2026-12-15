@@ -10,8 +10,6 @@ import { ErrorBox } from '../components/ErrorBox'
 import { FormField } from '../components/FormField'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { GuestRoutes } from '../navigation/routes'
 import type { RegisterInput } from '../types/auth'
 import { PASSWORD_RULE, isEmail } from './registerRules'
@@ -21,7 +19,6 @@ import { PASSWORD_RULE, isEmail } from './registerRules'
  * then the account is created. An elderly user may add an email (optional); a family member gave it in step 1.
  */
 export function RegisterPasswordScreen() {
-  const { t } = useI18n()
   const navigation = useNavigation<NativeStackNavigationProp<GuestRoutes>>()
   const { step1 } = useRoute<RouteProp<GuestRoutes, 'RegisterPassword'>>().params
   const isElderly = step1.accountType === 'ELDERLY'
@@ -30,17 +27,17 @@ export function RegisterPasswordScreen() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [accepted, setAccepted] = useState(false)
-  const [formError, setFormError] = useState<MessageKey | null>(null) // checked on the phone
+  const [formError, setFormError] = useState<string | null>(null) // checked on the phone
   const [apiCode, setApiCode] = useState<string | null>(null) // returned by the back end
   const [submitting, setSubmitting] = useState(false)
 
   const submit = async () => {
-    let problem: MessageKey | null = null
-    if (!password || !confirm) problem = 'register.err.required'
-    else if (isElderly && email.trim() && !isEmail(email.trim())) problem = 'register.err.email'
-    else if (!PASSWORD_RULE.test(password)) problem = 'register.err.passwordRule'
-    else if (password !== confirm) problem = 'register.err.mismatch'
-    else if (!accepted) problem = 'register.err.terms'
+    let problem: string | null = null
+    if (!password || !confirm) problem = 'Vui lòng nhập đủ thông tin.'
+    else if (isElderly && email.trim() && !isEmail(email.trim())) problem = 'Email không hợp lệ.'
+    else if (!PASSWORD_RULE.test(password)) problem = 'Mật khẩu chưa đủ mạnh. Cần từ 8 ký tự, có chữ hoa, số và ký tự đặc biệt.'
+    else if (password !== confirm) problem = 'Mật khẩu nhập lại không khớp.'
+    else if (!accepted) problem = 'Bạn cần đồng ý với điều khoản sử dụng.'
     setFormError(problem)
     setApiCode(null)
     if (problem) return
@@ -82,15 +79,15 @@ export function RegisterPasswordScreen() {
 
   return (
     <AuthShell
-      title={t('register.title.password')}
+      title="TẠO MẬT KHẨU"
       onBack={() => navigation.goBack()}
-      footerLabel={t('register.haveAccount')}
+      footerLabel="Bạn đã có tài khoản? Đăng nhập ngay"
       onFooterPress={() => navigation.navigate('Login')}
     >
-      <Text style={styles.step}>{t('register.step').replace('{n}', '2')}</Text>
+      <Text style={styles.step}>{`Bước 2/2`}</Text>
       {isElderly && (
         <FormField
-          label={t('register.emailOptional')}
+          label="Email (không bắt buộc)"
           value={email}
           onChangeText={setEmail}
           icon="mail-outline"
@@ -99,7 +96,7 @@ export function RegisterPasswordScreen() {
         />
       )}
       <FormField
-        label={t('register.password')}
+        label="Mật khẩu"
         value={password}
         onChangeText={setPassword}
         icon="lock-closed-outline"
@@ -107,7 +104,7 @@ export function RegisterPasswordScreen() {
         editable={!submitting}
       />
       <FormField
-        label={t('register.confirm')}
+        label="Nhập lại mật khẩu"
         value={confirm}
         onChangeText={setConfirm}
         icon="lock-closed-outline"
@@ -115,20 +112,20 @@ export function RegisterPasswordScreen() {
         editable={!submitting}
       />
       <Text style={styles.rule}>
-        {t('register.passwordRule')}
-        {!isElderly && ` ${t('register.familyNote')}`}
+        Mật khẩu từ 8 ký tự, có chữ hoa, số và ký tự đặc biệt.
+        {!isElderly && ` Sau khi đăng ký, bạn liên kết với người cao tuổi bằng số điện thoại của họ.`}
       </Text>
 
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: accepted }}
         onPress={() => setAccepted((v) => !v)} style={styles.terms}>
         <Ionicons name={accepted ? 'checkbox' : 'square-outline'} size={24} color={colors.primary} />
-        <Text style={styles.termsText}>{t('register.terms')}</Text>
+        <Text style={styles.termsText}>Tôi đồng ý với điều khoản sử dụng</Text>
       </Pressable>
 
-      {formError && <Text style={styles.error}>{t(formError)}</Text>}
+      {formError && <Text style={styles.error}>{formError}</Text>}
       {apiCode && <ErrorBox code={apiCode} />}
       <PrimaryButton
-        label={submitting ? t('register.submitting') : t('register.submit')}
+        label={submitting ? 'Đang đăng ký...' : 'Đăng ký'}
         onPress={submit}
         busy={submitting}
         style={styles.submit}

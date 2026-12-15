@@ -1,5 +1,4 @@
 // Helpers shared by the appointment screens (DR_LichKham, DR_KetQuaKham, DR_GhiChu, ST_CheckIn).
-import type { MessageKey } from '../i18n/vi'
 import type { AppointmentStatus } from '../types/appointment'
 
 /** "09:30" from "2026-12-10T09:30:00". */
@@ -13,12 +12,10 @@ export function dateOf(value: string): string {
   return `${day}/${month}/${year}`
 }
 
-/** "Thứ Năm, 10/12/2026" (or "Thursday, 10/12/2026") from "2026-12-10". */
-export function longDate(isoDate: string, language: 'vi' | 'en'): string {
+/** "Thứ Năm, 10/12/2026" from "2026-12-10". */
+export function longDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number)
-  const weekday = new Date(year, month - 1, day).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-GB', {
-    weekday: 'long',
-  })
+  const weekday = new Date(year, month - 1, day).toLocaleDateString('vi-VN', { weekday: 'long' })
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dateOf(isoDate)}`
 }
 
@@ -41,14 +38,38 @@ export function initials(fullName: string): string {
     .join('')
 }
 
-export type StatusBadge = 'Booked' | 'CheckedIn' | 'Completed' | 'Cancelled'
+export type StatusBadge = 'Booked' | 'CheckedIn' | 'InExam' | 'Completed' | 'Cancelled' | 'NoShow'
 
-/** Badge shown for an appointment: a booked one that is checked in shows "Checked in". */
-export function badgeOf(status: AppointmentStatus, checkInTime: string | null): StatusBadge {
+/** Badge shown for an appointment: a booked one shows "Checked in" (waiting) or "In exam". */
+export function badgeOf(status: AppointmentStatus, checkInTime: string | null, examStartedAt?: string | null): StatusBadge {
+  if (status === 'Booked' && examStartedAt) return 'InExam'
   if (status === 'Booked' && checkInTime) return 'CheckedIn'
   return status
 }
 
-export function badgeKey(badge: StatusBadge): MessageKey {
-  return `appt.status.${badge}`
+/** Local "yyyy-MM-ddTHH:mm:ss" of a Date (the back end sends clinic local times without a zone). */
+export function localIso(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(
+    date.getMinutes(),
+  )}:${pad(date.getSeconds())}`
+}
+
+/** Whole minutes from a local "yyyy-MM-ddTHH:mm:ss" time to `now` (negative when it is still ahead). */
+export function minutesSince(dateTime: string, now: Date): number {
+  return Math.floor((now.getTime() - new Date(dateTime).getTime()) / 60000)
+}
+
+const BADGE_LABELS: Record<StatusBadge, string> = {
+  Booked: 'Đã đặt',
+  CheckedIn: 'Đã check-in',
+  InExam: 'Đang khám',
+  Completed: 'Hoàn tất',
+  Cancelled: 'Đã hủy',
+  NoShow: 'Không đến',
+}
+
+/** Vietnamese label of an appointment badge. */
+export function badgeLabel(badge: StatusBadge): string {
+  return BADGE_LABELS[badge]
 }

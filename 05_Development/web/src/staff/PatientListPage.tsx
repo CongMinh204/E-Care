@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { staffApi, type StaffPatient } from '../api/staff/staffApi'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { Chip, PatientCell } from './StaffUi'
 
 export default function PatientListPage() {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const [list, setList] = useState<StaffPatient[]>([])
   const [keyword, setKeyword] = useState('')
@@ -20,7 +19,7 @@ export default function PatientListPage() {
         if (alive) setList(d)
       })
       .catch((e) => {
-        if (alive) setError(errorMessage(t, e))
+        if (alive) setError(errorMessage(e))
       })
       .finally(() => {
         if (alive) setLoading(false)
@@ -28,7 +27,7 @@ export default function PatientListPage() {
     return () => {
       alive = false
     }
-  }, [t])
+  }, [])
 
   const shown = useMemo(() => {
     const q = keyword.trim().toLowerCase()

@@ -1,15 +1,14 @@
 import type { IconName } from '../components/Icon'
-import type { MessageKey } from '../i18n/vi'
 import type { Role, WebRole } from '../types/auth'
 
 export interface MenuItem {
   /** Full path, e.g. /doctor/patients */
   path: string
-  labelKey: MessageKey
+  label: string
   icon: IconName
   /** Header title; the menu label is used when empty. */
-  titleKey?: MessageKey
-  subtitleKey?: MessageKey
+  title?: string
+  subtitle?: string
 }
 
 export const WEB_ROLES: readonly WebRole[] = ['DOCTOR', 'STAFF', 'ADMINISTRATOR']
@@ -30,61 +29,69 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
   DOCTOR: [
     {
       path: '/doctor/patients',
-      labelKey: 'menu.doctor.patients',
+      label: 'Bệnh nhân',
       icon: 'users',
-      titleKey: 'page.doctor.patients.title',
-      subtitleKey: 'page.doctor.patients.subtitle',
+      title: 'Danh sách bệnh nhân',
+      subtitle: 'Bệnh nhân bạn phụ trách',
     },
     {
       path: '/doctor/appointments',
-      labelKey: 'menu.doctor.appointments',
+      label: 'Lịch khám',
       icon: 'calendar',
-      titleKey: 'page.doctor.appointments.title',
-      subtitleKey: 'page.doctor.appointments.subtitle',
+      title: 'Lịch khám của tôi',
+      subtitle: 'Buổi khám và trạng thái check-in từ nhân viên trung tâm',
     },
-    { path: '/doctor/alerts', labelKey: 'menu.doctor.alerts', icon: 'alert' },
-    { path: '/doctor/symptom-reports', labelKey: 'menu.doctor.symptomReports', icon: 'message' },
-    { path: '/doctor/care-orders', labelKey: 'menu.doctor.careOrders', icon: 'clipboard' },
+    { path: '/doctor/alerts', label: 'Cảnh báo', icon: 'alert' },
+    { path: '/doctor/symptom-reports', label: 'Báo cáo triệu chứng', icon: 'message' },
     {
       path: '/doctor/work-schedule',
-      labelKey: 'menu.doctor.workSchedule',
+      label: 'Lịch làm việc',
       icon: 'calendar',
-      titleKey: 'page.doctor.workSchedule.title',
-      subtitleKey: 'page.doctor.workSchedule.subtitle',
+      title: 'Lịch làm việc của tôi',
+      subtitle: 'Chỉ xem, không chỉnh sửa',
     },
   ],
   STAFF: [
     {
       path: '/staff/check-in',
-      labelKey: 'menu.staff.checkIn',
+      label: 'Check-in bệnh nhân',
       icon: 'check',
-      subtitleKey: 'page.staff.checkIn.subtitle',
+      subtitle: 'Xác nhận bệnh nhân đã đến trung tâm',
     },
-    { path: '/staff/patients', labelKey: 'menu.staff.patients', icon: 'users' },
-    { path: '/staff/alerts', labelKey: 'menu.staff.alerts', icon: 'alert' },
-    { path: '/staff/caregiver-tasks', labelKey: 'menu.staff.caregiverTasks', icon: 'clipboard' },
-    { path: '/staff/devices', labelKey: 'menu.staff.devices', icon: 'watch' },
+    { path: '/staff/patients', label: 'Hồ sơ bệnh nhân', icon: 'users' },
+    { path: '/staff/alerts', label: 'Cảnh báo', icon: 'alert' },
+    { path: '/staff/caregiver-tasks', label: 'Yêu cầu chăm sóc', icon: 'clipboard' },
+    { path: '/staff/devices', label: 'Thiết bị', icon: 'watch' },
     {
       path: '/staff/doctor-schedules',
-      labelKey: 'menu.staff.doctorSchedules',
+      label: 'Lịch bác sĩ',
       icon: 'calendar',
-      titleKey: 'page.staff.doctorSchedules.title',
-      subtitleKey: 'page.staff.doctorSchedules.subtitle',
+      title: 'Lịch làm việc của bác sĩ',
+      subtitle: 'Nhập và chỉnh sửa theo bác sĩ',
     },
-    { path: '/staff/reports', labelKey: 'menu.staff.reports', icon: 'chart' },
-    { path: '/staff/accounts', labelKey: 'menu.staff.accounts', icon: 'user' },
-    { path: '/staff/thresholds', labelKey: 'menu.staff.thresholds', icon: 'sliders' },
-    { path: '/staff/symptom-catalog', labelKey: 'menu.staff.symptomCatalog', icon: 'list' },
-    { path: '/staff/task-catalog', labelKey: 'menu.staff.taskCatalog', icon: 'list' },
+    {
+      path: '/staff/doctor-reports',
+      label: 'Báo cáo bác sĩ',
+      icon: 'chart',
+      subtitle: 'Theo dõi mỗi bác sĩ đang quản lý và đã khám bao nhiêu bệnh nhân',
+    },
+    { path: '/staff/symptom-catalog', label: 'Danh mục triệu chứng', icon: 'list' },
+    { path: '/staff/task-catalog', label: 'Danh mục dịch vụ chăm sóc', icon: 'list' },
+    { path: '/staff/accounts', label: 'Tài khoản', icon: 'user' },
   ],
   ADMINISTRATOR: [
     {
       path: '/admin/accounts',
-      labelKey: 'menu.admin.accounts',
+      label: 'Tài khoản',
       icon: 'users',
-      subtitleKey: 'page.admin.accounts.subtitle',
+      subtitle: 'Quản lý toàn bộ tài khoản hệ thống',
     },
-    { path: '/admin/audit-log', labelKey: 'menu.admin.auditLog', icon: 'file' },
-    { path: '/admin/statistics', labelKey: 'menu.admin.statistics', icon: 'chart' },
+    {
+      path: '/admin/audit-log',
+      label: 'Nhật ký hệ thống',
+      icon: 'file',
+      subtitle: 'Ghi lại các thao tác quan trọng trong hệ thống',
+    },
+    { path: '/admin/statistics', label: 'Thống kê hệ thống', icon: 'chart' },
   ],
 }

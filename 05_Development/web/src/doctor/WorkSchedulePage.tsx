@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { WeekNav } from '../components/WeekNav'
 import { WeekScheduleGrid } from '../components/WeekScheduleGrid'
 import { appointmentCounts, cellKey, mondayOf, toIsoDate, weekRangeLabel } from '../components/week'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 
 interface Loaded {
   /** Week (Monday, yyyy-MM-dd) these data belong to. */
@@ -17,7 +17,6 @@ interface Loaded {
 
 /** "My Working Schedule" (mock-up DR_LichLamViec): the doctor views their shifts week by week, read only. */
 export function WorkSchedulePage() {
-  const { t } = useI18n()
   const [monday, setMonday] = useState(() => mondayOf(new Date()))
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const week = toIsoDate(monday)
@@ -45,21 +44,21 @@ export function WorkSchedulePage() {
       <div className="card">
         <div className="schedule-toolbar">
           <div className="schedule-week-label">
-            {t('schedule.week')} {weekRangeLabel(monday)}
+            Tuần {weekRangeLabel(monday)}
           </div>
           <WeekNav monday={monday} onChange={setMonday} disabled={loading} />
         </div>
         {current === null ? (
-          <div className="schedule-loading">{t('common.loading')}</div>
+          <div className="schedule-loading">Đang tải…</div>
         ) : current.error ? (
-          <div className="schedule-message error">{t(errorKey(current.error))}</div>
+          <div className="schedule-message error">{errorKey(current.error)}</div>
         ) : (
           <WeekScheduleGrid monday={monday} working={current.working} appointments={current.appointments} />
         )}
       </div>
       <div className="schedule-info">
         <Icon name="shield" size={18} />
-        {t('schedule.doctor.info')}
+        Lịch làm việc do nhân viên trung tâm nhập. Các khung giờ trống tự động hiển thị cho người cao tuổi khi đặt lịch.
       </div>
     </>
   )

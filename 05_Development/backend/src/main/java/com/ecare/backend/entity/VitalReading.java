@@ -28,10 +28,6 @@ public class VitalReading {
     private Device device;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "nursing_care_order_id")
-    private NursingCareOrder nursingCareOrder;
-
-    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recorded_by")
     private User recordedBy;
 
@@ -49,6 +45,10 @@ public class VitalReading {
 
     @Column(name = "temperature", precision = 4, scale = 2)
     private BigDecimal temperature;
+
+    // The visit the reading was measured at by the doctor (V9); null for watch readings.
+    @Column(name = "appointment_id")
+    private Integer appointmentId;
 
     @NotNull
     @Column(name = "is_simulated", nullable = false)

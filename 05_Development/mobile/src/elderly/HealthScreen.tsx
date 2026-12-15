@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   fetchDashboard,
   fetchVitalHistory,
@@ -17,6 +16,11 @@ import {
 import { C } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
 import Sparkline, { type XAxisTick } from '../components/Sparkline';
+import {
+  MetricCard,
+  FallCard,
+  AccelCard,
+} from '../components/VitalsOverviewBlocks';
 
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 const HR_Y_TICKS = [140, 120, 100, 80, 60, 40];
@@ -387,6 +391,7 @@ function HrChartCard({
 export default function HealthScreen() {
   const { data: d, error } = usePolling(fetchDashboard, 3000);
   const { persistedSamples, samples1m, lastAnchorRef } = useRecentHeartRate(d);
+  const isMeasuring = !!(d?.online && d?.fingerOn);
 
   const [hrHistory24h, setHrHistory24h] = useState<Point[]>([]);
   const [startHour, setStartHour] = useState<number>(21);
@@ -400,7 +405,7 @@ export default function HealthScreen() {
         if (!active) return;
         setHrHistory24h(Array.isArray(hrRes?.points) ? hrRes.points : []);
       } catch {
-        // Giữ nguyên dữ liệu hiện có nếu lỗi mạng tạm thời
+        // Giữ dữ liệu hiện có nếu lỗi mạng tạm thời
       }
     };
     void loadHistory();
@@ -434,29 +439,47 @@ export default function HealthScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.blue }}>
-        <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
-          <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>
-            Chỉ số sức khoẻ
-          </Text>
-          <Text style={{ color: '#D6E3FF', fontSize: 13, marginTop: 2 }}>
-            {error
-              ? error
-              : d?.online
-                ? d?.fingerOn
-                  ? 'Đang nhận tín hiệu cảm biến MAX30102'
-                  : 'Đang giữ lịch sử — chưa đặt tay lên cảm biến'
-                : 'Đồng hồ ngoại tuyến — hiển thị dữ liệu đã lưu'}
-          </Text>
-        </View>
-      </SafeAreaView>
-
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
-        <HrChartCard
-          title="Biểu đồ nhịp tim 1 phút gần nhất"
-          samples={samples1m}
-          color={C.red}
-          showSeconds
+        <Text style={{ color: C.sub, fontSize: 13 }}>
+          {error
+            ? error
+            : d?.online
+              ? d?.fingerOn
+                ? 'Đang nhận tín hiệu cảm biến MAX30102'
+                : 'Đang giữ lịch sử — chưa đặt tay lên cảm biến'
+              : 'Đồng hồ ngoại tuyến — hiển thị dữ liệu đã lưu'}
+        </Text>
+
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <MetricCard
+            icon="pulse"
+            title="Nhịp tim"
+            unit="bpm"
+            m={d?.heartRate}
+            color={C.red}
+            measuring={isMeasuring}
+          />
+          <MetricCard
+            icon="water-outline"
+            title="SpO₂"
+            unit="%"
+            m={d?.spo2}
+            color={C.green}
+            measuring={isMeasuring}
+          />
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <FallCard d={d} />
+          <AccelCard d={d} />
+        </View>
+
+        <Filter24hCard
+          samples24h={samples24h}
+          startHour={startHour}
+          endHour={endHour}
+          onChangeStartHour={setStartHour}
+          onChangeEndHour={setEndHour}
         />
 
         <HrChartCard
@@ -467,12 +490,11 @@ export default function HealthScreen() {
           mapByTimeOfDay
         />
 
-        <Filter24hCard
-          samples24h={samples24h}
-          startHour={startHour}
-          endHour={endHour}
-          onChangeStartHour={setStartHour}
-          onChangeEndHour={setEndHour}
+        <HrChartCard
+          title="Biểu đồ nhịp tim 1 phút gần nhất"
+          samples={samples1m}
+          color={C.red}
+          showSeconds
         />
       </ScrollView>
     </View>

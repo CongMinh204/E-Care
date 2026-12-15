@@ -1,4 +1,4 @@
-import { errorMessage, useI18n } from '../i18n/context';
+import { errorMessage } from '../i18n/errors';
 import { useEffect, useMemo, useState } from 'react';
 import type { DoctorPatient, VitalReading } from '../api/doctor/doctorApi';
 import { doctorApi } from '../api/doctor/doctorApi';
@@ -69,7 +69,6 @@ export default function VitalsChartPage({
   onHandleAlert,
   onTabChange,
 }: Props) {
-  const { t } = useI18n();
   const storageKey8 = `ecare_recent_8_${patientId || 'default'}`;
 
   const [patient, setPatient] = useState<DoctorPatient | null>(null);
@@ -94,12 +93,12 @@ export default function VitalsChartPage({
         if (alive) setPatient(p);
       })
       .catch((e) => {
-        if (alive) setPatientError(errorMessage(t, e));
+        if (alive) setPatientError(errorMessage(e));
       });
     return () => {
       alive = false;
     };
-  }, [patientId, t]);
+  }, [patientId]);
 
   useEffect(() => {
     let alive = true;
@@ -110,7 +109,7 @@ export default function VitalsChartPage({
         setReadings(r);
         setError(null);
       } catch (e) {
-        if (alive) setError(errorMessage(t, e));
+        if (alive) setError(errorMessage(e));
       }
     };
     void load();
@@ -119,7 +118,7 @@ export default function VitalsChartPage({
       alive = false;
       clearInterval(timer);
     };
-  }, [patientId, t]);
+  }, [patientId]);
 
   useEffect(() => {
     if (!readings.length) return;

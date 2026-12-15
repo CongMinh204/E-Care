@@ -1,30 +1,47 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { ProfilePlaceholder } from '../common/ProfilePlaceholder'
-import { ComingSoonScreen } from '../components/ComingSoonScreen'
-import { useI18n } from '../i18n/context'
-import { tabOptions } from './screenOptions'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { CaregiverTaskDetailScreen } from '../caregiver/CaregiverTaskDetailScreen'
+import { CaregiverTasksScreen } from '../caregiver/CaregiverTasksScreen'
+import { EditProfileScreen } from '../common/EditProfileScreen'
+import { ProfileScreen } from '../common/ProfileScreen'
+import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
 
 const Tab = createBottomTabNavigator()
+const Stack = createNativeStackNavigator()
 
-/** Placeholder screens of nurses (care orders) and caregivers (caregiver tasks), built by module M5. */
-export function CareStaffNavigator({ role }: { role: 'NURSE' | 'CAREGIVER' }) {
-  const { t } = useI18n()
+function CareStaffTabs() {
   return (
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
         name="Work"
-        component={ComingSoonScreen}
+        component={CaregiverTasksScreen}
         options={{
-          title: role === 'NURSE' ? t('tab.orders') : t('tab.tasks'),
+          title: 'Công việc của tôi',
+          tabBarLabel: 'Công việc',
           tabBarIcon: tabIcon('clipboard-outline'),
         }}
       />
       <Tab.Screen
         name="Profile"
-        component={ProfilePlaceholder}
-        options={{ title: t('tab.profile'), tabBarIcon: tabIcon('person-outline') }}
+        component={ProfileScreen}
+        options={{ title: 'Cá nhân', tabBarIcon: tabIcon('person-outline') }}
       />
     </Tab.Navigator>
+  )
+}
+
+/** Screens of caregivers (caregiver tasks), built by module M5. */
+export function CareStaffNavigator() {
+  return (
+    <Stack.Navigator screenOptions={stackOptions}>
+      <Stack.Screen name="Main" component={CareStaffTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Chỉnh sửa hồ sơ' }} />
+      <Stack.Screen
+        name="CaregiverTaskDetail"
+        component={CaregiverTaskDetailScreen}
+        options={{ title: 'Thực hiện công việc' }}
+      />
+    </Stack.Navigator>
   )
 }

@@ -4,7 +4,6 @@ import { fetchAlerts, type LiveAlert } from '../api/common/watch';
 import { usePolling } from '../components/usePolling';
 import { C } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
-import ScreenHeader from '../components/ScreenHeader';
 
 const GREY = { fg: '#475569', bg: '#E5E9F0' };
 
@@ -64,7 +63,6 @@ export default function FallHistoryScreen({ navigation }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScreenHeader title="Lịch sử té ngã và SOS" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <View style={{ backgroundColor: C.greenSoft, borderRadius: 16, padding: 16,
           flexDirection: 'row', gap: 12, alignItems: 'center' }}>

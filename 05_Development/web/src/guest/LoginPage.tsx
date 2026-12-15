@@ -5,8 +5,7 @@ import { useAuth } from '../app/auth-context'
 import { HOME_PATH, MENUS, isWebRole } from '../app/menus'
 import { Icon } from '../components/Icon'
 import { PasswordInput } from '../components/PasswordInput'
-import { errorKey, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorKey } from '../i18n/errors'
 import type { WebRole } from '../types/auth'
 import '../css/LoginPage.css'
 
@@ -21,14 +20,13 @@ function targetAfterLogin(role: WebRole, from: unknown): string {
 /** UC-01 Login on the web (mock-up Web_DangNhap). */
 export function LoginPage() {
   const { user, loading, login } = useAuth()
-  const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: unknown } | null)?.from
 
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<MessageKey | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   if (!loading && user && isWebRole(user.role)) {
@@ -38,7 +36,7 @@ export function LoginPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!identifier.trim() || !password) {
-      setError('login.empty')
+      setError('Vui lòng nhập email hoặc số điện thoại và mật khẩu.')
       return
     }
     setSubmitting(true)
@@ -59,21 +57,21 @@ export function LoginPage() {
           <span className="login-brand-icon">
             <Icon name="heart" size={26} />
           </span>
-          <span className="login-brand-name">{t('app.name')}</span>
+          <span className="login-brand-name">E-Care</span>
         </div>
-        <h2 className="login-hero-title">{t('login.heroTitle')}</h2>
+        <h2 className="login-hero-title">Quản lý chăm sóc người cao tuổi trên một nền tảng</h2>
         <ul className="login-features">
           <li>
             <Icon name="activity" size={22} />
-            {t('login.feature.vitals')}
+            Theo dõi chỉ số sinh tồn và cảnh báo theo ngưỡng
           </li>
           <li>
             <Icon name="clipboard" size={22} />
-            {t('login.feature.orders')}
+            Y lệnh, đơn thuốc và kế hoạch chăm sóc tập trung
           </li>
           <li>
             <Icon name="shield" size={22} />
-            {t('login.feature.roles')}
+            Phân quyền theo vai trò, có nhật ký hệ thống
           </li>
         </ul>
       </section>
@@ -81,12 +79,12 @@ export function LoginPage() {
       <section className="login-panel">
         <form className="login-card" onSubmit={handleSubmit} noValidate>
           <div>
-            <h1 className="login-title">{t('login.title')}</h1>
-            <p className="login-subtitle">{t('login.subtitle')}</p>
+            <h1 className="login-title">Đăng nhập</h1>
+            <p className="login-subtitle">Dành cho bác sĩ, nhân viên trung tâm và quản trị viên.</p>
           </div>
 
           <div className="field">
-            <label htmlFor="login-identifier">{t('login.identifier')}</label>
+            <label htmlFor="login-identifier">Email hoặc số điện thoại</label>
             <div className="field-input">
               <span className="field-icon">
                 <Icon name="user" />
@@ -95,7 +93,7 @@ export function LoginPage() {
                 id="login-identifier"
                 type="text"
                 autoComplete="username"
-                placeholder={t('login.identifierPlaceholder')}
+                placeholder="Nhập email hoặc số điện thoại"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 disabled={submitting}
@@ -104,11 +102,11 @@ export function LoginPage() {
           </div>
 
           <div className="field">
-            <label htmlFor="login-password">{t('login.password')}</label>
+            <label htmlFor="login-password">Mật khẩu</label>
             <PasswordInput
               id="login-password"
               autoComplete="current-password"
-              placeholder={t('login.passwordPlaceholder')}
+              placeholder="Nhập mật khẩu"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={submitting}
@@ -116,17 +114,17 @@ export function LoginPage() {
           </div>
 
           <Link to="/forgot-password" className="login-forgot">
-            {t('login.forgot')}
+            Quên mật khẩu?
           </Link>
 
           {error && (
             <div className="login-error" role="alert">
-              {t(error)}
+              {error}
             </div>
           )}
 
           <button type="submit" className="btn-primary" disabled={submitting}>
-            {submitting ? t('login.submitting') : t('login.submit')}
+            {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
         </form>
       </section>

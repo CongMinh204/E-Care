@@ -9,9 +9,11 @@ import com.ecare.backend.dto.live.WatchDashboardResponse.LastMinuteHeartRate;
 import com.ecare.backend.dto.live.WatchDashboardResponse.Metric;
 import com.ecare.backend.dto.live.WatchDashboardResponse.MinuteSample;
 import com.ecare.backend.dto.live.WatchDashboardResponse.WatchPatient;
+import com.ecare.backend.entity.AlertCodes;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
+import com.ecare.backend.repository.AlertRepository;
 import com.ecare.backend.repository.DeviceRepository;
 import com.ecare.backend.repository.DoctorRepository;
 import com.ecare.backend.repository.UserRepository;
@@ -41,6 +43,9 @@ public class WatchService {
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
     private final PatientAccessService patientAccess;
+    private final AuditLogService auditLogService;
+    private final AlertRepository alertRepository;
+    private final DoctorPatientAlertService patientAlertService;
     private final String deviceUid;
 
     public WatchService(LiveStore store,
@@ -48,12 +53,18 @@ public class WatchService {
             DoctorRepository doctorRepository,
             UserRepository userRepository,
             PatientAccessService patientAccess,
+            AuditLogService auditLogService,
+            AlertRepository alertRepository,
+            DoctorPatientAlertService patientAlertService,
             @Value("${ecare.serial.device-uid:${ECARE_SERIAL_DEVICE_UID:}}") String deviceUid) {
         this.store = store;
         this.deviceRepository = deviceRepository;
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
         this.patientAccess = patientAccess;
+        this.auditLogService = auditLogService;
+        this.alertRepository = alertRepository;
+        this.patientAlertService = patientAlertService;
         this.deviceUid = deviceUid;
     }
 
@@ -70,7 +81,8 @@ public class WatchService {
 
         List<LiveStore.Sample> history = store.history();
         List<LiveStore.Sample> last = history.subList(Math.max(0, history.size() - SPARK_SIZE), history.size());
-        List<LiveAlert> open = store.alerts().stream().filter(a -> "OPEN".equals(a.status)).toList();
+        List<LiveAlert> open = store.alerts().stream()
+                .filter(a -> !AlertCodes.STATE_RESOLVED.equals(a.status)).toList();
 
         List<LiveStore.Sample> minuteList = store.lastMinuteHistory();
         Integer minHr = minuteList.isEmpty() ? null
@@ -81,6 +93,7 @@ public class WatchService {
                 .map(s -> new MinuteSample(s.t(), s.bpm(), s.spo2()))
                 .toList();
 
+        logView(actor, patient, AuditLogService.VIEW_VITALS, "Viewed watch dashboard");
         return new WatchDashboardResponse(
                 toWatchPatient(patient),
                 doctorInfo.name(),
@@ -104,7 +117,8 @@ public class WatchService {
         if (!"hr".equals(metric) && !"spo2".equals(metric)) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "metric must be hr or spo2");
         }
-        watchPatient(actor);
+        logView(actor, watchPatient(actor), AuditLogService.VIEW_VITALS,
+                "Viewed vital sign history (" + metric + ")");
         List<VitalHistoryResponse.Point> points = store.history().stream()
                 .map(s -> new VitalHistoryResponse.Point(s.t(), "hr".equals(metric) ? s.bpm() : s.spo2()))
                 .toList();
@@ -113,30 +127,43 @@ public class WatchService {
 
     @Transactional(readOnly = true)
     public List<LiveAlert> alerts(CurrentActor actor) {
-        watchPatient(actor);
+        logView(actor, watchPatient(actor), AuditLogService.VIEW_ALERTS, "Viewed saved watch alerts");
         return store.alerts();
     }
 
-    /** UC-40: only a family member or the doctor acknowledges an alert (BR-14). */
-    @Transactional(readOnly = true)
+    /**
+     * UC-40: the responsible doctor or a family member with an accepted link acknowledges
+     * an open alert of the watch's patient (BR-14).
+     */
+    @Transactional
     public void acknowledge(CurrentActor actor, long alertId) {
         if (!actor.isDoctor() && !actor.isFamilyMember()) {
             throw new ApiException(ErrorCode.FORBIDDEN);
         }
-        watchPatient(actor);
-        if (!store.acknowledge(alertId)) {
-            throw new ApiException(ErrorCode.ALERT_NOT_FOUND);
+        Patient patient = watchPatient(actor);
+        if (actor.isDoctor()) {
+            patientAlertService.acknowledge(actor, patient.getPatientId(), alertId);
+            return;
         }
+        // The alert must belong to the watch's patient, not just exist.
+        alertRepository.findByIdAndPatientPatientId(alertId, patient.getPatientId())
+                .orElseThrow(() -> new ApiException(ErrorCode.ALERT_NOT_FOUND));
+        int updated = alertRepository.acknowledgeForFamily(
+                patient.getPatientId(), alertId, userRepository.getReferenceById(actor.userId()));
+        if (updated == 0) {
+            throw new ApiException(ErrorCode.CONFLICT, "Only an open alert with an accepted family link can be acknowledged");
+        }
+        auditLogService.recordInTransaction(actor.userId(), "ACKNOWLEDGE_ALERT", "Alert", alertId,
+                "Family member acknowledged patient alert", actor.ipAddress());
     }
 
-    /** UC-41: only the responsible doctor resolves an alert (BR-14). */
-    @Transactional(readOnly = true)
+    /** UC-41: only the responsible doctor resolves an alert of the watch's patient (BR-14). */
+    @Transactional
     public void resolve(CurrentActor actor, long alertId, String note) {
-        patientAccess.requireResponsibleDoctor(actor, watchPatient(actor));
+        Patient patient = watchPatient(actor);
         String text = note == null ? "" : note.trim();
-        if (!store.resolve(alertId, text.length() > 500 ? text.substring(0, 500) : text)) {
-            throw new ApiException(ErrorCode.ALERT_NOT_FOUND);
-        }
+        patientAlertService.resolve(actor, patient.getPatientId(), alertId,
+                text.length() > 500 ? text.substring(0, 500) : text);
     }
 
     /**
@@ -148,6 +175,7 @@ public class WatchService {
             throw new ApiException(ErrorCode.DEVICE_NOT_ASSIGNED);
         }
         Patient patient = deviceRepository.findByDeviceUid(deviceUid)
+                .filter(d -> "Active".equals(d.getStatus()))
                 .map(d -> d.getPatient())
                 .orElseThrow(() -> new ApiException(ErrorCode.DEVICE_NOT_ASSIGNED));
         if (patient == null) {
@@ -155,6 +183,12 @@ public class WatchService {
         }
         patientAccess.requireCanViewPatient(actor, patient);
         return patient;
+    }
+
+    /** BR-21: reading a patient's vital signs or alerts is written to the audit log. */
+    private void logView(CurrentActor actor, Patient patient, String action, String details) {
+        auditLogService.record(actor.userId(), action, "Patient", patient.getPatientId().longValue(), details,
+                actor.ipAddress());
     }
 
     private record DoctorInfo(String name, String phone) {

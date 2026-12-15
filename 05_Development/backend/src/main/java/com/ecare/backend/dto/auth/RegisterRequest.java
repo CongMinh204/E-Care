@@ -44,6 +44,16 @@ public record RegisterRequest(
             this.dbValue = dbValue;
         }
 
+        /** The gender stored in the Patient table, or null when the text is not one of the three values. */
+        public static Gender fromDbValue(String value) {
+            for (Gender g : values()) {
+                if (g.dbValue.equalsIgnoreCase(value)) {
+                    return g;
+                }
+            }
+            return null;
+        }
+
         public String getDbValue() {
             return dbValue;
         }

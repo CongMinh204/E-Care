@@ -1,15 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput,
   TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { sendSymptomReport, type SymptomSeverity } from '../api/elderly/symptomReports';
+import { fetchCatalogSymptoms, sendSymptomReport, type SymptomSeverity } from '../api/elderly/symptomReports';
 import { ApiError } from '../api/client';
 import { C } from '../components/vitalsTheme';
-import { errorKey, useI18n } from '../i18n/context';
+import { errorKey } from '../i18n/errors'
 import { Card } from '../components/Card';
-import ScreenHeader from '../components/ScreenHeader';
 
-const SYMPTOMS = ['Chóng mặt', 'Đau ngực', 'Khó thở', 'Mệt mỏi', 'Đau đầu', 'Buồn nôn'];
 const LEVELS: { key: SymptomSeverity; label: string }[] = [
   { key: 'MILD', label: 'Nhẹ' },
   { key: 'MODERATE', label: 'Vừa' },
@@ -30,12 +28,22 @@ function Choice({ text, on, onPress, flex }:
 }
 
 export default function SymptomReportScreen({ navigation }: any) {
-  const { t } = useI18n();
+  const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [severity, setSeverity] = useState<SymptomSeverity>('MODERATE');
   const [dangerous, setDangerous] = useState(false);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+
+  // The symptom list comes from the catalog that Staff manage.
+  useEffect(() => {
+    let alive = true;
+    fetchCatalogSymptoms()
+      .then(list => { if (alive) setSymptoms(list.map(s => s.name)); })
+      .catch(() => { if (alive) setLoadFailed(true); });
+    return () => { alive = false; };
+  }, []);
 
   const toggle = (s: string) =>
     setSel(cur => (cur.includes(s) ? cur.filter(x => x !== s) : [...cur, s]));
@@ -47,7 +55,7 @@ export default function SymptomReportScreen({ navigation }: any) {
       await sendSymptomReport({ symptoms: sel, severity, dangerous, note: note.trim() });
       navigation.goBack();
     } catch (e) {
-      Alert.alert('Chưa gửi được', t(errorKey(e instanceof ApiError ? e.code : 'UNKNOWN_ERROR')));
+      Alert.alert('Chưa gửi được', errorKey(e instanceof ApiError ? e.code : 'UNKNOWN_ERROR'));
     } finally {
       setSending(false);
     }
@@ -57,16 +65,16 @@ export default function SymptomReportScreen({ navigation }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScreenHeader title="Báo triệu chứng" onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
           <Card>
             <Text style={{ fontSize: 20, fontWeight: '800', color: C.text }}>Bạn đang gặp triệu chứng nào?</Text>
             <Text style={{ color: C.sub, marginTop: 6, marginBottom: 14 }}>Chạm để chọn, có thể chọn nhiều.</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {SYMPTOMS.map(s => (
+              {symptoms.map(s => (
                 <Choice key={s} text={s} on={sel.includes(s)} onPress={() => toggle(s)} />
               ))}
+              {loadFailed && <Text style={{ color: C.red }}>Chưa tải được danh sách triệu chứng.</Text>}
             </View>
           </Card>
 

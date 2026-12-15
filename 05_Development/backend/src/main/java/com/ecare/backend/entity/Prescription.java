@@ -43,8 +43,7 @@ public class Prescription {
     @Column(name = "doctor_id", nullable = false)
     private Integer doctorId;
 
-    @NotNull
-    @Column(name = "appointment_id", nullable = false)
+    @Column(name = "appointment_id")
     private Integer appointmentId;
 
     @Nationalized

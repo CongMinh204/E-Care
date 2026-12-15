@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { ComingSoon } from '../components/ComingSoon'
+import AuditLogPage from '../admin/AuditLogPage'
 import { AccountManagementPage } from '../common/AccountManagementPage'
 import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
@@ -14,12 +15,16 @@ import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
 import { GuestHomePage } from '../guest/GuestHomePage'
 import { LoginPage } from '../guest/LoginPage'
 import AlertsPage from '../staff/AlertsPage'
+import CaregiverTasksPage from '../staff/CaregiverTasksPage'
 import { CheckInPage } from '../staff/CheckInPage'
 import DevicesPage from '../staff/DevicesPage'
 import { DoctorSchedulePage } from '../staff/DoctorSchedulePage'
-import StaffPatientDetailPage from '../staff/PatientDetailPage'
-import StaffPatientListPage from '../staff/PatientListPage'
+import StaffPatientListPage from '../staff/StaffPatientListPage'
+import StaffPatientProfilePage from '../staff/StaffPatientProfilePage'
+import DoctorReportPage from '../staff/DoctorReportPage'
+import DoctorReportPatientsPage from '../staff/DoctorReportPatientsPage'
 import SymptomCatalogPage from '../staff/SymptomCatalogPage'
+import TaskCatalogPage from '../staff/TaskCatalogPage'
 import type { WebRole } from '../types/auth'
 import { RequireRole } from './RequireRole'
 import { RootRedirect } from './RootRedirect'
@@ -33,7 +38,8 @@ const SUB_PAGES: Partial<Record<WebRole, RouteObject[]>> = {
     { path: '/doctor/patients/:id', element: <PatientDetailPage /> },
   ],
   STAFF: [
-    { path: '/staff/patients/:id', element: <StaffPatientDetailPage /> },
+    { path: '/staff/patients/:id', element: <StaffPatientProfilePage /> },
+    { path: '/staff/doctor-reports/:doctorId', element: <DoctorReportPatientsPage /> },
   ],
 }
 
@@ -47,11 +53,15 @@ const PAGES: Record<string, ReactNode> = {
   [HOME_PATH.STAFF]: <CheckInPage />,
   '/staff/patients': <StaffPatientListPage />,
   '/staff/alerts': <AlertsPage />,
+  '/staff/caregiver-tasks': <CaregiverTasksPage />,
   '/staff/devices': <DevicesPage />,
   '/staff/doctor-schedules': <DoctorSchedulePage />,
+  '/staff/doctor-reports': <DoctorReportPage />,
   '/staff/symptom-catalog': <SymptomCatalogPage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,
+  '/admin/audit-log': <AuditLogPage />,
   '/staff/accounts': <AccountManagementPage />,
+  '/staff/task-catalog': <TaskCatalogPage />,
 }
 
 function roleRoutes(role: WebRole): RouteObject {

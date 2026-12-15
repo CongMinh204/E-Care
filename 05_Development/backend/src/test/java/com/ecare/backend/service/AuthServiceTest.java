@@ -11,6 +11,9 @@ import static org.mockito.Mockito.when;
 
 import com.ecare.backend.dto.auth.LoginRequest;
 import com.ecare.backend.dto.auth.LoginResponse;
+import com.ecare.backend.entity.Patient;
+import com.ecare.backend.repository.PatientRepository;
+import com.ecare.backend.security.AuthenticatedUser;
 import com.ecare.backend.entity.Platform;
 import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.UserRole;
@@ -33,6 +36,7 @@ class AuthServiceTest {
     // Low cost factor to keep the tests fast
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private final JwtService jwtService = new JwtService("test-secret-with-at-least-32-characters!", 60);
+    private final PatientRepository patients = mock(PatientRepository.class);
     private UserRepository userRepository;
     private AuditLogService auditLogService;
     private AuthService authService;
@@ -41,7 +45,7 @@ class AuthServiceTest {
     void setUp() {
         userRepository = mock(UserRepository.class);
         auditLogService = mock(AuditLogService.class);
-        authService = new AuthService(userRepository, encoder, jwtService, auditLogService);
+        authService = new AuthService(userRepository, patients, encoder, jwtService, auditLogService);
     }
 
     private User account(int id, UserRole role, UserStatus status) {
@@ -66,6 +70,24 @@ class AuthServiceTest {
     }
 
     @Test
+    void elderlyGenderComesFromTheSignedInPatientsProfile() {
+        User elderly = account(6, UserRole.ELDERLY, UserStatus.Active);
+        Patient patient = new Patient();
+        patient.setGender("Male");
+        when(userRepository.findByPhone("0900000006")).thenReturn(Optional.of(elderly));
+        when(userRepository.findById(6)).thenReturn(Optional.of(elderly));
+        when(patients.findByUserId(6)).thenReturn(Optional.of(patient));
+        var principal = new AuthenticatedUser(6, "Sample", UserRole.ELDERLY);
+
+        var login = authService.login(new LoginRequest("0900000006", PASSWORD, Platform.MOBILE), IP);
+        assertThat(login.user().gender()).isEqualTo("Male");
+        patient.setGender("Female");
+        assertThat(authService.currentUser(principal).gender()).isEqualTo("Female");
+        when(patients.findByUserId(6)).thenReturn(Optional.empty());
+        assertThat(authService.currentUser(principal).gender()).isNull();
+    }
+
+    @Test
     void doctorLogsInOnWebWithPhone() {
         User doctor = account(3, UserRole.DOCTOR, UserStatus.Active);
         when(userRepository.findByPhone("0900000003")).thenReturn(Optional.of(doctor));
@@ -73,6 +95,8 @@ class AuthServiceTest {
         LoginResponse response = authService.login(new LoginRequest("0900 000 003", PASSWORD, Platform.WEB), IP);
 
         assertThat(response.user().role()).isEqualTo(UserRole.DOCTOR);
+        assertThat(response.user().gender()).isNull();
+        verify(patients, never()).findByUserId(any());
         assertThat(jwtService.parseUserId(response.token())).contains(3);
         verify(auditLogService).record(eq(3), eq(AuditLogService.LOGIN), eq("User"), eq(3L), anyString(), eq(IP));
     }
@@ -99,13 +123,14 @@ class AuthServiceTest {
     }
 
     @Test
-    void unknownAccountIsRefusedWithoutAuditLog() {
+    void unknownAccountIsRefusedAndKeptInTheLogWithoutAnAccount() {
         when(userRepository.findByPhone(anyString())).thenReturn(Optional.empty());
 
         ErrorCode code = errorOf(() -> authService.login(new LoginRequest("0999999999", PASSWORD, Platform.WEB), IP));
 
         assertThat(code).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
         verify(auditLogService, never()).record(any(), any(), any(), any(), any(), any());
+        verify(auditLogService).recordUnknownLogin(eq("0999999999"), anyString(), eq(IP));
     }
 
     @Test

@@ -4,8 +4,7 @@ import { requestPasswordReset, resetPassword } from '../api/common/auth'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { PasswordInput } from '../components/PasswordInput'
-import { errorKey, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorKey } from '../i18n/errors'
 import '../css/LoginPage.css'
 
 // Same rule as the back end (BR-22): 8+ characters, an uppercase letter, a number, a special character.
@@ -17,14 +16,13 @@ type Step = 'request' | 'reset' | 'done'
 
 /** UC-03 Reset Password (mock-up Web_QuenMatKhau): ask for a code, then enter the code and a new password. */
 export function ForgotPasswordPage() {
-  const { t } = useI18n()
 
   const [step, setStep] = useState<Step>('request')
   const [identifier, setIdentifier] = useState('')
   const [otp, setOtp] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<MessageKey | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0) // time before "send again" works
 
@@ -53,7 +51,7 @@ export function ForgotPasswordPage() {
   const handleRequest = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!identifier.trim()) {
-      setError('forgot.emptyRequest')
+      setError('Vui lòng nhập email hoặc số điện thoại.')
       return
     }
     void sendCode()
@@ -62,15 +60,15 @@ export function ForgotPasswordPage() {
   const handleReset = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!otp.trim() || !password) {
-      setError('forgot.emptyReset')
+      setError('Vui lòng nhập mã xác nhận và mật khẩu mới.')
       return
     }
     if (!PASSWORD_RULE.test(password)) {
-      setError('forgot.passwordRule')
+      setError('Mật khẩu ít nhất 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.')
       return
     }
     if (password !== confirm) {
-      setError('forgot.mismatch')
+      setError('Mật khẩu nhập lại không khớp.')
       return
     }
     setSubmitting(true)
@@ -90,14 +88,14 @@ export function ForgotPasswordPage() {
       <section className="login-panel">
         <div className="login-card">
           <div>
-            <h1 className="login-title">{t('page.forgot.title')}</h1>
-            <p className="login-subtitle">{t(step === 'request' ? 'forgot.requestHint' : 'forgot.sentInfo')}</p>
+            <h1 className="login-title">Quên mật khẩu</h1>
+            <p className="login-subtitle">{step === 'request' ? 'Nhập email hoặc số điện thoại của tài khoản để nhận mã xác nhận.' : 'Nếu tài khoản hợp lệ, mã xác nhận 6 chữ số đã được gửi. Mã có hiệu lực 10 phút.'}</p>
           </div>
 
           {step === 'request' && (
             <form className="login-card-form" onSubmit={handleRequest} noValidate>
               <div className="field">
-                <label htmlFor="forgot-identifier">{t('login.identifier')}</label>
+                <label htmlFor="forgot-identifier">Email hoặc số điện thoại</label>
                 <div className="field-input">
                   <span className="field-icon">
                     <Icon name="user" />
@@ -106,7 +104,7 @@ export function ForgotPasswordPage() {
                     id="forgot-identifier"
                     type="text"
                     autoComplete="username"
-                    placeholder={t('login.identifierPlaceholder')}
+                    placeholder="Nhập email hoặc số điện thoại"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     disabled={submitting}
@@ -115,11 +113,11 @@ export function ForgotPasswordPage() {
               </div>
               {error && (
                 <div className="login-error" role="alert">
-                  {t(error)}
+                  {error}
                 </div>
               )}
               <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? t('forgot.sending') : t('forgot.send')}
+                {submitting ? 'Đang gửi…' : 'Gửi mã'}
               </button>
             </form>
           )}
@@ -127,7 +125,7 @@ export function ForgotPasswordPage() {
           {step === 'reset' && (
             <form className="login-card-form" onSubmit={handleReset} noValidate>
               <div className="field">
-                <label htmlFor="forgot-otp">{t('forgot.otp')}</label>
+                <label htmlFor="forgot-otp">Mã xác nhận</label>
                 <div className="field-input">
                   <span className="field-icon">
                     <Icon name="shield" />
@@ -138,7 +136,7 @@ export function ForgotPasswordPage() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}
-                    placeholder={t('forgot.otpPlaceholder')}
+                    placeholder="Nhập mã 6 chữ số"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
                     disabled={submitting}
@@ -146,7 +144,7 @@ export function ForgotPasswordPage() {
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="forgot-password">{t('forgot.newPassword')}</label>
+                <label htmlFor="forgot-password">Mật khẩu mới</label>
                 <PasswordInput
                   id="forgot-password"
                   autoComplete="new-password"
@@ -156,7 +154,7 @@ export function ForgotPasswordPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="forgot-confirm">{t('forgot.confirmPassword')}</label>
+                <label htmlFor="forgot-confirm">Nhập lại mật khẩu mới</label>
                 <PasswordInput
                   id="forgot-confirm"
                   autoComplete="new-password"
@@ -165,14 +163,14 @@ export function ForgotPasswordPage() {
                   disabled={submitting}
                 />
               </div>
-              <div className="login-subtitle">{t('forgot.passwordRule')}</div>
+              <div className="login-subtitle">Mật khẩu ít nhất 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.</div>
               {error && (
                 <div className="login-error" role="alert">
-                  {t(error)}
+                  {error}
                 </div>
               )}
               <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? t('forgot.submitting') : t('forgot.submit')}
+                {submitting ? 'Đang đổi…' : 'Đổi mật khẩu'}
               </button>
               <button
                 type="button"
@@ -180,15 +178,15 @@ export function ForgotPasswordPage() {
                 disabled={submitting || secondsLeft > 0}
                 onClick={() => void sendCode()}
               >
-                {secondsLeft > 0 ? `${t('forgot.resendIn')} ${secondsLeft}s` : t('forgot.resend')}
+                {secondsLeft > 0 ? `Gửi lại mã sau ${secondsLeft}s` : 'Gửi lại mã'}
               </button>
             </form>
           )}
 
-          {step === 'done' && <div className="login-info">{t('forgot.done')}</div>}
+          {step === 'done' && <div className="login-info">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</div>}
 
           <Link to="/login" className={step === 'done' ? 'btn-primary' : 'btn-secondary'}>
-            {t('common.backToLogin')}
+            Quay lại đăng nhập
           </Link>
         </div>
       </section>

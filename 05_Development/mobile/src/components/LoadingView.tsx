@@ -1,14 +1,12 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
-import { useI18n } from '../i18n/context'
 import { colors } from './theme'
 
 /** Full-screen spinner while data is loading. */
 export function LoadingView() {
-  const { t } = useI18n()
   return (
     <View style={styles.container}>
       <ActivityIndicator color={colors.primary} size="large" />
-      <Text style={styles.text}>{t('common.loading')}</Text>
+      <Text style={styles.text}>Đang tải...</Text>
     </View>
   )
 }

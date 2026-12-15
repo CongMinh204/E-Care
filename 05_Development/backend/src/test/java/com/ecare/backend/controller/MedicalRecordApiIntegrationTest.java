@@ -1,0 +1,169 @@
+package com.ecare.backend.controller;
+
+import com.ecare.backend.entity.*;
+import com.ecare.backend.security.AuthenticatedUser;
+import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {
+        "spring.flyway.enabled=false",
+        "spring.datasource.url=jdbc:h2:mem:medical-record-api;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa", "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop", "ecare.serial.enabled=false"
+})
+@Transactional
+@DirtiesContext
+class MedicalRecordApiIntegrationTest {
+    @Autowired private WebApplicationContext context;
+    @Autowired private EntityManager em;
+    private MockMvc mvc;
+    private Doctor owner;
+    private Patient patient;
+    private int account = 1;
+    private final LocalDateTime day = LocalDateTime.of(2026, 12, 14, 9, 30);
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        owner = doctor("Responsible Doctor", "Nội tổng quát");
+        patient = Patient.builder().userId(user(UserRole.ELDERLY, "Test Patient").getUserId())
+                .patientCode("REC-01").responsibleDoctorId(owner.getDoctorId())
+                .dateOfBirth(LocalDate.of(1952, 3, 12)).gender("Male").status("Active").build();
+        em.persist(patient);
+        em.persist(MedicalRecord.builder().patient(patient).allergies("Penicillin").build());
+    }
+
+    @Test
+    void returnsLatestCompletedVisitWithoutUsingFutureBookingsAndBreaksTimeTies() throws Exception {
+        Doctor examiner = doctor("Examining Doctor", "Tim mạch");
+        visit(owner, day.minusDays(1), "Completed", "Old note");
+        visit(owner, day, "Completed", "Earlier ID");
+        Appointment selected = visit(examiner, day, "Completed", "Saved disease course");
+        visit(owner, day.plusDays(1), "Booked", "Private draft");
+        visit(owner, day.plusDays(2), "Cancelled", "Cancelled note");
+        em.flush();
+        mvc.perform(get(path()).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.appointmentId").value(selected.getAppointmentId()))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.doctorName").value("Examining Doctor"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.specialty").value("Tim mạch"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.reason").value("Saved visit reason"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.symptoms").value("Saved disease course"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.findings").value("Saved findings"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.diagnosis").value("Saved diagnosis"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.advice").value("Saved advice"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.checkInTime").value("2026-12-14T09:15:00"))
+                .andExpect(jsonPath("$.payload.appointments.length()").value(5));
+    }
+
+    @Test
+    void omitsLatestCompletedVisitWhenOnlyABookingExists() throws Exception {
+        visit(owner, day, "Booked", "Private draft");
+        mvc.perform(get(path()).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.allergies").value("Penicillin"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit").doesNotExist());
+    }
+
+    @Test
+    void historyUpdateRetainsLatestCompletedVisit() throws Exception {
+        Appointment selected = visit(owner, day, "Completed", "Saved history");
+        mvc.perform(put(path()).with(authentication(auth(owner.getUser())))
+                        .contentType("application/json").content("{\"allergies\":\"New allergy\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.allergies").value("New allergy"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.appointmentId").value(selected.getAppointmentId()))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.symptoms").value("Saved history"));
+        org.assertj.core.api.Assertions.assertThat(selected.getSymptoms()).isEqualTo("Saved history");
+    }
+
+    @Test
+    void familyReaderDoesNotReceiveDoctorExamNotes() throws Exception {
+        visit(owner, day, "Completed", "Internal disease course");
+        User relative = user(UserRole.FAMILY_MEMBER, "Relative");
+        FamilyMember family = new FamilyMember();
+        family.setUser(relative);
+        family.setAddress("Test address");
+        em.persist(family);
+        FamilyLink link = new FamilyLink();
+        link.setFamilyMember(family); link.setPatient(patient); link.setRequestedBy(relative.getUserId());
+        link.setRelationship("Child"); link.setStatus("Accepted"); link.setRequestedAt(day);
+        em.persist(link);
+        mvc.perform(get(path()).with(authentication(auth(relative))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.allergies").value("Penicillin"))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit").doesNotExist());
+    }
+
+    private String path() { return "/api/v1/patients/" + patient.getPatientId() + "/medical-record"; }
+
+    @Test
+    void pdfEndpointEnforcesDoctorAndPatientAccessWithRealSecurity() throws Exception {
+        Doctor examiner = doctor("Examining Doctor", "Tim mạch");
+        Doctor stranger = doctor("Unrelated Doctor", "Other specialty");
+        visit(examiner, day, "Completed", "Saved history");
+        mvc.perform(get(path() + ".pdf").with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"));
+        mvc.perform(get(path() + ".pdf").with(authentication(auth(examiner.getUser()))))
+                .andExpect(status().isOk());
+        mvc.perform(get(path() + ".pdf").with(authentication(auth(stranger.getUser()))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get(path() + ".pdf").with(authentication(auth(user(UserRole.FAMILY_MEMBER, "Relative")))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path() + ".pdf"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/patients/999999/medical-record.pdf").with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isNotFound());
+    }
+
+    private Appointment visit(Doctor doctor, LocalDateTime start, String status, String symptoms) {
+        Appointment a = new Appointment();
+        a.setPatient(patient); a.setDoctor(doctor); a.setScheduledStart(start); a.setScheduledEnd(start.plusMinutes(30));
+        a.setStatus(status); a.setCheckInTime(start.minusMinutes(15)); a.setReason("Saved visit reason");
+        a.setSymptoms(symptoms); a.setFindings("Saved findings"); a.setDiagnosis("Saved diagnosis");
+        a.setConclusion("Saved conclusion"); a.setAdvice("Saved advice"); a.setSuggestedReexamDate(start.toLocalDate().plusDays(14));
+        em.persist(a);
+        return a;
+    }
+
+    private Doctor doctor(String name, String specialty) {
+        Doctor d = new Doctor();
+        d.setUser(user(UserRole.DOCTOR, name)); d.setSpecialty(specialty); d.setLicenseNumber("REC-" + account);
+        d.setQualification("Doctor"); d.setYearsOfExperience(10); d.setRoom("P.101");
+        em.persist(d);
+        return d;
+    }
+
+    private User user(UserRole role, String name) {
+        int id = account++;
+        User u = new User();
+        u.setFullName(name); u.setPhone("099" + String.format("%07d", id)); u.setCccd(String.format("%012d", id));
+        u.setPasswordHash("test-hash"); u.setRole(role); u.setStatus(UserStatus.Active);
+        em.persist(u);
+        return u;
+    }
+
+    private UsernamePasswordAuthenticationToken auth(User user) {
+        return new UsernamePasswordAuthenticationToken(new AuthenticatedUser(user.getUserId(), user.getFullName(), user.getRole()),
+                null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
+    }
+}

@@ -4,35 +4,32 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { AuthShell } from '../components/AuthShell'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { GuestRoutes } from '../navigation/routes'
 
 interface Choice {
   route: 'RegisterElderly' | 'RegisterFamily'
   icon: keyof typeof Ionicons.glyphMap
-  title: MessageKey
-  hint: MessageKey
+  title: string
+  hint: string
 }
 
 const CHOICES: Choice[] = [
-  { route: 'RegisterElderly', icon: 'person-outline', title: 'register.type.elderly', hint: 'register.type.elderlyHint' },
-  { route: 'RegisterFamily', icon: 'people-outline', title: 'register.type.family', hint: 'register.type.familyHint' },
+  { route: 'RegisterElderly', icon: 'person-outline', title: 'Tôi là người cao tuổi', hint: 'Tự theo dõi sức khỏe, uống thuốc và đặt lịch khám' },
+  { route: 'RegisterFamily', icon: 'people-outline', title: 'Tôi là người nhà', hint: 'Theo dõi và chăm sóc người thân từ xa' },
 ]
 
 /** UC-08 Register Account, first screen (mock-up DK_ChonLoai): who is registering. */
 export function RegisterTypeScreen() {
-  const { t } = useI18n()
   const navigation = useNavigation<NativeStackNavigationProp<GuestRoutes>>()
 
   return (
     <AuthShell
-      title={t('register.title')}
+      title="ĐĂNG KÝ TÀI KHOẢN"
       onBack={() => navigation.goBack()}
-      footerLabel={t('register.haveAccount')}
+      footerLabel="Bạn đã có tài khoản? Đăng nhập ngay"
       onFooterPress={() => navigation.navigate('Login')}
     >
-      <Text style={styles.question}>{t('register.type.title')}</Text>
+      <Text style={styles.question}>Bạn đăng ký với tư cách nào?</Text>
       {CHOICES.map((choice) => (
         <Pressable
           key={choice.route}
@@ -44,13 +41,13 @@ export function RegisterTypeScreen() {
             <Ionicons name={choice.icon} size={26} color={colors.primary} />
           </View>
           <View style={styles.texts}>
-            <Text style={styles.cardTitle}>{t(choice.title)}</Text>
-            <Text style={styles.cardHint}>{t(choice.hint)}</Text>
+            <Text style={styles.cardTitle}>{choice.title}</Text>
+            <Text style={styles.cardHint}>{choice.hint}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </Pressable>
       ))}
-      <Text style={styles.note}>{t('register.type.note')}</Text>
+      <Text style={styles.note}>Bạn có thể liên kết với người thân sau khi đăng ký.</Text>
     </AuthShell>
   )
 }

@@ -22,7 +22,6 @@ import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.CaregiverRepository;
 import com.ecare.backend.repository.DoctorRepository;
-import com.ecare.backend.repository.NurseRepository;
 import com.ecare.backend.repository.StaffRepository;
 import com.ecare.backend.repository.UserRepository;
 import com.ecare.backend.security.AuthenticatedUser;
@@ -56,7 +55,7 @@ class AccountServiceTest {
         staffRepository = mock(StaffRepository.class);
         auditLogService = mock(AuditLogService.class);
         service = new AccountService(userRepository, doctorRepository, staffRepository,
-                mock(NurseRepository.class), mock(CaregiverRepository.class), encoder, auditLogService);
+                mock(CaregiverRepository.class), encoder, auditLogService);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             if (u.getUserId() == null) {
@@ -177,9 +176,9 @@ class AccountServiceTest {
     @Test
     void listShowsOnlyManagedRolesAndFilters() {
         User doctor = user(3, UserRole.DOCTOR, "0900000003", "doctor@ecare.test");
-        User locked = user(4, UserRole.NURSE, "0900000004", "nurse@ecare.test");
+        User locked = user(4, UserRole.CAREGIVER, "0900000005", "caregiver@ecare.test");
         locked.setStatus(UserStatus.Locked);
-        when(userRepository.findByRoleInOrderByFullNameAsc(Set.of(UserRole.DOCTOR, UserRole.NURSE, UserRole.CAREGIVER)))
+        when(userRepository.findByRoleInOrderByFullNameAsc(Set.of(UserRole.DOCTOR, UserRole.CAREGIVER)))
                 .thenReturn(List.of(doctor, locked));
 
         assertThat(service.list(UserRole.STAFF, null, null, null)).hasSize(2);
