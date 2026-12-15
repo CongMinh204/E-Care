@@ -39,12 +39,12 @@ Web and mobile only talk to the back end through the REST API. They do not share
 
 ### `backend/`
 
-| Path | Content |
-|---|---|
-| `src/main/java/com/ecare/backend/` | Java code. Layering: `Controller → Service → Repository`, plus entities and DTOs. `config/` holds security settings. |
-| `src/main/resources/application.yml` | Settings. The database connection comes only from environment variables (no password in the file). |
-| `src/main/resources/db/migration/` | Flyway migrations `V1__…sql`, `V2__…sql`, … They create and change the database. **Never edit a migration that has already run; add a new numbered file.** |
-| `src/test/` | Tests |
+| Path                                   | Content                                                                                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main/java/com/ecare/backend/`   | Java code. Layering: `Controller → Service → Repository`, plus entities and DTOs. `config/` holds security settings.                                              |
+| `src/main/resources/application.yml` | Settings. The database connection comes only from environment variables (no password in the file).                                                                      |
+| `src/main/resources/db/migration/`   | Flyway migrations `V1__…sql`, `V2__…sql`, … They create and change the database. **Never edit a migration that has already run; add a new numbered file.** |
+| `src/test/`                          | Tests                                                                                                                                                                   |
 
 Run: see [`05_Development/SETUP.md`](05_Development/SETUP.md).
 
@@ -119,29 +119,29 @@ for JSON examples and client-side handling.
 
 Both apps put each role's screens in its own folder. The folders match the screen-file prefixes of the mock-up.
 
-| Folder (`web/src/`) | Content | Mock-up prefix |
-|---|---|---|
-| `app/` | router, page layouts, role guards | |
-| `api/` | client that calls the back end (sends the login token) | |
-| `components/` | reusable UI parts (buttons, tables, forms) | |
-| `i18n/` | Vietnamese and English texts | |
-| `types/` | data types matching the back-end DTOs | |
-| `guest/` | guest home page, login, forgot password | `Guest_`, `Web_` |
-| `common/` | profile, notifications | `Web_` |
-| `doctor/` | Doctor screens | `DR_` |
-| `staff/` | Staff screens | `ST_` |
-| `admin/` | Administrator screens | `AD_` |
+| Folder (`web/src/`) | Content                                                | Mock-up prefix       |
+| --------------------- | ------------------------------------------------------ | -------------------- |
+| `app/`              | router, page layouts, role guards                      |                      |
+| `api/`              | client that calls the back end (sends the login token) |                      |
+| `components/`       | reusable UI parts (buttons, tables, forms)             |                      |
+| `i18n/`             | Vietnamese and English texts                           |                      |
+| `types/`            | data types matching the back-end DTOs                  |                      |
+| `guest/`            | guest home page, login, forgot password                | `Guest_`, `Web_` |
+| `common/`           | profile, notifications                                 | `Web_`             |
+| `doctor/`           | Doctor screens                                         | `DR_`              |
+| `staff/`            | Staff screens                                          | `ST_`              |
+| `admin/`            | Administrator screens                                  | `AD_`              |
 
-| Folder (`mobile/src/`) | Content | Mock-up prefix |
-|---|---|---|
-| `navigation/` | one navigator per role, chosen after login | |
-| `api/`, `components/`, `i18n/`, `types/` | same meaning as on the web | |
-| `auth/` | login, forgot password, choose account type, register (elderly / family) | `DK_` |
-| `common/` | profile, notifications | `Chung_` |
-| `elderly/` | Elderly screens | `ND_` |
-| `family/` | Family Member screens | `NN_` |
-| `nurse/` | Nurse screens | `NS_` |
-| `caregiver/` | Caregiver screens | `CG_` |
+| Folder (`mobile/src/`)                         | Content                                                                  | Mock-up prefix |
+| ------------------------------------------------ | ------------------------------------------------------------------------ | -------------- |
+| `navigation/`                                  | one navigator per role, chosen after login                               |                |
+| `api/`, `components/`, `i18n/`, `types/` | same meaning as on the web                                               |                |
+| `auth/`                                        | login, forgot password, choose account type, register (elderly / family) | `DK_`        |
+| `common/`                                      | profile, notifications                                                   | `Chung_`     |
+| `elderly/`                                     | Elderly screens                                                          | `ND_`        |
+| `family/`                                      | Family Member screens                                                    | `NN_`        |
+| `nurse/`                                       | Nurse screens                                                            | `NS_`        |
+| `caregiver/`                                   | Caregiver screens                                                        | `CG_`        |
 
 Self-registration exists only in the mobile app (Elderly and Family Member). Doctor, Nurse, Caregiver, Staff and Administrator accounts are created inside the system.
 

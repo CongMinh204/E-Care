@@ -1,23 +1,38 @@
 package com.ecare.backend.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Nationalized;
 
 import java.time.LocalDate;
 
+@Entity
+@Table(name = "`CarePlan`")
 @Getter
 @Setter
-@Entity
-@Table(name = "CarePlan")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class CarePlan {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "care_plan_id", nullable = false)
-    private Integer id;
+    @Column(name = "care_plan_id")
+    private Integer carePlanId;
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -25,18 +40,15 @@ public class CarePlan {
     private Patient patient;
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "doctor_id", nullable = false)
-    private Doctor doctor;
+    @Column(name = "doctor_id", nullable = false)
+    private Integer doctorId;
 
     @Nationalized
-    @Lob
-    @Column(name = "treatment_goals")
+    @Column(name = "treatment_goals", columnDefinition = "nvarchar(max)")
     private String treatmentGoals;
 
     @Nationalized
-    @Lob
-    @Column(name = "diet_exercise_notes")
+    @Column(name = "diet_exercise_notes", columnDefinition = "nvarchar(max)")
     private String dietExerciseNotes;
 
     @NotNull
@@ -46,10 +58,9 @@ public class CarePlan {
     @Column(name = "end_date")
     private LocalDate endDate;
 
-    @Size(max = 30)
     @NotNull
+    @Size(max = 30)
     @Nationalized
     @Column(name = "status", nullable = false, length = 30)
     private String status;
-
 }

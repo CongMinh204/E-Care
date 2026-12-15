@@ -135,7 +135,7 @@ describe('API client response contract', () => {
   })
 
   it('keeps login and current-user callers receiving DTOs instead of envelopes', async () => {
-    const auth = await import('../../src/api/auth')
+    const auth = await import('../../src/api/common/auth')
     const user = { userId: 4, fullName: 'Test Doctor', email: null, phone: '0900000000', role: 'DOCTOR' }
     const login = { token: 'fake-test-token', expiresAt: '2026-12-08T12:00:00Z', user }
     fetchMock.mockResolvedValueOnce(Response.json({ success: true, message: 'Login successful', payload: login }))
@@ -150,7 +150,7 @@ describe('API client response contract', () => {
   })
 
   it('logs out through the versioned endpoint without parsing a body', async () => {
-    const auth = await import('../../src/api/auth')
+    const auth = await import('../../src/api/common/auth')
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
 
     expect(await auth.logout()).toBeUndefined()

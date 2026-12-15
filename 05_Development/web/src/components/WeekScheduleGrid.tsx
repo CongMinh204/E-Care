@@ -1,0 +1,108 @@
+import { SHIFT_TYPES, type ShiftType } from '../types/workSchedule'
+import { cellKey, toIsoDate, weekDays } from './week'
+import '../css/WeekScheduleGrid.css'
+
+/** Hours of each shift, the same as ShiftType in the back end. */
+const SHIFT_HOURS: Record<ShiftType, string> = {
+  Morning: '07:00 - 11:30',
+  Afternoon: '13:00 - 17:00',
+}
+
+const DAY_KEYS: string[] = [
+  'Thứ 2',
+  'Thứ 3',
+  'Thứ 4',
+  'Thứ 5',
+  'Thứ 6',
+  'Thứ 7',
+  'CN',
+]
+
+const SHIFT_KEYS: Record<ShiftType, string> = {
+  Morning: 'Ca sáng',
+  Afternoon: 'Ca chiều',
+}
+
+interface WeekScheduleGridProps {
+  monday: Date
+  /** Cells the doctor works (see cellKey). */
+  working: ReadonlySet<string>
+  /** Number of appointments per cell (see cellKey); cells with appointments are locked. */
+  appointments?: ReadonlyMap<string, number>
+  /** Given: cells are buttons that switch between working and day off. */
+  onToggle?: (key: string) => void
+  disabled?: boolean
+  /** yyyy-MM-dd; days before it are history and cannot be changed (shown as past). */
+  today?: string
+}
+
+/** "15/12" of a date. */
+function dayMonth(date: Date): string {
+  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** Grid of one week: rows Morning / Afternoon, columns Monday ... Sunday. */
+export function WeekScheduleGrid({ monday, working, appointments, onToggle, disabled, today }: WeekScheduleGridProps) {
+  const days = weekDays(monday)
+
+  return (
+    <div className="week-grid" role="table">
+      <div className="week-grid-row" role="row">
+        <div className="week-grid-corner" role="columnheader" />
+        {DAY_KEYS.map((key, i) => (
+          <div key={key} className="week-grid-day" role="columnheader">
+            {key}
+            <span className="week-grid-date">{dayMonth(days[i])}</span>
+          </div>
+        ))}
+      </div>
+      {SHIFT_TYPES.map((shift) => (
+        <div key={shift} className="week-grid-row" role="row">
+          <div className="week-grid-shift" role="rowheader">
+            {SHIFT_KEYS[shift]}
+          </div>
+          {days.map((day) => {
+            const key = cellKey(toIsoDate(day), shift)
+            const isWorking = working.has(key)
+            const booked = appointments?.get(key) ?? 0
+            const past = today !== undefined && toIsoDate(day) < today
+            const locked = isWorking && booked > 0
+            const className =
+              `week-grid-cell${isWorking ? ' working' : ''}${onToggle && !past ? ' editable' : ''}` +
+              `${locked ? ' locked' : ''}${past ? ' past' : ''}`
+            const content = (
+              <>
+                <span>{isWorking ? SHIFT_HOURS[shift] : 'Nghỉ'}</span>
+                {locked && (
+                  <span className="week-grid-booked">
+                    {booked} lịch hẹn
+                  </span>
+                )}
+              </>
+            )
+            return (
+              <div key={key} role="cell">
+                {onToggle ? (
+                  <button
+                    type="button"
+                    className={className}
+                    aria-pressed={isWorking}
+                    disabled={disabled || locked || past}
+                    title={
+                      past ? 'Ngày đã qua, không sửa được lịch.' : locked ? 'Ca này đã có lịch hẹn nên không bỏ được. Hãy hủy hoặc dời lịch hẹn trước.' : undefined
+                    }
+                    onClick={() => onToggle(key)}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className={className}>{content}</div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}

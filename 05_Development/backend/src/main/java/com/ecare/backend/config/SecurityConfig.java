@@ -53,11 +53,15 @@ public class SecurityConfig {
                         writeError(response, ErrorCode.FORBIDDEN, jsonMapper)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/forgot-password",
+                        "/api/v1/auth/reset-password", "/api/v1/auth/register").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMINISTRATOR")
                 .requestMatchers("/api/v1/staff/**").hasRole("STAFF")
                 .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")
+                .requestMatchers("/api/v1/elderly/**").hasRole("ELDERLY")
+                .requestMatchers("/api/v1/family/**").hasRole("FAMILY_MEMBER")
+                .requestMatchers("/api/v1/caregiver/**").hasRole("CAREGIVER")
                 .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository),
                     UsernamePasswordAuthenticationFilter.class);
@@ -66,7 +70,7 @@ public class SecurityConfig {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("${ecare.cors.allowed-origins:http://localhost:5173}") String allowedOrigins) {
+            @Value("${ecare.cors.allowed-origins:http://localhost:5173,http://localhost:8081}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)

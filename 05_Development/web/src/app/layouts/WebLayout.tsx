@@ -1,33 +1,96 @@
+import { ROLE_SHORT_LABEL } from '../../i18n/labels'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Icon } from '../../components/Icon'
-import { useI18n } from '../../i18n/context'
-import type { MessageKey } from '../../i18n/vi'
+import { fetchProfile } from '../../api/common/auth'
+import { initials } from '../../common/initials'
+import { NotificationBell } from '../../common/NotificationBell'
+import { Icon, type IconName } from '../../components/Icon'
+import type { WebRole } from '../../types/auth'
 import { useAuth } from '../auth-context'
+import { HeaderSearchContext } from '../header-search'
 import { MENUS, isWebRole } from '../menus'
-import './WebLayout.css'
+import '../../css/WebLayout.css'
 
-/** Initials of the last two words of a name: "Trần Minh Quân" -> "MQ". */
-function initials(fullName: string): string {
-  const words = fullName.trim().split(/\s+/).filter(Boolean)
-  return words
-    .slice(-2)
-    .map((word) => word[0]?.toUpperCase() ?? '')
-    .join('')
+/** What a page gets from `useOutletContext`: sets a title that depends on loaded data (e.g. a doctor's name). */
+export interface HeaderContext {
+  setHeaderTitle: (title: string) => void
+  /** Slot in the header where the doctor patient list puts its tools (null on other pages). */
+  patientTools: HTMLDivElement | null
 }
+
+/** Icon of the role chip in the sidebar profile block. */
+const ROLE_ICONS: Record<WebRole, IconName> = { DOCTOR: 'stethoscope', STAFF: 'clipboard', ADMINISTRATOR: 'shield' }
 
 /** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
 export function WebLayout() {
   const { user, logout } = useAuth()
-  const { t } = useI18n()
   const location = useLocation()
+  const isPatientList = location.pathname === '/doctor/patients'
+  const [patientTools, setPatientTools] = useState<HTMLDivElement | null>(null)
   const navigate = useNavigate()
+  // Title set by the current page; only valid for the path it was set on.
+  const [custom, setCustom] = useState<{ path: string; title: string } | null>(null)
+  const path = location.pathname
+  const setHeaderTitle = useCallback((title: string) => setCustom({ path, title }), [path])
+  // Department and detail line of the profile block (doctor: specialty and room, staff: department and
+  // position); the login answer does not carry them. An administrator has no details.
+  const [roleInfo, setRoleInfo] = useState<{ department: string; detail: string } | null>(null)
+  const role = user?.role
+  useEffect(() => {
+    if (role !== 'DOCTOR' && role !== 'STAFF') return
+    let active = true
+    fetchProfile()
+      .then((profile) => {
+        if (!active) return
+        if (profile.doctor) {
+          setRoleInfo({
+            department: profile.doctor.specialty,
+            detail: profile.doctor.room ? `Phòng ${profile.doctor.room}` : '',
+          })
+        } else if (profile.staff) {
+          setRoleInfo({ department: profile.staff.department, detail: profile.staff.position })
+        }
+      })
+      .catch(() => {
+        // Not essential: the block then shows only the role.
+      })
+    return () => {
+      active = false
+    }
+  }, [role])
+  const [search, setSearch] = useState({ path: location.pathname, query: '' })
+  const query = search.path === location.pathname ? search.query : ''
+  const searchValue = useMemo(
+    () => ({ query, setQuery: (next: string) => setSearch({ path: location.pathname, query: next }) }),
+    [query, location.pathname],
+  )
 
   if (!user || !isWebRole(user.role)) return null
   const menu = MENUS[user.role]
 
-  const current = menu.find((item) => location.pathname === item.path)
-  const titleKey: MessageKey = current ? (current.titleKey ?? current.labelKey) : 'common.profile'
-  const displayName = user.role === 'DOCTOR' ? `${t('role.doctorPrefix')} ${user.fullName}` : user.fullName
+  // A sub page (e.g. /doctor/appointments/12) takes the title of its menu item,
+  // except patient detail routes which have their own header title.
+  const current = menu.find(
+    (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
+  )
+  const isDoctorPatientDetail = /^\/doctor\/patients\/[^/]+/.test(location.pathname)
+  const isStaffPatientDetail = /^\/staff\/patients\/[^/]+/.test(location.pathname)
+  const title: string = isDoctorPatientDetail
+    ? 'Hồ sơ bệnh nhân'
+    : isStaffPatientDetail
+      ? 'Hồ sơ bệnh nhân'
+      : current
+        ? (current.title ?? current.label)
+        : 'Hồ sơ cá nhân'
+  const subtitle: string | undefined = isDoctorPatientDetail
+    ? 'Thông tin chi tiết và theo dõi bệnh nhân'
+    : isStaffPatientDetail
+      ? 'Thông tin cá nhân và liên hệ'
+      : current?.subtitle
+  // Detail of a doctor report: back button, small parent name above a title with the doctor's name (ST_BaoCaoBacSiChiTiet).
+  const isDoctorReportDetail = /^\/staff\/doctor-reports\/[^/]+/.test(location.pathname)
+  const customTitle = custom?.path === location.pathname ? custom.title : ''
+  const displayName = user.role === 'DOCTOR' ? `BS. ${user.fullName}` : user.fullName
 
   const handleLogout = async () => {
     await logout()
@@ -41,8 +104,20 @@ export function WebLayout() {
           <span className="layout-brand-icon">
             <Icon name="heart" size={19} />
           </span>
-          <span className="layout-brand-name">{t('app.name')}</span>
+          <span className="layout-brand-name">E-Care</span>
         </div>
+
+        {/* Profile block at the top of the sidebar: who is signed in, role (one colour per role), department. */}
+        <NavLink to="/profile" className={`layout-profile ${user.role.toLowerCase()}`}>
+          <span className="layout-profile-avatar">{initials(user.fullName)}</span>
+          <span className="layout-profile-name">{displayName}</span>
+          <span className="layout-profile-chip">
+            <Icon name={ROLE_ICONS[user.role]} size={13} />
+            {ROLE_SHORT_LABEL[user.role]}
+            {roleInfo?.department && ` · ${roleInfo.department}`}
+          </span>
+          {roleInfo?.detail && <span className="layout-profile-detail">{roleInfo.detail}</span>}
+        </NavLink>
 
         <nav className="layout-nav">
           {menu.map((item) => (
@@ -52,31 +127,51 @@ export function WebLayout() {
               className={({ isActive }) => (isActive ? 'layout-nav-item active' : 'layout-nav-item')}
             >
               <Icon name={item.icon} />
-              {t(item.labelKey)}
+              {item.label}
             </NavLink>
           ))}
         </nav>
 
-        <NavLink to="/profile" className="layout-user">
-          <span className="layout-avatar">{initials(user.fullName)}</span>
-          <span className="layout-user-text">
-            <span className="layout-user-name">{displayName}</span>
-            <span className="layout-user-role">{t(`role.${user.role}`)}</span>
-          </span>
-        </NavLink>
         <button type="button" className="layout-logout" onClick={handleLogout}>
           <Icon name="logout" size={18} />
-          {t('common.logout')}
+          Đăng xuất
         </button>
       </aside>
 
       <div className="layout-main">
         <header className="layout-header">
-          <h1>{t(titleKey)}</h1>
-          {current?.subtitleKey && <div className="layout-subtitle">{t(current.subtitleKey)}</div>}
+          {isDoctorReportDetail && (
+            <button
+              type="button"
+              className="layout-back"
+              aria-label="Quay lại"
+              onClick={() => navigate('/staff/doctor-reports')}
+            >
+              <Icon name="back" size={20} />
+            </button>
+          )}
+          <div className="layout-header-title">
+            {isDoctorReportDetail ? (
+              <>
+                <div className="layout-eyebrow">Báo cáo bác sĩ</div>
+                <h1>{customTitle || '\u00a0'}</h1>
+              </>
+            ) : (
+              <>
+                <h1>{title}</h1>
+                {subtitle && !isPatientList && <div className="layout-subtitle">{subtitle}</div>}
+              </>
+            )}
+          </div>
+          <div className="layout-header-tools">
+            {isPatientList && <div className="ag-tools" ref={setPatientTools} />}
+            <NotificationBell />
+          </div>
         </header>
         <main className="layout-content">
-          <Outlet />
+          <HeaderSearchContext.Provider value={searchValue}>
+            <Outlet context={{ setHeaderTitle, patientTools } satisfies HeaderContext} />
+          </HeaderSearchContext.Provider>
         </main>
       </div>
     </div>

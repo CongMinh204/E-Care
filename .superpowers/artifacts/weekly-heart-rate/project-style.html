@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nhịp tim theo tuần — E-Care</title><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet"><style>.layout-content:has(.patient-agenda){padding:0;background:white}
+@media(min-width:1101px){
+ .layout-main:has(.patient-agenda){height:auto}
+ .layout-content:has(.patient-agenda){min-height:0}
+ .patient-agenda{height:100%;display:flex;flex-direction:column}
+}
+.patient-agenda {
+ --line:#e2e8f0;--blue:#2563eb;--sub:#596b85;
+ color:#152842;font-size:14px;line-height:1.48;
+ & *, & *::before{box-sizing:border-box}
+ & h2,& h3 {margin:0;font-size:18px}
+ & :where(button:not(dialog *)){display:inline-flex;align-items:center;justify-content:center;color:inherit;gap:7px;border:none;background:none;font:inherit;padding:0}
+ & :where(button:not(:disabled, .primary, dialog *)):hover{color:var(--blue)}
+ & .ag-actions .primary:hover{color:white;background:#164dc4}
+ & small{font-size:13px;font-weight:400;color:var(--sub);display:block}
+ & svg{vertical-align:middle;flex:none}
+ & .link{color:#205ad3;font-size:13px;font-weight:600}
+ & .link:hover{text-decoration:underline}
+ & :is(.red,.orange,.green,.gray,.blue){border-radius:30px;padding:4px 9px;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:650;white-space:nowrap}
+ & .red{color:#b91c1c;background:#fee2e2}
+ & .orange{color:#994607;background:#fff0d5}
+ & .green{color:#10724c;background:#def7eb}
+ & .blue{color:#1d56c7;background:#e8f1ff}
+ & .ag-card{overflow:hidden}
+ & .ag-flex,& .ag-actions{display:flex;align-items:center;gap:10px}
+ & .ag-flex{justify-content:space-between}
+ & h3{font-size:16px}
+ & .ag-tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-block:16px;border-bottom:1px solid var(--line)}
+ & .ag-tasks section{padding-inline:18px}
+ & .ag-tasks section+section{border-left:1px solid var(--line)}
+ & .ag-tasks h3{display:flex;align-items:center;gap:9px;margin:0 5px 8px}
+ & .ag-tasks h3 span{border-radius:8px;padding:6px}
+ & .ag-tasks button{height:35px;width:100%;justify-content:space-between;border-radius:9px;padding:5px 9px;font-weight:500}
+ & .ag-tasks button:enabled:hover,& .ag-rows button:hover{background:#f4f8ff}
+ & .ag-tasks button span,& .ag-head h3 span{justify-content:center;border-radius:7px;min-width:26px;padding:2px 7px}
+ & .ag-tasks button[aria-pressed=true]{background:#e7f0ff;color:#144fc0;font-weight:700}
+ & .ag-tasks button[aria-pressed=true] span{background:var(--blue);color:white}
+ & .ag-desk{display:grid;grid-template-columns:minmax(350px,40fr) minmax(0,60fr);flex:1;min-height:0}
+ & .ag-list,& .ag-panel{display:flex;flex-direction:column;min-height:0}
+ & .ag-list{border-right:1px solid var(--line)}
+ & .ag-head{padding-inline:18px;border-bottom:1px solid var(--line)}
+ & .ag-head>.ag-flex:first-child{min-height:59px}
+ & .ag-rows,& .ag-body{overflow:auto;flex:1;scrollbar-width:thin}
+ & .ag-rows button{width:100%;min-height:60px;line-height:1.3;padding:9px 20px;justify-content:flex-start;gap:10px;text-align:left;border-bottom:1px solid var(--line)}
+ & .ag-rows button[aria-pressed=true]{background:#eaf2ff;box-shadow:inset 4px 0 var(--blue)}
+ & .ag-rows button:focus-visible{outline-offset:-3px}
+ & .ag-rows button>span:first-child{margin-right:auto;min-width:0}
+ & .ag-rows strong{font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ & .ag-rows button>span:nth-child(2){font-size:12px;padding:4px 8px}
+ & .ag-rows button>span:nth-child(2)::before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%}
+ & .dr-avatar{background:#e8f1ff;color:#1556c4}
+ & .ag-empty{text-align:center;padding:32px;color:var(--sub)}
+ & .ag-actions{gap:8px;justify-content:flex-end;flex-wrap:wrap}
+ & .ag-actions button{border-radius:9px;border:1px solid #d1dce9;min-height:40px;font-size:14px;font-weight:600;padding:0 12px}
+ & .ag-actions button:hover{border-color:var(--blue)}
+ & .ag-actions .primary{background:var(--blue);color:white}
+ & .ag-identity{padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;justify-content:start}
+ & .ag-identity .ag-actions{margin-left:auto}
+ & .ag-body{padding:17px 20px;overflow-wrap:anywhere}
+ & .ag-observations{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+ & .ag-vitals{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}
+ & .ag-vitals>div:first-child{padding-right:16px}
+ & .ag-vitals>div+div{border-left:1px solid var(--line);padding-left:16px}
+ & .ag-vitals svg{color:#1e5cd3;margin-right:4px}
+ & .ag-vitals>div:last-child svg{color:#077b83}
+ & .ag-reading{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:5px 0}
+ & .ag-reading strong{font-size:26px;line-height:1.2}
+ & .ag-reading span{margin-left:5px;border-radius:6px;padding:2px 7px;font-size:12px}
+ & .ag-reading:has(.red) strong{color:#bd252e}
+ & .ag-reading:has(.orange) strong{color:#ab4d05}
+ & dl{display:grid;grid-template-columns:min(40%,11em) minmax(0,1fr);gap:10px 16px;margin:10px 0}
+ & dt{color:var(--sub)}
+ & dd{margin:0}
+}
+@media(max-width:1340px){
+ .patient-agenda .ag-actions button{padding-inline:8px;font-size:13px}
+ .patient-agenda .ag-identity,.patient-agenda .ag-body{padding:12px}
+ .patient-agenda .ag-rows button{padding-inline:14px;gap:7px}
+}
+@media(max-width:1210px){
+ .patient-agenda .ag-desk{grid-template-columns:310px minmax(0,1fr)}
+ .patient-agenda .ag-tasks button{padding-inline:5px}
+ .patient-agenda .ag-tasks section{padding-inline:10px}
+}
+@media(max-width:1100px){
+ .patient-agenda .ag-desk{grid-template-columns:1fr;height:auto}
+ .patient-agenda .ag-list{border-right:none;border-bottom:1px solid var(--line)}
+ .patient-agenda .ag-rows{max-height:300px;flex:auto}
+ .patient-agenda .ag-body{flex:auto}
+}
+@media(max-width:570px){
+ .patient-agenda .ag-vitals{grid-template-columns:1fr;gap:12px}
+ .patient-agenda .ag-vitals>div+div{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}
+}
+@media(max-width:920px){
+ .patient-agenda .ag-tasks{grid-template-columns:1fr}
+ .patient-agenda .ag-tasks section+section{border-left:none;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+}
+@media(min-width:1101px) and (max-height:940px){
+ .patient-agenda .ag-body{padding-block:12px}
+}
+@media(min-width:1101px) and (max-height:840px){
+ .patient-agenda {
+  & .ag-tasks{padding-block:8px}
+  & .ag-tasks h3{margin-bottom:3px}
+  & .ag-tasks button{height:29px}
+  & .ag-identity,& .ag-body{padding:7px 14px}
+  & .ag-observations{padding-bottom:10px;margin-bottom:10px}
+  & dl{row-gap:4px;margin:4px 0}
+ }
+}
+.patient-agenda.dr-page {gap:0;background:white}
+.patient-agenda .ag-tasks button:disabled {cursor:default;color:var(--sub)}
+.ag-tools {display:flex;align-items:center;gap:10px;font-size:13px;color:#536681;min-width:0}
+.ag-tools .layout-search {width:285px;min-width:0}
+.ag-tools button {
+  display:flex;align-items:center;gap:8px;background:white;color:#152842;
+  border:1px solid #ccd7e5;border-radius:9px;padding:9px 12px;font-weight:600;white-space:nowrap;
+}
+.ag-tools button[aria-pressed=true],.ag-tools button:hover {color:#1556c4;background:#edf4ff}
+.layout-header-tools:has(.ag-tools) {max-width:100%}
+@media(max-width:1340px){
+ .ag-tools time {display:none}
+}
+@media(max-width:920px){
+ .ag-tools .layout-search {width:180px}
+}
+@media(max-width:570px){
+ .ag-tools button {padding:9px 8px}
+ .ag-tools button svg {display:none}
+}
+.patient-agenda .ag-alert {display:inline-flex;align-items:center;gap:6px;margin-bottom:16px;padding:7px 12px;cursor:default}
+.patient-agenda .ag-identity {overflow-wrap:anywhere}
+.patient-agenda .ag-body h3+small {margin-top:8px}
+.patient-agenda .ag-body dl+h3 {border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.patient-agenda .dr-pagination {margin:0;padding:12px 16px;border-top:1px solid var(--line)}
+.patient-agenda .dr-pagination button {padding:6px 9px;border:1px solid var(--line);border-radius:8px}
+.patient-agenda .dr-pagination button:disabled {opacity:.5;cursor:default}
+@media(max-width:570px){
+ .patient-agenda .ag-flex {flex-wrap:wrap}
+}
+.patient-agenda {
+ & .ag-footer{padding:12px 16px;justify-content:flex-start;border-top:1px solid var(--line)}
+ & .ag-footer .primary{margin-left:auto}
+ & .ag-pin{margin-top:14px;padding-left:12px;border-left:3px solid #da922b}
+ & .ag-pin b{color:#925113}
+ & .ag-pin b{margin-right:auto}
+ & .ag-pin.is-done{border-color:#168052}
+ & .ag-pin.is-done b{color:#146641}
+ & .ag-note{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+ & .ag-pin .ag-flex{flex-wrap:wrap}
+ & .ag-body [role=alert],& .ag-dialog [role=alert]{color:#ae2626}
+ & .ag-dialog{width:min(560px,95vw);max-height:760px;border:0;border-radius:14px;padding:22px;color:inherit;overflow-wrap:anywhere}
+ & .ag-dialog::backdrop{background:#10254570}
+ & .ag-dialog>.ag-flex{border-bottom:1px solid var(--line);padding-bottom:14px}
+ & .ag-dialog button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:white;color:inherit;font:inherit}
+ & .ag-dialog>.ag-flex button{border:0}
+ & .ag-dialog .ag-actions button{font-size:14px;font-weight:600}
+ & .ag-dialog .ag-actions .primary{color:white;background:var(--blue)}
+ & .ag-dialog .ag-actions{margin-top:16px}
+ & .ag-dialog label{display:block;margin:12px 0;font-weight:600}
+ & .ag-dialog input,& .ag-dialog textarea{display:block;font:inherit;font-weight:400;margin-top:6px;padding:9px 10px;border-radius:9px;border:1px solid #ccd7e5;color:inherit}
+ & .ag-dialog input[type=date]{width:190px}
+ & .ag-dialog textarea{width:100%;resize:vertical}
+ & .ag-dialog form>.ag-flex{justify-content:start;flex-wrap:wrap;gap:0 14px}
+}
+.patient-agenda {
+ & .calling{width:min(1040px,97vw);background:#f6f9fe}
+ & .ag-call{display:grid;grid-template-columns:1fr 270px;gap:22px}
+ & .ag-stage,& .ag-phone{position:relative;color:white;overflow:hidden;text-align:center}
+ & .ag-stage{display:grid;place-items:center;height:445px;border-radius:14px;background:#102341}
+ & .ag-stage>img:first-child{height:445px;width:100%;background:#bfd7e1}
+ & .ag-stage>div img,& .ag-phone>img:not(.ag-self){width:120px;border-radius:50%;background:#d8e6fc}
+ & .ag-stage>b{position:absolute;top:15px;left:15px;background:#102341cc;padding:7px 12px;border-radius:8px}
+ & .ag-self{position:absolute;bottom:14px;right:14px;width:105px;background:#d4e6f9;border:2px solid white;border-radius:13px}
+ & .ag-stage+.ag-actions{justify-content:center}
+ & .ag-phone{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:26px 14px;gap:14px;background:linear-gradient(165deg,#215ed1,#0d2650);height:515px;border:6px solid #112039;border-radius:32px;font-size:17px}
+ & .ag-phone button{height:56px;font-size:18px;width:100%;border-radius:13px;font-weight:700}
+ & .ag-phone .ag-self{width:70px;bottom:98px}
+ & .ag-phone.live>img:not(.ag-self){width:100%;border-radius:0;background:transparent}
+ & .ag-phone.live{background:linear-gradient(#173652,#c7e3ef 30%,#8bb4ce 78%,#183756)}
+ & .ag-dialog .ag-phone .pick{background:#078350;color:white;margin-top:auto}
+ & .ag-dialog .hang{background:#c72e39;color:white;border:none}
+ & .hang svg{transform:rotate(135deg)}
+ & .hang:hover,& .pick:hover{color:white;filter:brightness(.95)}
+
+}
+@media(max-width:700px){.patient-agenda .ag-call{grid-template-columns:1fr}.patient-agenda .ag-phone{height:450px}}
+
+#weekly-heart {font-family:'Be Vietnam Pro',system-ui,sans-serif;background:transparent;color:#152842;-webkit-font-smoothing:antialiased}
+#weekly-heart .patient-agenda {background:white}
+#weekly-heart .dr-avatar {width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:18px;font-weight:700;background:#e8f1ff;color:#1556c4}
+#weekly-heart button {cursor:pointer}
+#weekly-heart button:focus-visible {outline:2px solid #2563eb;outline-offset:2px}
+#weekly-heart .week-nav {display:flex;align-items:center;gap:10px;font-size:13px;color:#596b85;white-space:nowrap}
+#weekly-heart .week-nav button {width:26px;height:28px;border:1px solid #d1dce9;border-radius:7px;font-size:18px;background:white}
+#weekly-heart button:disabled {opacity:.4;cursor:default}
+#weekly-heart .metric-arrow {color:#2563eb;font-size:19px}
+#weekly-heart .weekly-chart {margin-top:22px}
+#weekly-heart .plot-wrap {display:grid;grid-template-columns:27px minmax(0,1fr);gap:8px}
+#weekly-heart .scale {height:152px;position:relative;color:#596b85;font-size:11px;font-variant-numeric:tabular-nums}
+#weekly-heart .scale span {position:absolute;right:0;transform:translateY(-50%)}
+#weekly-heart .plot {position:relative;height:152px;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0}
+#weekly-heart .gridline {position:absolute;left:0;right:0;border-top:1px solid #e2e8f0;pointer-events:none}
+#weekly-heart .columns {position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#weekly-heart .columns .day {position:relative;display:block;border:0;padding:0;background:transparent;border-radius:7px;min-width:0}
+#weekly-heart .columns .day[aria-pressed=true] {background:#edf4ff}
+#weekly-heart .range {position:absolute;left:50%;width:8px;transform:translateX(-50%);background:#9fbcec;border-radius:10px;min-height:5px}
+#weekly-heart .day[aria-pressed=true] .range {background:#2563eb;width:9px}
+#weekly-heart .empty-mark {position:absolute;bottom:3px;left:50%;transform:translateX(-50%);color:#596b85;font-size:12px}
+#weekly-heart .ticks {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding-top:7px;margin-left:35px;color:#596b85;font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+#weekly-heart .ticks small {display:block;font-size:11px;margin-top:2px}
+#weekly-heart .selected-detail {font-size:12px;color:#596b85;margin-top:12px;font-variant-numeric:tabular-nums;min-height:36px}
+@media(max-width:570px){#weekly-heart .patient-agenda .ag-vitals {grid-template-columns:1fr 1fr;gap:0}#weekly-heart .patient-agenda .ag-vitals>div+div {border-top:0;border-left:1px solid #e2e8f0;padding:0 0 0 12px}#weekly-heart .ag-vitals b {font-size:12px}#weekly-heart .ag-vitals small {font-size:11px}#weekly-heart .weekly-heading {align-items:flex-start;gap:9px}#weekly-heart .week-nav {font-size:12px}#weekly-heart .patient-agenda dl {grid-template-columns:min(40%,11em) minmax(0,1fr);gap:8px 12px}#weekly-heart .ag-actions {margin-top:4px} }
+</style></head><body><div id="weekly-heart">
+  <div class="patient-agenda">
+    <aside class="ag-panel" aria-label="Thông tin bệnh nhân">
+      <header class="ag-flex ag-identity">
+        <span class="dr-avatar">VB</span>
+        <div><h2>Phan Văn Bình</h2><small>Nam · 84 tuổi</small><small>Dữ liệu minh họa</small></div>
+        <div class="ag-actions"><button type="button">☎ Gọi điện</button><button type="button" class="primary">Gọi video</button></div>
+      </header>
+      <div class="ag-body">
+        <span class="red ag-alert">△ Cần kiểm tra</span>
+        <section class="ag-observations">
+          <div class="ag-flex weekly-heading"><h3>Nhịp tim trong tuần</h3><div class="week-nav"><button type="button" id="week-prev" aria-label="Tuần trước">‹</button><span id="week-label"></span><button type="button" id="week-next" aria-label="Tuần sau">›</button></div></div>
+          <div class="ag-vitals" aria-live="polite">
+            <div><b><span class="metric-arrow" aria-hidden="true">↘</span> Thấp nhất trong tuần</b><div class="ag-reading"><strong id="week-min"></strong><small>bpm</small></div><small id="week-min-at"></small></div>
+            <div><b><span class="metric-arrow" aria-hidden="true">↗</span> Cao nhất trong tuần</b><div class="ag-reading"><strong id="week-max"></strong><small>bpm</small></div><small id="week-max-at"></small></div>
+          </div>
+          <div class="weekly-chart">
+            <div class="plot-wrap" aria-label="Phạm vi nhịp tim từng ngày, đơn vị bpm">
+              <div class="scale"><span style="top:0">160</span><span style="top:33.333%">120</span><span style="top:66.667%">80</span><span style="top:100%">40</span></div>
+              <div class="plot"><div class="gridline" style="top:33.333%"></div><div class="gridline" style="top:66.667%"></div><div class="columns"></div></div>
+            </div>
+            <div class="ticks" aria-hidden="true"></div>
+            <div class="selected-detail" aria-live="polite"></div>
+          </div>
+        </section>
+        <div class="ag-flex"><h3>Hồ sơ y tế</h3><button class="link" type="button">Xem hồ sơ ›</button></div>
+        <dl><dt>Bệnh nền</dt><dd>Tăng huyết áp</dd><dt>Dị ứng cần lưu ý</dt><dd>Chưa ghi nhận dị ứng</dd><dt>Chẩn đoán trước đây</dt><dd>Tăng huyết áp</dd></dl>
+        <h3>Lần khám gần nhất</h3>
+        <dl><dt>Thời gian</dt><dd>11/12/2026 · 07:00</dd><dt>Bác sĩ khám</dt><dd>Trần Minh Quân</dd><dt>Kết luận</dt><dd>Tiếp tục theo dõi sức khỏe và dùng thuốc theo đơn.</dd><dt>Đề nghị tái khám</dt><dd>01/01/2027</dd></dl>
+      </div>
+    </aside>
+  </div>
+</div>
+<script>
+const root=document.getElementById('weekly-heart');
+const weeks=[
+ {label:'30/11 – 06/12/2026',dates:['30/11','01/12','02/12','03/12','04/12','05/12','06/12'],values:[[63,108],[61,106],[64,115],null,[58,112],[60,109],[62,120]]},
+ {label:'07 – 13/12/2026',dates:['07/12','08/12','09/12','10/12','11/12','12/12','13/12'],values:[[62,101],[54,112],[60,108],[58,105],[65,145],[61,117],[59,110]]},
+ {label:'14 – 20/12/2026',dates:['14/12','15/12','16/12','17/12','18/12','19/12','20/12'],values:[[62,145],null,null,null,null,null,null]}
+];
+let weekIndex=1,dayIndex=4;
+function render(){
+ const w=weeks[weekIndex],available=w.values.map((v,i)=>v?{min:v[0],max:v[1],i}:null).filter(Boolean);
+ const low=available.reduce((a,b)=>b.min<a.min?b:a), high=available.reduce((a,b)=>b.max>a.max?b:a);
+ root.querySelector('#week-label').textContent=w.label;
+ root.querySelector('#week-min').textContent=low.min;root.querySelector('#week-max').textContent=high.max;
+ root.querySelector('#week-min-at').textContent=w.dates[low.i]+' · 07:24';
+ root.querySelector('#week-max-at').textContent=w.dates[high.i]+' · 09:01';
+ root.querySelector('#week-prev').disabled=weekIndex===0;root.querySelector('#week-next').disabled=weekIndex===weeks.length-1;
+ const columns=root.querySelector('.columns'), ticks=root.querySelector('.ticks');columns.replaceChildren();ticks.replaceChildren();
+ w.values.forEach((v,i)=>{
+  const button=document.createElement('button');button.type='button';button.className='day';button.setAttribute('aria-pressed',String(i===dayIndex));
+  button.setAttribute('aria-label',w.dates[i]+(v?': thấp nhất '+v[0]+', cao nhất '+v[1]+' bpm':': chưa có dữ liệu'));
+  if(v){const range=document.createElement('span');range.className='range';range.style.bottom=((v[0]-40)/120*100)+'%';range.style.height=((v[1]-v[0])/120*100)+'%';button.append(range);}
+  else{const dash=document.createElement('span');dash.className='empty-mark';dash.textContent='—';button.append(dash);}
+  button.onclick=()=>{dayIndex=i;render()};columns.append(button);
+  const tick=document.createElement('div');tick.textContent=i===6?'CN':'T'+(i+2);const date=document.createElement('small');date.textContent=w.dates[i];tick.append(date);ticks.append(tick);
+ });
+ const v=w.values[dayIndex], detail=root.querySelector('.selected-detail');
+ detail.textContent=w.dates[dayIndex]+'/2026 · '+(v?'Thấp nhất '+v[0]+' bpm lúc 07:24 · Cao nhất '+v[1]+' bpm lúc 09:01':(weekIndex===2&&dayIndex>0?'Chưa đến ngày đo.':'Chưa có số đo trong ngày.'));
+}
+root.querySelector('#week-prev').onclick=()=>{if(weekIndex>0){weekIndex--;dayIndex=0;render()}};
+root.querySelector('#week-next').onclick=()=>{if(weekIndex<weeks.length-1){weekIndex++;dayIndex=0;render()}};
+render();
+</script></body></html>

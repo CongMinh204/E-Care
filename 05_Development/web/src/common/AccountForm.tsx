@@ -1,0 +1,109 @@
+import { ROLE_LABEL } from '../i18n/labels'
+import { useState, type FormEvent } from 'react'
+import { Icon } from '../components/Icon'
+import { errorMessage } from '../i18n/errors'
+import type { AccountInput } from '../types/account'
+import type { Role } from '../types/auth'
+import { EMPTY_FORM, ROLE_FIELDS, inputFromForm, isFormComplete, type FormState } from './accountFields'
+
+interface Props {
+  /** Roles that can be chosen when creating; one role means it is fixed. */
+  roles: Role[]
+  /** Set when editing: the role is fixed. */
+  editingRole: Role | null
+  initial: FormState
+  onSubmit: (input: AccountInput) => Promise<void>
+  onCancel: () => void
+}
+
+/** Form to create (UC-06, UC-64) or edit an account. Shows the fields of the chosen role. */
+export function AccountForm({ roles, editingRole, initial, onSubmit, onCancel }: Props) {
+  const [role, setRole] = useState<Role>(editingRole ?? roles[0])
+  const [form, setForm] = useState<FormState>(initial ?? EMPTY_FORM)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const set = (key: keyof FormState, value: string) => {
+    setForm((f) => ({ ...f, [key]: value }))
+    setError(null)
+  }
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!isFormComplete(role, form)) {
+      setError('Vui lòng nhập đủ các trường bắt buộc.')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await onSubmit(inputFromForm(role, form))
+    } catch (err) {
+      setError(errorMessage(err))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="st-dialog-form" onSubmit={handleSubmit} noValidate>
+      <div className="st-dialog-grid">
+      <div className="st-field">
+        <label htmlFor="acc-role">Vai trò</label>
+        {roles.length > 1 && !editingRole ? (
+          <select id="acc-role" className="st-input" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {roles.map((r) => (
+              <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+            ))}
+          </select>
+        ) : (
+          <>
+            <input id="acc-role" className="st-input" value={ROLE_LABEL[role]} readOnly />
+            {editingRole && <span className="st-muted">Vai trò không đổi được sau khi tạo.</span>}
+          </>
+        )}
+      </div>
+
+      <TextField id="acc-name" label="Họ và tên" value={form.fullName} onChange={(v) => set('fullName', v)} />
+      <TextField id="acc-phone" label="Số điện thoại" value={form.phone} onChange={(v) => set('phone', v)} />
+      <TextField id="acc-email" label="Email" value={form.email} onChange={(v) => set('email', v)} />
+      <TextField id="acc-cccd" label="CCCD" value={form.cccd} onChange={(v) => set('cccd', v.replace(/\D/g, '').slice(0, 12))} />
+
+      {(ROLE_FIELDS[role] ?? []).map((field) => {
+        const label = field.required ? field.label : `${field.label} (không bắt buộc)`
+        return field.kind === 'textarea' ? (
+          <div className="st-field st-field--wide" key={`${role}-${field.key}`}>
+            <label htmlFor={`acc-${field.key}`}>{label}</label>
+            <textarea id={`acc-${field.key}`} className="st-input st-textarea" rows={3}
+              value={form[field.key]} onChange={(e) => set(field.key, e.target.value)} />
+          </div>
+        ) : (
+          <TextField key={`${role}-${field.key}`} id={`acc-${field.key}`} label={label} value={form[field.key]}
+            type={field.kind === 'number' ? 'number' : 'text'} onChange={(v) => set(field.key, v)} />
+        )
+      })}
+      </div>
+
+      {error && <div className="st-msg st-msg--err" role="alert">{error}</div>}
+
+      <div className="st-dialog-actions">
+        <button type="button" className="st-dialog-cancel" onClick={onCancel} disabled={saving}>
+          Hủy
+        </button>
+        <button type="submit" className="st-dialog-ok" disabled={saving}>
+          <Icon name="tick" size={18} />
+          {saving ? 'Đang lưu…' : 'Lưu'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function TextField(props: { id: string; label: string; value: string; type?: string; onChange: (value: string) => void }) {
+  return (
+    <div className="st-field">
+      <label htmlFor={props.id}>{props.label}</label>
+      <input id={props.id} className="st-input" type={props.type ?? 'text'} value={props.value}
+        min={props.type === 'number' ? 0 : undefined} onChange={(e) => props.onChange(e.target.value)} />
+    </div>
+  )
+}
