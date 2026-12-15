@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../auth/auth-context";
 import { usePolling } from "../components/usePolling";
 import { useRecentHeartRate, getHrStats } from "../components/useRecentHeartRate";
+import { useMeasureCountdown } from "../components/useMeasureCountdown";
 import { MedicationSummary } from "./MedicationSummary";
 import type { useBookablePatients } from "../components/useBookablePatients";
 import { NotificationBell } from "../components/NotificationBell";
@@ -21,7 +22,6 @@ import Badge from "../components/Badge";
 const PURPLE = "#6B4FC8";
 const MAX_HISTORY_ITEMS = 30;
 const PREVIEW_LIMIT = 5;
-const MEASURE_DURATION_SEC = 30;
 
 function userInitials(name: string) {
   const words = name.trim().split(/\s+/);
@@ -183,9 +183,10 @@ function RecentHeartRateSection({ dashboard }: { dashboard: Dashboard | null }) 
     [samples],
   );
 
+  // Same window and formula as the 1-minute chart on the Vitals screens, so the numbers match.
   const { min: minHr, max: maxHr, avg: avgHr } = useMemo(
-    () => getHrStats(cappedSamples.map((s) => s.bpm)),
-    [cappedSamples],
+    () => getHrStats(samples.map((s) => s.bpm)),
+    [samples],
   );
 
   const allReversed = useMemo(
@@ -213,7 +214,7 @@ function RecentHeartRateSection({ dashboard }: { dashboard: Dashboard | null }) 
           </Text>
         </View>
         <Text style={{ color: C.sub, fontSize: 12 }}>
-          {cappedSamples.length}/{MAX_HISTORY_ITEMS}
+          {samples.length} mẫu
         </Text>
       </View>
 
@@ -368,38 +369,7 @@ export default function HomeScreen({ navigation, people }: {
   const hasSpo2Data = !!(d?.spo2 && d.spo2.value > 0);
   const fingerDetected = !!(d?.online && d?.fingerOn);
 
-  const [countdownStartMs, setCountdownStartMs] = useState<number | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState<number>(MEASURE_DURATION_SEC);
-
-  useEffect(() => {
-    const update = setTimeout(() => {
-      if (fingerDetected) {
-        if (countdownStartMs === null) {
-          setCountdownStartMs(Date.now());
-          setSecondsLeft(MEASURE_DURATION_SEC);
-        }
-      } else {
-        setCountdownStartMs(null);
-        setSecondsLeft(MEASURE_DURATION_SEC);
-      }
-    }, 0);
-    return () => clearTimeout(update);
-  }, [fingerDetected, countdownStartMs]);
-
-  useEffect(() => {
-    if (!fingerDetected || countdownStartMs === null) {
-      return;
-    }
-
-    const tick = () => {
-      const elapsedSec = Math.floor((Date.now() - countdownStartMs) / 1000);
-      setSecondsLeft(Math.max(0, MEASURE_DURATION_SEC - elapsedSec));
-    };
-
-    tick();
-    const timer = setInterval(tick, 250);
-    return () => clearInterval(timer);
-  }, [fingerDetected, countdownStartMs]);
+  const secondsLeft = useMeasureCountdown(fingerDetected);
 
   const hrBadgeLabel =
     !hasHrData && fingerDetected
@@ -448,31 +418,6 @@ export default function HomeScreen({ navigation, people }: {
               Theo dõi người thân của bạn
             </Text>
           </View>
-          <TouchableOpacity
-            accessibilityLabel="Cảnh báo"
-            accessibilityRole="button"
-            onPress={() => navigation.navigate("Alerts")}
-            style={{
-              backgroundColor: "#3B74E0",
-              padding: 12,
-              borderRadius: 14,
-            }}
-          >
-            <Ionicons name="notifications-outline" size={22} color="#fff" />
-            {!!d?.openAlertCount && (
-              <View
-                style={{
-                  position: "absolute",
-                  top: 8,
-                  right: 8,
-                  width: 9,
-                  height: 9,
-                  borderRadius: 5,
-                  backgroundColor: "#FF5A4F",
-                }}
-              />
-            )}
-          </TouchableOpacity>
           <NotificationBell />
         </View>
       </SafeAreaView>

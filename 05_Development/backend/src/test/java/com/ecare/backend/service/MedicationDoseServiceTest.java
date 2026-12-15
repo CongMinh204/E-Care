@@ -23,6 +23,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -61,11 +64,12 @@ class MedicationDoseServiceTest {
     void setUp() {
         lenient().when(medicationDoseRepository.findPrescriptionIdByDoseId(1001L)).thenReturn(Optional.of(55));
         lenient().when(prescriptionRepository.findByIdForUpdate(55))
-                .thenReturn(Optional.of(Prescription.builder().prescriptionId(55).build()));
+                .thenReturn(Optional.of(Prescription.builder().prescriptionId(55).status("Active").build()));
         PatientAccessService accessService = new PatientAccessService(
                 patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicationDoseService = new MedicationDoseService(
-                medicationDoseRepository, accessService, auditLogService, prescriptionRepository);
+                medicationDoseRepository, accessService, auditLogService, prescriptionRepository,
+                Clock.fixed(Instant.parse("2026-12-09T15:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     @Test
@@ -84,6 +88,30 @@ class MedicationDoseServiceTest {
         assertThat(res.getConfirmedAt()).isNotNull();
         verify(auditLogService).recordInTransaction(
                 eq(101), eq("CONFIRM_MEDICATION_DOSE"), eq("MedicationDose"), eq(1001L), anyString(), eq("127.0.0.1"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-12-08T23:59:59", "2026-12-10T00:00:00"})
+    void confirmationRejectsOtherClinicDaysEvenIfSchedulerHasNotRun(String time) {
+        MedicationDose dose = sampleDose(1001L, samplePatient(1, 101, 10), "Pending");
+        dose.setScheduledAt(LocalDateTime.parse(time));
+        when(medicationDoseRepository.findById(1001L)).thenReturn(Optional.of(dose));
+        assertThatThrownBy(() -> medicationDoseService.confirmDose(new CurrentActor(101, "Elderly", "test"), 1001L))
+                .isInstanceOf(ApiException.class).extracting("errorCode")
+                .isEqualTo(ErrorCode.MEDICATION_DOSE_OUTSIDE_CONFIRMATION_WINDOW);
+        assertThat(dose.getStatus()).isEqualTo("Pending");
+        org.mockito.Mockito.verify(medicationDoseRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void confirmationRejectsStoppedCourseDespiteLeftoverPendingDose() {
+        MedicationDose dose = sampleDose(1001L, samplePatient(1, 101, 10), "Pending");
+        when(medicationDoseRepository.findById(1001L)).thenReturn(Optional.of(dose));
+        when(prescriptionRepository.findByIdForUpdate(55))
+                .thenReturn(Optional.of(Prescription.builder().prescriptionId(55).status("Cancelled").build()));
+        assertThatThrownBy(() -> medicationDoseService.confirmDose(new CurrentActor(101, "Elderly", "test"), 1001L))
+                .isInstanceOf(ApiException.class).extracting("errorCode")
+                .isEqualTo(ErrorCode.PRESCRIPTION_NOT_ACTIVE);
     }
 
     @Test

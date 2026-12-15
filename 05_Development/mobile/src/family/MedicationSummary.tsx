@@ -1,43 +1,62 @@
 import { useIsFocused } from '@react-navigation/native'
 import { useEffect, useState } from 'react'
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native'
-import { fetchMedicationDoses, type MedicationDose } from '../api/common/medication'
+import { ApiError } from '../api/client'
+import { fetchMedicationDoses, fetchPrescriptions, type MedicationDose } from '../api/common/medication'
 import { Card } from '../components/Card'
 import { datePart } from '../components/dates'
 import { colors } from '../components/theme'
 import type { BookablePatient } from '../types/appointment'
+import { partitionMedicationSchedule } from '../elderly/medicationSchedule'
+
+function clinicDay() {
+  return datePart(new Date(Date.now() + 7 * 3600000).toISOString())
+}
 
 export function MedicationSummary({ patient, onOpen }: { patient: BookablePatient, onOpen: () => void }) {
   const focused = useIsFocused()
-  const [doses, setDoses] = useState<MedicationDose[] | null>(null)
-  const [error, setError] = useState(false)
+  const [today, setToday] = useState(clinicDay)
+  const [loaded, setLoaded] = useState<{ patientId: number, day: string, doses: MedicationDose[] } | null>(null)
+  const [loadError, setLoadError] = useState<{ patientId: number, day: string } | null>(null)
   const patientId = patient.patientId
+  const doses = loaded && loaded.patientId === patientId && loaded.day === today ? loaded.doses : null
+  const error = loadError?.patientId === patientId && loadError.day === today
 
   useEffect(() => {
     if (!focused) return
-    let request = 0
-    let day = ''
+    let active = true
+    let pending = false
     async function load() {
-      const id = ++request
-      day = datePart(new Date(Date.now() + 7 * 3600000).toISOString())
-      setError(false)
-      setDoses(null)
+      if (!active || pending) return
+      pending = true
+      const day = clinicDay()
+      setToday(day)
       try {
-        const rows = await fetchMedicationDoses(patientId, day + 'T00:00:00', day + 'T23:59:59')
-        if (id === request) setDoses(rows)
-      } catch {
-        if (id === request) setError(true)
+        const [rows, prescriptions] = await Promise.all([
+          fetchMedicationDoses(patientId, day + 'T00:00:00', day + 'T23:59:59'),
+          fetchPrescriptions(patientId),
+        ])
+        if (!active) return
+        const schedule = partitionMedicationSchedule(rows, prescriptions, day, '').today
+        setLoaded({ patientId, day, doses: schedule })
+        setLoadError(null)
+      } catch (error) {
+        if (!active) return
+        if (error instanceof ApiError && error.status === 403) setLoaded(null)
+        setLoadError({ patientId, day })
+      } finally {
+        pending = false
       }
     }
     void load()
     const timer = setInterval(() => {
-      if (datePart(new Date(Date.now() + 7 * 3600000).toISOString()) !== day) void load()
-    }, 60000)
+      if (AppState.currentState === 'active') void load()
+    }, 30000)
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') void load()
     })
     return () => {
-      request++
+      active = false
       clearInterval(timer)
       subscription.remove()
     }
@@ -55,8 +74,10 @@ export function MedicationSummary({ patient, onOpen }: { patient: BookablePatien
           {pending > 0 && <Text style={styles.pending}>● Còn {pending} liều</Text>}
         </View>
         <Text style={styles.patient}>{patient.fullName}</Text>
-        {error ? <Text style={styles.detail}>Chưa tải được lịch uống thuốc. Bấm để xem đơn thuốc.</Text>
-          : !doses ? <Text style={styles.detail}>Đang tải lịch uống thuốc…</Text>
+        {error && <Text accessibilityLiveRegion="polite" style={styles.detail}>
+          {doses ? 'Chưa cập nhật được lịch mới. Bấm để xem đơn thuốc.' : 'Chưa tải được lịch uống thuốc. Bấm để xem đơn thuốc.'}
+        </Text>}
+        {!doses ? !error && <Text style={styles.detail}>Đang tải lịch uống thuốc…</Text>
           : doses.length === 0 ? <Text style={styles.detail}>Hôm nay không có lịch uống thuốc.</Text>
           : (
             <>

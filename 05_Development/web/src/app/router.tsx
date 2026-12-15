@@ -14,6 +14,7 @@ import { WorkSchedulePage } from '../doctor/WorkSchedulePage'
 import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
 import { GuestHomePage } from '../guest/GuestHomePage'
 import { LoginPage } from '../guest/LoginPage'
+import AlertDetailPage from '../staff/AlertDetailPage'
 import AlertsPage from '../staff/AlertsPage'
 import CaregiverTasksPage from '../staff/CaregiverTasksPage'
 import { CheckInPage } from '../staff/CheckInPage'
@@ -40,6 +41,7 @@ const SUB_PAGES: Partial<Record<WebRole, RouteObject[]>> = {
   STAFF: [
     { path: '/staff/patients/:id', element: <StaffPatientProfilePage /> },
     { path: '/staff/doctor-reports/:doctorId', element: <DoctorReportPatientsPage /> },
+    { path: '/staff/alerts/:patientId', element: <AlertDetailPage /> },
   ],
 }
 

@@ -13,6 +13,7 @@ import {
   getHrStats,
   TWENTY_FOUR_HOURS_MS,
 } from '../components/useRecentHeartRate';
+import { useMeasureCountdown } from '../components/useMeasureCountdown';
 import { C } from '../components/vitalsTheme';
 import { Card } from '../components/Card';
 import Sparkline, { type XAxisTick } from '../components/Sparkline';
@@ -392,6 +393,10 @@ export default function HealthScreen() {
   const { data: d, error } = usePolling(fetchDashboard, 3000);
   const { persistedSamples, samples1m, lastAnchorRef } = useRecentHeartRate(d);
   const isMeasuring = !!(d?.online && d?.fingerOn);
+  // Same "measuring" badges as the family home screen: a countdown while the heart rate is not ready yet.
+  const secondsLeft = useMeasureCountdown(isMeasuring);
+  const hrMeasuring = isMeasuring && !(d?.heartRate && d.heartRate.value > 0);
+  const spo2Measuring = isMeasuring && !(d?.spo2 && d.spo2.value > 0);
 
   const [hrHistory24h, setHrHistory24h] = useState<Point[]>([]);
   const [startHour, setStartHour] = useState<number>(21);
@@ -458,6 +463,8 @@ export default function HealthScreen() {
             m={d?.heartRate}
             color={C.red}
             measuring={isMeasuring}
+            badgeLabel={hrMeasuring ? `Đang đo chỉ số (${secondsLeft}s)` : undefined}
+            badgeStatus={hrMeasuring ? 'NORMAL' : undefined}
           />
           <MetricCard
             icon="water-outline"
@@ -465,7 +472,9 @@ export default function HealthScreen() {
             unit="%"
             m={d?.spo2}
             color={C.green}
-            measuring={isMeasuring}
+            measuring={spo2Measuring}
+            badgeLabel={spo2Measuring ? 'Giữ tay ổn định' : undefined}
+            badgeStatus={spo2Measuring ? 'NORMAL' : undefined}
           />
         </View>
 
@@ -474,12 +483,11 @@ export default function HealthScreen() {
           <AccelCard d={d} />
         </View>
 
-        <Filter24hCard
-          samples24h={samples24h}
-          startHour={startHour}
-          endHour={endHour}
-          onChangeStartHour={setStartHour}
-          onChangeEndHour={setEndHour}
+        <HrChartCard
+          title="Biểu đồ nhịp tim 1 phút gần nhất"
+          samples={samples1m}
+          color={C.red}
+          showSeconds
         />
 
         <HrChartCard
@@ -490,11 +498,12 @@ export default function HealthScreen() {
           mapByTimeOfDay
         />
 
-        <HrChartCard
-          title="Biểu đồ nhịp tim 1 phút gần nhất"
-          samples={samples1m}
-          color={C.red}
-          showSeconds
+        <Filter24hCard
+          samples24h={samples24h}
+          startHour={startHour}
+          endHour={endHour}
+          onChangeStartHour={setStartHour}
+          onChangeEndHour={setEndHour}
         />
       </ScrollView>
     </View>

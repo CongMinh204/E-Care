@@ -460,8 +460,10 @@
   border-radius: 8px; background: var(--dr-soft); color: var(--dr-sub); cursor: pointer; }
 .dr-rx-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .dr-rx-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.dr-rx-medicines { min-width: 630px; font-size: .84rem; }
-.dr-rx-medicines td { padding: 11px 17px; vertical-align: top; }
+/* Fits the half-width prescription column: no fixed minimum width, long text wraps instead of scrolling. */
+.dr-rx-medicines { font-size: .84rem; }
+.dr-rx-medicines th { white-space: normal; }
+.dr-rx-medicines td { padding: 11px 12px; vertical-align: top; overflow-wrap: anywhere; }
 .dr-rx-medicines td:first-child { width: 38%; }
 .dr-rx-medicines td:last-child { width: 25%; }
 .dr-rx-medicines small { display: block; color: var(--dr-sub); font-size: .74rem; margin-top: 3px; }
@@ -471,10 +473,10 @@
   padding: 9px 17px; border-top: 1px solid var(--dr-line); background: #fcfdff; color: var(--dr-sub); font-size: .73rem; }
 .dr-rx-history { padding: 16px 18px 4px; min-width: 0; }
 .dr-rx-history > .dr-rx-heading-row { margin-bottom: 11px; }
-.dr-rx-history table { min-width: 670px; font-size: .83rem; }
-.dr-rx-history th { padding: 8px 10px; }
-.dr-rx-history td { padding: 12px 10px; }
-.dr-rx-history td:last-child { text-align: right; white-space: nowrap; }
+.dr-rx-history table { font-size: .83rem; }
+.dr-rx-history th { padding: 8px 8px; white-space: normal; }
+.dr-rx-history td { padding: 12px 8px; }
+.dr-rx-history td:last-child { text-align: right; }
 .dr-rx-success { display: flex; align-items: center; gap: 8px; color: var(--dr-green); font-size: .83rem; }
 .dr-rx-error { color: var(--dr-red); font-size: .82rem; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .dr-rx-metadata-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--dr-sub); font-size: .78rem; }

@@ -58,8 +58,14 @@ public class MedicalRecordPdfService {
             }
         }
         byte[] pdf = PdfRenderer.renderMedicalRecord(html(patient, user, record, vitals, medicines));
-        auditLogService.record(actor.userId(), "EXPORT_MEDICAL_RECORD", "MedicalRecord",
-                record.medicalRecordId().longValue(), null, actor.ipAddress());
+        // Before a record is saved the export still has the patient's details and latest visit.
+        if (record.medicalRecordId() == null) {
+            auditLogService.record(actor.userId(), "EXPORT_MEDICAL_RECORD", "Patient",
+                    patientId.longValue(), null, actor.ipAddress());
+        } else {
+            auditLogService.record(actor.userId(), "EXPORT_MEDICAL_RECORD", "MedicalRecord",
+                    record.medicalRecordId().longValue(), null, actor.ipAddress());
+        }
         return pdf;
     }
 

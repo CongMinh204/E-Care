@@ -3,9 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { fetchPatients } from '../api/common/patients'
 import { errorMessage } from '../i18n/errors'
 import type { PatientSummary } from '../types/clinical'
-import { Avatar, Chip, IconCheck, IconDoc, IconSearch, StatCard } from './StaffUi'
+import { Avatar, IconSearch } from './StaffUi'
 
-type StatusFilter = '' | 'Active' | 'Inactive'
 const PAGE_SIZE = 10
 
 function formatGender(gender: string): string {
@@ -24,7 +23,6 @@ export default function StaffPatientListPage() {
   const navigate = useNavigate()
   const [patients, setPatients] = useState<PatientSummary[]>([])
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -34,16 +32,14 @@ export default function StaffPatientListPage() {
     const timer = setTimeout(() => {
       setLoading(true)
       setError(null)
-      fetchPatients(search, status)
+      fetchPatients(search)
         .then(data => { if (alive) { setPatients(data); setPage(1) } })
         .catch(err => { if (alive) setError(errorMessage(err)) })
         .finally(() => { if (alive) setLoading(false) })
     }, 200)
     return () => { alive = false; clearTimeout(timer) }
-  }, [search, status])
+  }, [search])
 
-  const activeCount = patients.filter(p => p.status === 'Active').length
-  const inactiveCount = patients.filter(p => p.status !== 'Active').length
   const totalPages = Math.max(1, Math.ceil(patients.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const startIndex = (currentPage - 1) * PAGE_SIZE
@@ -53,12 +49,6 @@ export default function StaffPatientListPage() {
 
   return (
     <div className="st-page">
-      <div className="st-stats">
-        <StatCard tone="blue" icon={<IconDoc />} label="Tổng bệnh nhân" value={patients.length} />
-        <StatCard tone="green" icon={<IconCheck />} label="Đang hoạt động" value={activeCount} />
-        <StatCard tone="red" icon={<IconDoc />} label="Ngưng hoạt động" value={inactiveCount} />
-      </div>
-
       <div className="st-toolbar">
         <div className="st-search">
           <IconSearch size={16} />
@@ -68,14 +58,6 @@ export default function StaffPatientListPage() {
             onChange={e => setSearch(e.target.value)}
             placeholder="Tìm theo tên, mã BN, số điện thoại..."
           />
-        </div>
-        <div className="st-filters">
-          <button type="button" className={`st-pill${status === '' ? ' st-pill--on' : ''}`}
-            onClick={() => setStatus('')}>Tất cả</button>
-          <button type="button" className={`st-pill${status === 'Active' ? ' st-pill--on' : ''}`}
-            onClick={() => setStatus('Active')}>Đang hoạt động</button>
-          <button type="button" className={`st-pill${status === 'Inactive' ? ' st-pill--on' : ''}`}
-            onClick={() => setStatus('Inactive')}>Ngưng hoạt động</button>
         </div>
       </div>
 
@@ -89,13 +71,12 @@ export default function StaffPatientListPage() {
               <th>Số điện thoại</th>
               <th>Ngày sinh</th>
               <th>Giới tính</th>
-              <th>Trạng thái</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={6} className="st-empty">Đang tải danh sách bệnh nhân...</td></tr>
+              <tr><td colSpan={5} className="st-empty">Đang tải danh sách bệnh nhân...</td></tr>
             )}
             {!loading && visiblePatients.map(p => (
               <tr key={p.patientId} className="st-row-click"
@@ -113,11 +94,6 @@ export default function StaffPatientListPage() {
                 <td>{formatDob(p.dateOfBirth)}</td>
                 <td>{formatGender(p.gender)}</td>
                 <td>
-                  <Chip tone={p.status === 'Active' ? 'green' : 'grey'}>
-                    {p.status === 'Active' ? 'Hoạt động' : 'Ngưng'}
-                  </Chip>
-                </td>
-                <td>
                   <button type="button" className="st-link"
                     onClick={e => { e.stopPropagation(); navigate(`/staff/patients/${p.patientId}`) }}>
                     Xem hồ sơ
@@ -126,7 +102,7 @@ export default function StaffPatientListPage() {
               </tr>
             ))}
             {!loading && patients.length === 0 && !error && (
-              <tr><td colSpan={6} className="st-empty">Không tìm thấy bệnh nhân nào.</td></tr>
+              <tr><td colSpan={5} className="st-empty">Không tìm thấy bệnh nhân nào.</td></tr>
             )}
           </tbody>
         </table>

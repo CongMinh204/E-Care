@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ApiError } from '../api/client'
 import {
   fetchMedicationAdherence, fetchMedicationDoses, fetchPrescriptions,
   type MedicationAdherence, type MedicationDose, type Prescription,
@@ -11,6 +12,7 @@ import { datePart, timePart } from '../components/dates'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import type { MedicationRoutes } from './MedicationScreen'
+import { isOngoingPrescription, medicationDoseLabel, partitionMedicationSchedule, prescriptionEndDate } from './medicationSchedule'
 
 function fullDate(date: string) {
   return date.split('-').reverse().join('/')
@@ -28,21 +30,28 @@ export function PrescriptionScreen() {
 export function PrescriptionDetails({ patientId, family = false }: { patientId: number, family?: boolean }) {
   const [days, setDays] = useState(7)
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
-  const [adherence, setAdherence] = useState<(MedicationAdherence & { days: number }) | null>(null)
+  const [adherence, setAdherence] = useState<(MedicationAdherence & { days: number, patientId: number }) | null>(null)
   const [doses, setDoses] = useState<MedicationDose[]>([])
   const [expanded, setExpanded] = useState<number | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const focused = useIsFocused()
   const [today, setToday] = useState('')
+  const [now, setNow] = useState('')
 
   useEffect(() => {
     if (!focused) return
     let request = 0
     let day = ''
+    let loading = false
     async function load() {
+      if (loading) return
+      loading = true
       const id = ++request
-      day = datePart(new Date(Date.now() + 7 * 3600000).toISOString())
+      const time = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19)
+      setNow(time)
+      day = datePart(time)
       const from = datePart(new Date(Date.parse(day) - (days - 1) * 86400000).toISOString()) + 'T00:00:00'
       const to = day + 'T23:59:59'
       setError(false)
@@ -56,18 +65,22 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
         setToday(day)
         setPrescriptions(orders)
         setDoses(schedule)
-        setAdherence({ ...report, days })
-      } catch {
+        setAdherence({ ...report, days, patientId })
+      } catch (error) {
         if (id === request) {
-          setAdherence(null)
+          // Access failures must not leave another patient's medical data visible.
+          if (error instanceof ApiError && error.status === 403) setAdherence(null)
           setError(true)
         }
+      } finally {
+        loading = false
+        if (id === request) setRefreshing(false)
       }
     }
     void load()
     const timer = setInterval(() => {
-      if (datePart(new Date(Date.now() + 7 * 3600000).toISOString()) !== day) void load()
-    }, 60000)
+      if (AppState.currentState === 'active') void load()
+    }, 30000)
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') void load()
     })
@@ -78,21 +91,22 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
     }
   }, [focused, patientId, attempt, days])
 
-  if (error) return (
+  const currentReport = adherence?.patientId === patientId ? adherence : null
+  if (error && !currentReport) return (
     <View style={styles.center}>
       <Text style={styles.name}>Chưa tải được đơn thuốc và báo cáo uống thuốc.</Text>
       <PrimaryButton label="Thử lại" onPress={() => setAttempt(attempt + 1)} />
     </View>
   )
-  if (!adherence) return <ActivityIndicator style={styles.center} color={colors.primary} />
+  if (!currentReport) return <ActivityIndicator style={styles.center} color={colors.primary} />
 
   const missed = doses.filter(dose => dose.status === 'Missed')
-  const todayDoses = doses.filter(dose => datePart(dose.scheduledAt) === today)
-  const completed = adherence.takenDoses + adherence.missedDoses
+  const todayDoses = partitionMedicationSchedule(doses, prescriptions, today, '').today
+  const completed = currentReport.takenDoses + currentReport.missedDoses
   const orders = prescriptions.map(order => {
     const items = order.items.filter(item => item.current)
-    const end = order.endDate || lastDay(order.startDate, Math.max(1, ...items.map(item => item.durationDays)))
-    const ongoing = order.status === 'Active' && end >= today
+    const end = prescriptionEndDate(order)
+    const ongoing = isOngoingPrescription(order, today)
     let status = 'Đang dùng'
     if (order.status === 'Cancelled') status = 'Đã dừng'
     else if (order.status === 'Completed' || end < today) status = 'Đã kết thúc'
@@ -124,7 +138,9 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); setAttempt(value => value + 1) }} />}>
+      {error && <Text accessibilityLiveRegion="polite" style={styles.detail}>Chưa cập nhật được dữ liệu mới. Kéo xuống để thử lại.</Text>}
       {current.length === 0 && <Card><Text style={styles.name}>Chưa có đơn thuốc đang dùng.</Text></Card>}
       {current.map(order => (
         <Card key={order.prescriptionId} style={styles.card}>
@@ -147,14 +163,14 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
             ))}
           </View>
         )}
-        {adherence.days !== days ? <ActivityIndicator color={colors.primary} /> :
+        {currentReport.days !== days ? <ActivityIndicator color={colors.primary} /> :
           completed === 0 ? <Text style={styles.detail}>Chưa có liều đã uống hoặc quên uống.</Text> : (
           <>
             <View style={styles.row}>
-              <Text style={styles.rate}>{Math.round(adherence.adherenceRate)}%</Text>
-              <Text style={styles.detail}>{adherence.takenDoses}/{completed} liều đã uống</Text>
+              <Text style={styles.rate}>{Math.round(currentReport.adherenceRate)}%</Text>
+              <Text style={styles.detail}>{currentReport.takenDoses}/{completed} liều đã uống</Text>
             </View>
-            <View style={styles.track}><View style={{ backgroundColor: colors.success, width: `${adherence.adherenceRate}%`, height: 8 }} /></View>
+            <View style={styles.track}><View style={{ backgroundColor: colors.success, width: `${currentReport.adherenceRate}%`, height: 8 }} /></View>
             {missed.length > 0 && (
               <Text style={styles.detail}>Quên uống {missed.length} liều</Text>
             )}
@@ -198,7 +214,7 @@ export function PrescriptionDetails({ patientId, family = false }: { patientId: 
                   {!!dose.viName?.trim() && <Text style={styles.doseLabel}>{dose.viName.trim()}</Text>}
                   <Text style={styles.detail}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
                 </View>
-                <Text style={[styles.badge, statusStyle]}>● {taken ? 'Đã uống' : missed ? 'Quên uống' : 'Chờ uống'}</Text>
+                <Text style={[styles.badge, statusStyle]}>● {medicationDoseLabel(dose, now)}</Text>
               </View>
             )
           })}

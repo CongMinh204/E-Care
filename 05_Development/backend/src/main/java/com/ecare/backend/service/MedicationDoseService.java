@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -36,6 +37,7 @@ public class MedicationDoseService {
     private final PatientAccessService patientAccessService;
     private final AuditLogService auditLogService;
     private final PrescriptionRepository prescriptionRepository;
+    private final Clock clinicClock;
 
     @Transactional(readOnly = true)
     public List<MedicationDoseResponse> listDoses(CurrentActor actor, Integer patientId,
@@ -43,7 +45,7 @@ public class MedicationDoseService {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
         requireCanViewDoses(actor, patient);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clinicClock);
         LocalDateTime effectiveFrom = from != null ? from : today.atStartOfDay();
         LocalDateTime effectiveTo = to != null ? to : today.atTime(LocalTime.of(23, 59, 59));
         validateRange(effectiveFrom, effectiveTo);
@@ -68,7 +70,7 @@ public class MedicationDoseService {
         // Lock the course before loading the dose so a waiting request cannot use a stale Pending entity.
         Integer prescriptionId = medicationDoseRepository.findPrescriptionIdByDoseId(doseId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medication dose not found"));
-        prescriptionRepository.findByIdForUpdate(prescriptionId)
+        var prescription = prescriptionRepository.findByIdForUpdate(prescriptionId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Prescription not found"));
         MedicationDose dose = medicationDoseRepository.findById(doseId)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medication dose not found"));
@@ -80,8 +82,18 @@ public class MedicationDoseService {
             throw new ApiException(ErrorCode.MEDICATION_DOSE_NOT_PENDING, "Only pending medication doses can be confirmed");
         }
 
+        if (!"Active".equals(prescription.getStatus())) {
+            throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE);
+        }
+        LocalDateTime now = LocalDateTime.now(clinicClock);
+        if (!dose.getPrescriptionItem().isCurrent()
+                || !dose.getScheduledAt().toLocalDate().equals(now.toLocalDate())
+                || dose.getScheduledAt().isAfter(now.plusHours(5))) {
+            throw new ApiException(ErrorCode.MEDICATION_DOSE_OUTSIDE_CONFIRMATION_WINDOW);
+        }
+
         dose.setStatus(STATUS_TAKEN);
-        dose.setConfirmedAt(LocalDateTime.now());
+        dose.setConfirmedAt(now);
         dose.setConfirmedBy(actor.userId());
 
         MedicationDose saved = medicationDoseRepository.save(dose);
@@ -112,8 +124,7 @@ public class MedicationDoseService {
         if (allTime && from != null) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "allTime must not be combined with from");
         }
-        // Preserve existing callers' default range; the new all-time option uses clinic dates.
-        LocalDate today = allTime ? LocalDate.now(AppointmentService.CLINIC_ZONE) : LocalDate.now();
+        LocalDate today = LocalDate.now(clinicClock);
         LocalDateTime effectiveFrom = from != null ? from : today.minusDays(30).atStartOfDay();
         LocalDateTime effectiveTo = to != null ? to : today.atTime(LocalTime.of(23, 59, 59));
         if (allTime) {

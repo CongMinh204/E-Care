@@ -67,6 +67,17 @@ class MedicationDoseControllerContractTest {
     }
 
     @Test
+    void confirmationOutsideClinicDayReturnsConflictEnvelope() throws Exception {
+        when(medicationDoseService.confirmDose(ACTOR, 1001L))
+                .thenThrow(new ApiException(ErrorCode.MEDICATION_DOSE_OUTSIDE_CONFIRMATION_WINDOW));
+        mvc.perform(post("/api/v1/medication-doses/1001/confirm"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("MEDICATION_DOSE_OUTSIDE_CONFIRMATION_WINDOW"))
+                .andExpect(jsonPath("$.payload").doesNotExist());
+    }
+
+    @Test
     void listDosesConfirmAndAdherenceReturn200WithEnvelope() throws Exception {
         LocalDateTime from = LocalDateTime.of(2026, 12, 9, 0, 0);
         LocalDateTime to = LocalDateTime.of(2026, 12, 9, 23, 59);

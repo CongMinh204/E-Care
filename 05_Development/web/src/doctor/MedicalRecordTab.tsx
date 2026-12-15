@@ -42,6 +42,8 @@ function severityTone(severity: string | null) {
 export default function MedicalRecordTab({ patientId, profile, profileLoading, profileError, onRetryProfile }: Props) {
 
   const [savedRecord, setSavedRecord] = useState<MedicalRecord | null>(null)
+  // Latest finished visit, kept apart because it exists even before a record is saved.
+  const [latestVisit, setLatestVisit] = useState<MedicalRecord['latestCompletedVisit'] | null>(null)
   const [editingRecord, setEditingRecord] = useState(false)
   const [allergies, setAllergies] = useState('')
   const [pastDiagnoses, setPastDiagnoses] = useState('')
@@ -76,7 +78,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
   const canEdit = !loading && !loadError && !profileLoading && !profileError && profile !== null
 
   async function handleOpenPdf() {
-    if (openingPdf || !savedRecord || loading || loadError) return
+    if (openingPdf || loading || loadError) return
     setOpeningPdf(true)
     setPdfError('')
     try {
@@ -101,7 +103,8 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
       .then((data) => {
         if (!active) return
         fillFromRecord(data)
-        setSavedRecord(data)
+        setSavedRecord(data.medicalRecordId == null ? null : data)
+        setLatestVisit(data.latestCompletedVisit ?? null)
         setEditingRecord(false)
         setError('')
       })
@@ -366,7 +369,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
   const condFrom = conditions.length === 0 ? 0 : condStart + 1
   const condTo = Math.min(condStart + CONDITION_PAGE_SIZE, conditions.length)
 
-  const latestCompleted = savedRecord?.latestCompletedVisit ?? null
+  const latestCompleted = savedRecord?.latestCompletedVisit ?? latestVisit ?? null
   let arrival = 'Chưa ghi nhận'
   if (latestCompleted?.checkInTime) {
     const [date, time] = latestCompleted.checkInTime.split('T')
@@ -399,7 +402,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
             <strong className="dr-record-facility">Trung Tâm Y Tế: Chăm Sóc Người Cao Tuổi</strong>
             <div className="dr-record-header-actions">
               <div className="dr-record-code">Mã bệnh nhân:<strong>{profile?.patientCode ?? '—'}</strong></div>
-              <button type="button" className="dr-btn" disabled={openingPdf || loading || !!loadError || !savedRecord}
+              <button type="button" className="dr-btn" disabled={openingPdf || loading || !!loadError}
                 onClick={handleOpenPdf}>{openingPdf ? 'Đang mở...' : 'Xem / In PDF'}</button>
             </div>
           </div>

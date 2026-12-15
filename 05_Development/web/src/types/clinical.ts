@@ -70,7 +70,8 @@ export interface LatestCompletedVisit {
 }
 
 export interface MedicalRecord {
-  medicalRecordId: number
+  /** Null when the doctor has not saved a record yet; visits are still returned. */
+  medicalRecordId: number | null
   patientId: number
   bloodType: string | null
   allergies: string | null

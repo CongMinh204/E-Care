@@ -1,33 +1,33 @@
 import { errorMessage } from '../i18n/errors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { staffApi } from '../api/staff/staffApi';
-import type { AlertStatus, Severity, StaffAlert } from '../api/staff/staffApi';
+import type { StaffAlertPatient } from '../api/staff/staffApi';
 import { fmtWhen } from './staffFormat';
 import { Chip, IconAlert, IconCheck, IconDoc, PatientCell, StatCard } from './StaffUi';
+import { SEVERITY } from './alertLabels';
 
-type Filter = 'ALL' | AlertStatus;
+type Filter = 'ALL' | 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
-  { key: 'OPEN', label: 'Đang mở' },
+  { key: 'OPEN', label: 'Có cảnh báo đang mở' },
   { key: 'ACKNOWLEDGED', label: 'Đã xác nhận' },
-  { key: 'RESOLVED', label: 'Đã xử lý' },
+  { key: 'RESOLVED', label: 'Đã xử lý hết' },
 ];
 
-const SEVERITY: Record<Severity, { tone: 'red' | 'amber'; label: string }> = {
-  CRITICAL: { tone: 'red', label: 'Nghiêm trọng' },
-  WARNING: { tone: 'amber', label: 'Cảnh báo' },
-};
-const STATUS: Record<AlertStatus, { tone: 'red' | 'blue' | 'green'; label: string }> = {
-  OPEN: { tone: 'red', label: 'Đang mở' },
-  ACKNOWLEDGED: { tone: 'blue', label: 'Đã xác nhận' },
-  RESOLVED: { tone: 'green', label: 'Đã xử lý' },
-};
+const POLL_MS = 5_000;
 
-const WEEK_MS = 7 * 24 * 3600 * 1000;
-const POLL_MS = 2_000;
+function matches(row: StaffAlertPatient, filter: Filter): boolean {
+  if (filter === 'OPEN') return row.openCount > 0;
+  if (filter === 'ACKNOWLEDGED') return row.acknowledgedCount > 0;
+  if (filter === 'RESOLVED') return row.openCount + row.acknowledgedCount === 0;
+  return true;
+}
 
+/** Staff alert overview (UC-39): one row per patient who has alerts; "Chi tiết" opens the patient's alerts. */
 export default function AlertsPage() {
-  const [list, setList] = useState<StaffAlert[]>([]);
+  const navigate = useNavigate();
+  const [rows, setRows] = useState<StaffAlertPatient[]>([]);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,67 +35,48 @@ export default function AlertsPage() {
   const aliveRef = useRef(true);
   const inFlightRef = useRef(false);
 
-  const fetchAlerts = useCallback(
-    async (silent: boolean) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
-      try {
-        const d = await staffApi.listAlerts();
-        if (!aliveRef.current) return;
-        setList(d);
-        if (!silent) setError(null);
-      } catch (e) {
-        if (!aliveRef.current) return;
-        if (!silent) setError(errorMessage(e));
-      } finally {
-        inFlightRef.current = false;
-        if (aliveRef.current && !silent) setLoading(false);
-      }
-    },
-    [],
-  );
+  const fetchRows = useCallback(async (silent: boolean) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      const d = await staffApi.listAlertPatients();
+      if (!aliveRef.current) return;
+      setRows(d);
+      if (!silent) setError(null);
+    } catch (e) {
+      if (!aliveRef.current) return;
+      if (!silent) setError(errorMessage(e));
+    } finally {
+      inFlightRef.current = false;
+      if (aliveRef.current && !silent) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     aliveRef.current = true;
-    void fetchAlerts(false);
-
+    void fetchRows(false);
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void fetchAlerts(true);
-      }
+      if (document.visibilityState === 'visible') void fetchRows(true);
     }, POLL_MS);
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchAlerts(true);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
     return () => {
       aliveRef.current = false;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [fetchAlerts]);
+  }, [fetchRows]);
 
-  const open = list.filter(a => a.status === 'OPEN').length;
-  const acked = list.filter(a => a.status === 'ACKNOWLEDGED').length;
-  const resolved7d = list.filter(a =>
-    a.status === 'RESOLVED' && Date.now() - new Date(a.at).getTime() <= WEEK_MS).length;
+  const withOpen = rows.filter(r => r.openCount > 0).length;
+  const withAcked = rows.filter(r => r.acknowledgedCount > 0).length;
+  const allResolved = rows.filter(r => r.openCount + r.acknowledgedCount === 0).length;
 
-  const shown = useMemo(
-    () => (filter === 'ALL' ? list : list.filter(a => a.status === filter)),
-    [list, filter],
-  );
+  const shown = useMemo(() => rows.filter(r => matches(r, filter)), [rows, filter]);
 
   return (
     <div className="st-page">
       <div className="st-stats">
-        <StatCard tone="red" icon={<IconAlert />} label="Đang mở" value={open}
-          note={open > 0 ? 'Cần theo dõi' : undefined} />
-        <StatCard tone="blue" icon={<IconCheck />} label="Đã xác nhận" value={acked} />
-        <StatCard tone="green" icon={<IconDoc />} label="Đã xử lý (7 ngày)" value={resolved7d} />
+        <StatCard tone="red" icon={<IconAlert />} label="Bệnh nhân có cảnh báo đang mở" value={withOpen}
+          note={withOpen > 0 ? 'Cần theo dõi' : undefined} />
+        <StatCard tone="blue" icon={<IconCheck />} label="Bệnh nhân có cảnh báo đã xác nhận" value={withAcked} />
+        <StatCard tone="green" icon={<IconDoc />} label="Bệnh nhân đã xử lý hết" value={allResolved} />
       </div>
 
       <div className="st-filters">
@@ -112,25 +93,39 @@ export default function AlertsPage() {
         <table className="st-table">
           <thead>
             <tr>
-              <th>Bệnh nhân</th><th>Cảnh báo</th><th>Thời điểm</th>
-              <th>Mức độ</th><th>Trạng thái</th><th>Bác sĩ phụ trách</th>
+              <th>Bệnh nhân</th><th>Cảnh báo gần nhất</th><th>Mức độ cao nhất</th>
+              <th>Đang mở</th><th>Đã xác nhận</th><th>Đã xử lý</th><th>Bác sĩ phụ trách</th><th />
             </tr>
           </thead>
           <tbody>
-            {shown.map(a => (
-              <tr key={a.id}>
-                <td><PatientCell patient={a.patient} /></td>
-                <td>{a.title}</td>
-                <td>{fmtWhen(a.at)}</td>
-                <td><Chip tone={SEVERITY[a.severity].tone}>{SEVERITY[a.severity].label}</Chip></td>
-                <td><Chip tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Chip></td>
-                <td>{a.doctor}</td>
+            {shown.map(r => (
+              <tr key={r.patient.id}>
+                <td><PatientCell patient={r.patient} /></td>
+                <td>
+                  <div>{r.latestTitle}</div>
+                  <small className="st-muted">{fmtWhen(r.latestAt)}</small>
+                </td>
+                <td>
+                  {r.highestSeverity
+                    ? <Chip tone={SEVERITY[r.highestSeverity].tone}>{SEVERITY[r.highestSeverity].label}</Chip>
+                    : <span className="st-muted">-</span>}
+                </td>
+                <td>{r.openCount > 0 ? <Chip tone="red">{r.openCount}</Chip> : 0}</td>
+                <td>{r.acknowledgedCount}</td>
+                <td>{r.resolvedCount}</td>
+                <td>{r.doctor ?? <span className="st-muted">Chưa phân công</span>}</td>
+                <td>
+                  <button type="button" className="st-btn st-btn--ghost"
+                    onClick={() => navigate(`/staff/alerts/${r.patient.id}`)}>
+                    Chi tiết
+                  </button>
+                </td>
               </tr>
             ))}
             {!loading && shown.length === 0 && (
-              <tr><td colSpan={6} className="st-empty">Không có cảnh báo nào.</td></tr>
+              <tr><td colSpan={8} className="st-empty">Không có bệnh nhân nào có cảnh báo.</td></tr>
             )}
-            {loading && <tr><td colSpan={6} className="st-empty">Đang tải...</td></tr>}
+            {loading && <tr><td colSpan={8} className="st-empty">Đang tải...</td></tr>}
           </tbody>
         </table>
       </div>

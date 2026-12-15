@@ -1,8 +1,7 @@
-import { GENDER_LABEL, serviceName } from '../i18n/labels'
+import { GENDER_LABEL } from '../i18n/labels'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { fetchCaregiverTaskTypes } from '../api/common/catalogs'
 import { openVisitResultPdf } from '../api/common/visitResult'
 import { ApiError } from '../api/client'
 import {
@@ -27,8 +26,8 @@ import {
 import { ageOf, badgeLabel, badgeOf, dateOf, initials, timeOf } from '../components/appointment'
 import '../css/appointment.css'
 import { errorText } from '../i18n/errors'
+import { VITAL_FIELDS, type VitalErrors, type VitalField, vitalErrors, vitalNumber } from './examVitals'
 import type {
-  CaregiverTaskTypeOption,
   DoctorAppointmentDetail,
   ExamVitals,
   MedicalRecordSummary,
@@ -304,21 +303,6 @@ function numText(value: number | null | undefined): string {
   return value === null || value === undefined ? '' : String(value)
 }
 
-/** The number typed in, or null when the field is empty or not a number. */
-function numOf(text: string): number | null {
-  const value = Number(text.replace(',', '.'))
-  return text.trim() === '' || Number.isNaN(value) ? null : value
-}
-
-type VitalField = 'systolicBp' | 'diastolicBp' | 'heartRate' | 'temperature' | 'spo2'
-const VITAL_FIELDS: { field: VitalField; label: string; unit: string; step?: string }[] = [
-  { field: 'systolicBp', label: 'HA tâm thu', unit: 'mmHg' },
-  { field: 'diastolicBp', label: 'HA tâm trương', unit: 'mmHg' },
-  { field: 'heartRate', label: 'Mạch', unit: 'bpm' },
-  { field: 'temperature', label: 'Nhiệt độ', unit: '°C', step: '0.1' },
-  { field: 'spo2', label: 'SpO2', unit: '%', step: '0.1' },
-]
-
 /** "BP 150/95 mmHg · HR 88 · 36.8 °C · SpO2 97 %" for the read-only view. */
 function vitalsText(v: ExamVitals | null): string | null {
   if (!v) return null
@@ -356,6 +340,9 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
     temperature: numText(a.vitals?.temperature),
     spo2: numText(a.vitals?.spo2),
   }))
+  // Fields whose text the browser could not read as a number, and the messages shown under the fields.
+  const [unreadable, setUnreadable] = useState<ReadonlySet<VitalField>>(new Set())
+  const [vitalProblems, setVitalProblems] = useState<VitalErrors>({})
   const [saving, setSaving] = useState(false)
   const [error, setError, errorRef] = useScrolledError()
   const [savedAt, setSavedAt] = useState<string | null>(null)
@@ -401,6 +388,12 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
   }
 
   const save = async (complete: boolean) => {
+    const problems = vitalErrors(vitals, unreadable)
+    setVitalProblems(problems)
+    if (Object.keys(problems).length > 0) {
+      setError('Chỉ số đo tại khám chưa hợp lệ, vui lòng kiểm tra các ô được đánh dấu.')
+      return
+    }
     if (complete) {
       if (!form.diagnosis.trim() || !form.conclusion.trim()) {
         setError('Cần nhập chẩn đoán và kết luận để hoàn tất buổi khám.')
@@ -436,11 +429,11 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
         suggestedReexamDate: reexamNeeded === false ? null : form.reexam || null,
         reexamNeeded,
         vitals: {
-          systolicBp: numOf(vitals.systolicBp),
-          diastolicBp: numOf(vitals.diastolicBp),
-          heartRate: numOf(vitals.heartRate),
-          temperature: numOf(vitals.temperature),
-          spo2: numOf(vitals.spo2),
+          systolicBp: vitalNumber(vitals.systolicBp),
+          diastolicBp: vitalNumber(vitals.diastolicBp),
+          heartRate: vitalNumber(vitals.heartRate),
+          temperature: vitalNumber(vitals.temperature),
+          spo2: vitalNumber(vitals.spo2),
         },
         complete,
         medicines: complete ? medicines.map(toRequest) : [],
@@ -539,12 +532,26 @@ function ResultTab({ appointment: a, onSaved }: TabProps) {
                   <input
                     type="number"
                     inputMode="decimal"
-                    step={v.step ?? '1'}
+                    step={v.integer ? '1' : '0.1'}
+                    min={v.min}
+                    max={v.max}
                     value={vitals[v.field]}
-                    onChange={(e) => setVitals((prev) => ({ ...prev, [v.field]: e.target.value }))}
+                    aria-invalid={vitalProblems[v.field] ? true : undefined}
+                    onChange={(e) => {
+                      const { value, validity } = e.target
+                      setVitals((prev) => ({ ...prev, [v.field]: value }))
+                      setUnreadable((prev) => {
+                        const next = new Set(prev)
+                        if (validity.badInput) next.add(v.field)
+                        else next.delete(v.field)
+                        return next
+                      })
+                      setVitalProblems((prev) => ({ ...prev, [v.field]: undefined }))
+                    }}
                   />
                   <span>{v.unit}</span>
                 </div>
+                {vitalProblems[v.field] && <div className="appt-vital-error">{vitalProblems[v.field]}</div>}
               </label>
             ))}
           </div>
@@ -718,6 +725,8 @@ function PatientSummary({ patientId, appointmentId }: { patientId: number; appoi
   } else if (!current.record) {
     const notFound = current.error instanceof ApiError && current.error.code === 'NOT_FOUND'
     body = <div className="appt-muted">{notFound ? 'Chưa có hồ sơ bệnh án.' : errorText(current.error)}</div>
+  } else if (current.record.medicalRecordId == null) {
+    body = <div className="appt-muted">Chưa có hồ sơ bệnh án.</div>
   } else {
     const r = current.record
     const conditions = r.chronicConditions.filter((c) => c.status === 'Active')
@@ -799,51 +808,14 @@ function PatientSummary({ patientId, appointmentId }: { patientId: number; appoi
   )
 }
 
-const FREQUENCIES: string[] = [
-  '1 tháng một lần',
-  '3 tháng một lần',
-  '6 tháng một lần',
-  '1 năm một lần',
-  'Khi có triệu chứng bất thường',
-]
-
-/** The doctor's care note and proposed caregiver services (DR_GhiChu, UC-62). Only a note: nothing is booked. */
+/** The doctor's free-text care note for a finished visit (DR_GhiChu). */
 function NoteTab({ appointment: a, onSaved }: TabProps) {
-  const [frequency, setFrequency] = useState<string | ''>('')
-  const [reexamMonth, setReexamMonth] = useState(a.suggestedReexamDate?.slice(0, 7) ?? '')
   const [extra, setExtra] = useState('')
-  const [services, setServices] = useState<Set<number>>(new Set())
-  const [reason, setReason] = useState('')
-  const [types, setTypes] = useState<CaregiverTaskTypeOption[] | null>(null)
-  const [typesError, setTypesError] = useState<unknown>(null)
-  const [typesAttempt, setTypesAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError, errorRef] = useScrolledError()
   const [saved, setSaved] = useState(false)
-  const completed = a.status === 'Completed'
 
-  useEffect(() => {
-    if (!completed) return
-    let cancelled = false
-    fetchCaregiverTaskTypes()
-      .then((list) => {
-        if (!cancelled) {
-          setTypes(list)
-          setTypesError(null)
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setTypes([])
-          setTypesError(err)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [completed, typesAttempt])
-
-  if (!completed) {
+  if (a.status !== 'Completed') {
     return (
       <div className="card">
         <div className="appt-info">
@@ -854,38 +826,20 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
     )
   }
 
-  const toggleService = (serviceId: number) =>
-    setServices((prev) => {
-      const next = new Set(prev)
-      if (next.has(serviceId)) next.delete(serviceId)
-      else next.add(serviceId)
-      return next
-    })
-
   const handleSave = async () => {
-    // The table keeps one text column for the note: every part is written as a labelled line.
-    const serviceNames = (types ?? []).filter((s) => services.has(s.id)).map((s) => serviceName(s.taskName))
-    const lines = [
-      frequency && `Tần suất khám đề nghị: ${frequency}`,
-      extra.trim() && `Ghi chú thêm: ${extra.trim()}`,
-      serviceNames.length > 0 && `Đề xuất dịch vụ chăm sóc: ${serviceNames.join(', ')}`,
-      reason.trim() && `Lý do đề xuất: ${reason.trim()}`,
-    ].filter(Boolean)
-    if (lines.length === 0) {
-      setError('Vui lòng nhập ít nhất một nội dung ghi chú.')
+    const note = extra.trim()
+    if (!note) {
+      setError('Vui lòng nhập nội dung ghi chú.')
       return
     }
     setSaving(true)
     setError(null)
     setSaved(false)
     try {
-      const reexam = reexamMonth ? `${reexamMonth}-01` : null
-      onSaved(await saveCareNote(a.appointmentId, lines.join('\n'), reexam))
+      // The re-examination date belongs to the visit result, so it is sent back unchanged.
+      onSaved(await saveCareNote(a.appointmentId, `Ghi chú thêm: ${note}`, a.suggestedReexamDate ?? null))
       setSaved(true)
-      setFrequency('')
       setExtra('')
-      setServices(new Set())
-      setReason('')
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -899,11 +853,6 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
         <div className="card" style={{ marginBottom: 20 }}>
           <h2 className="appt-card-title">Ghi chú đã lưu</h2>
           <p className="appt-text">{a.frequencyNote}</p>
-          {a.suggestedReexamDate && (
-            <p className="appt-text">
-              Gợi ý ngày tái khám: {dateOf(a.suggestedReexamDate).slice(3)}
-            </p>
-          )}
           <div className="appt-muted" style={{ marginTop: 8 }}>
             Lưu ghi chú mới sẽ thay thế ghi chú đã lưu.
           </div>
@@ -911,87 +860,26 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
       )}
       {saved && <div className="appt-success">Đã lưu ghi chú.</div>}
       {error && (
-          <div ref={errorRef} className="appt-error" role="alert">
-            {error}
-          </div>
-        )}
-      <div className="appt-columns">
-        <div className="card">
-          <h2 className="appt-card-title">Ghi chú chăm sóc của bác sĩ</h2>
-          <div className="appt-form">
-            <div className="appt-info">
-              <Icon name="shield" size={18} />
-              Đây chỉ là ghi chú lưu trong hồ sơ bệnh nhân. Hệ thống không tự đặt lịch. Bệnh nhân và người nhà tự đặt lịch như bình thường.
-            </div>
-            <label>
-              Tần suất khám đề nghị
-              <select value={frequency} onChange={(e) => setFrequency(e.target.value as string | '')}>
-                <option value="">Chọn tần suất</option>
-                {FREQUENCIES.map((key) => (
-                  <option key={key} value={key}>
-                    {key}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Gợi ý ngày tái khám
-              <input type="month" value={reexamMonth} onChange={(e) => setReexamMonth(e.target.value)} />
-            </label>
-            <label>
-              Ghi chú thêm
-              <textarea
-                value={extra}
-                placeholder="Lời dặn cho bệnh nhân và người nhà"
-                maxLength={1500}
-                onChange={(e) => setExtra(e.target.value)}
-              />
-            </label>
-          </div>
+        <div ref={errorRef} className="appt-error" role="alert">
+          {error}
         </div>
-        <div className="card">
-          <h2 className="appt-card-title">Đề xuất dịch vụ chăm sóc</h2>
-          <div className="appt-form">
-            <div className="appt-info">
-              <Icon name="heart" size={18} />
-              Đề xuất hiển thị cho bệnh nhân và người nhà. Chỉ để tham khảo, hệ thống không tự đặt dịch vụ.
-            </div>
-            {typesError !== null ? (
-              <div className="appt-error">
-                Không tải được danh mục dịch vụ chăm sóc: {errorText(typesError)}{' '}
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    setTypes(null)
-                    setTypesError(null)
-                    setTypesAttempt((n) => n + 1)
-                  }}
-                >
-                  Thử lại
-                </button>
-              </div>
-            ) : types === null ? (
-              <div className="appt-muted">Đang tải…</div>
-            ) : types.length === 0 ? (
-              <div className="appt-muted">Danh mục dịch vụ chưa có dịch vụ nào đang hoạt động.</div>
-            ) : (
-              types.map((s) => (
-                <label key={s.id} className="appt-check">
-                  <input type="checkbox" checked={services.has(s.id)} onChange={() => toggleService(s.id)} />
-                  {serviceName(s.taskName)}
-                </label>
-              ))
-            )}
-            <label>
-              Lý do đề xuất
-              <textarea value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
-            </label>
-            <div className="appt-buttons">
-              <button type="button" className="btn-primary" disabled={saving} onClick={handleSave}>
-                {saving ? 'Đang lưu…' : 'Lưu ghi chú'}
-              </button>
-            </div>
+      )}
+      <div className="card">
+        <h2 className="appt-card-title">Ghi chú chăm sóc của bác sĩ</h2>
+        <div className="appt-form">
+          <label>
+            Ghi chú thêm
+            <textarea
+              value={extra}
+              placeholder="Lời dặn cho bệnh nhân và người nhà"
+              maxLength={1500}
+              onChange={(e) => setExtra(e.target.value)}
+            />
+          </label>
+          <div className="appt-buttons">
+            <button type="button" className="btn-primary" disabled={saving} onClick={handleSave}>
+              {saving ? 'Đang lưu…' : 'Lưu ghi chú'}
+            </button>
           </div>
         </div>
       </div>
