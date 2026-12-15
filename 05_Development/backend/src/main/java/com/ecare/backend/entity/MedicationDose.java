@@ -54,6 +54,11 @@ public class MedicationDose {
     @Column(name = "status", nullable = false, length = 30)
     private String status;
 
+    /** Highest reminder slot delivered: 0 = none, 1 = due, 2 = +30m, 3 = +60m. */
+    @Builder.Default
+    @Column(name = "reminder_slot", nullable = false)
+    private int reminderSlot = 0;
+
     @Column(name = "confirmed_at")
     private LocalDateTime confirmedAt;
 

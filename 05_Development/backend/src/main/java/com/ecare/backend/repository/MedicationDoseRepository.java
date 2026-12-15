@@ -22,11 +22,10 @@ public interface MedicationDoseRepository extends JpaRepository<MedicationDose, 
     LocalDateTime findEarliestScheduledAt(@Param("patientId") Integer patientId, @Param("to") LocalDateTime to);
 
     @Query("""
-            SELECT d FROM MedicationDose d WHERE d.status = :status AND d.scheduledAt < :cutoff
+            SELECT d.doseId FROM MedicationDose d WHERE d.status = 'Pending' AND d.scheduledAt < :cutoff
             ORDER BY d.prescriptionItem.prescription.prescriptionId, d.doseId
             """)
-    List<MedicationDose> findByStatusAndScheduledAtBefore(
-            @Param("status") String status, @Param("cutoff") LocalDateTime cutoff);
+    List<Long> findPendingDoseIdsBefore(@Param("cutoff") LocalDateTime cutoff);
 
     @Query("SELECT d.prescriptionItem.prescription.prescriptionId FROM MedicationDose d WHERE d.doseId = :id")
     Optional<Integer> findPrescriptionIdByDoseId(@Param("id") Long id);
@@ -38,8 +37,14 @@ public interface MedicationDoseRepository extends JpaRepository<MedicationDose, 
             """)
     int markMissedIfPending(@Param("id") Long id, @Param("cutoff") LocalDateTime cutoff);
 
-    List<MedicationDose> findByStatusAndScheduledAtBetween(
-            String status, LocalDateTime from, LocalDateTime to);
+    @Query("""
+            SELECT d.doseId FROM MedicationDose d
+            WHERE d.status = 'Pending' AND d.scheduledAt BETWEEN :from AND :to
+              AND d.prescriptionItem.prescription.status = 'Active'
+              AND d.prescriptionItem.current = true
+            ORDER BY d.prescriptionItem.prescription.prescriptionId, d.doseId
+            """)
+    List<Long> findReminderDoseIds(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @Modifying
     @Query("""

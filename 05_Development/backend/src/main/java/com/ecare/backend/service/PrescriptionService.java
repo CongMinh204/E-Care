@@ -123,7 +123,8 @@ public class PrescriptionService {
             if (!shares) {
                 continue;
             }
-            medicationDoseRepository.deleteFutureDoses(rx.getPrescriptionId(), DOSE_PENDING, LocalDateTime.now());
+            medicationDoseRepository.deleteFutureDoses(rx.getPrescriptionId(), DOSE_PENDING,
+                    LocalDateTime.now(AppointmentService.CLINIC_ZONE));
             rx.setStatus(STATUS_CANCELLED);
             prescriptionRepository.save(rx);
             auditLogService.recordInTransaction(userId, "STOP_PRESCRIPTION", "Prescription", rx.getPrescriptionId().longValue(),
@@ -258,7 +259,8 @@ public class PrescriptionService {
             throw new ApiException(ErrorCode.PRESCRIPTION_NOT_ACTIVE, "Only active prescriptions can be stopped");
         }
 
-        medicationDoseRepository.deleteFutureDoses(prescriptionId, DOSE_PENDING, LocalDateTime.now());
+        medicationDoseRepository.deleteFutureDoses(prescriptionId, DOSE_PENDING,
+                LocalDateTime.now(AppointmentService.CLINIC_ZONE));
 
         prescription.setStatus(STATUS_CANCELLED);
         Prescription saved = prescriptionRepository.save(prescription);
