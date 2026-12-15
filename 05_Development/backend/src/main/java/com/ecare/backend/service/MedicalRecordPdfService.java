@@ -83,14 +83,23 @@ public class MedicalRecordPdfService {
         if (visit != null) h.append("Ngày khám:<br/><b>").append(visit.scheduledStart().format(DATE)).append("</b>");
         h.append("</td></tr></table><div class=\"rule\"></div><h2>I. HÀNH CHÍNH</h2>")
                 .append(adminField("1. Họ và tên", user.getFullName().toUpperCase(Locale.forLanguageTag("vi-VN")), true));
+        h.append("<table class=\"info\"><tr><td>");
+        if (patient.getDateOfBirth() != null) {
+            h.append(adminField("2. Sinh ngày", patient.getDateOfBirth().format(DATE), true));
+        }
+        h.append("</td><td>");
         if (patient.getDateOfBirth() != null) {
             int age = Period.between(patient.getDateOfBirth(), LocalDate.now(clinicClock.withZone(AppointmentService.CLINIC_ZONE))).getYears();
-            h.append("<table class=\"info\"><tr><td>")
-                    .append(adminField("2. Sinh ngày", patient.getDateOfBirth().format(DATE), true))
-                    .append("</td><td>").append(adminField("Tuổi", Integer.toString(age), true))
-                    .append("</td><td>").append(adminField("3. Giới tính", gender(patient.getGender()), true)).append("</td></tr></table>");
-        } else h.append(adminField("3. Giới tính", gender(patient.getGender()), true));
-        h.append(adminField("4. Địa chỉ", patient.getAddress(), false)).append(adminField("5. Số điện thoại", user.getPhone(), false));
+            h.append(adminField("Tuổi", Integer.toString(age), true));
+        }
+        h.append("</td><td>").append(adminField("3. Giới tính", gender(patient.getGender()), true))
+                .append("</td></tr></table>")
+                .append(adminField("4. Địa chỉ", patient.getAddress(), false))
+                .append("<table class=\"info\"><tr><td>")
+                .append(adminField("5. Số điện thoại", user.getPhone(), false))
+                .append("</td><td></td><td>")
+                .append(adminField("CCCD", present(user.getCccd()) ? user.getCccd() : "Chưa ghi nhận", false))
+                .append("</td></tr></table>");
         if (present(patient.getEmergencyContact())) {
             String contact = patient.getEmergencyContact();
             int phone = contact.indexOf("Điện thoại:");
@@ -119,7 +128,7 @@ public class MedicalRecordPdfService {
                 history.append("<p class=\"condition\"><b>").append(esc(condition.conditionName())).append("</b>");
                 if (condition.diagnosedDate() != null) history.append(" - Chẩn đoán: ").append(condition.diagnosedDate().format(DATE));
                 if (present(condition.status())) history.append(" - ").append(esc("Active".equals(condition.status()) ? "Đang theo dõi" : "Resolved".equals(condition.status()) ? "Đã ổn định" : condition.status()));
-                if (present(condition.severity())) history.append(" - Mức độ: ").append(esc(condition.severity()));
+                if (present(condition.severity())) history.append(" - Mức độ: ").append(esc(severityLabel(condition.severity())));
                 if (present(condition.notes())) history.append("<br/>").append(multiline(condition.notes()));
                 history.append("</p>");
             }
@@ -187,6 +196,15 @@ public class MedicalRecordPdfService {
         if ("Male".equals(value)) return "Nam";
         if ("Female".equals(value)) return "Nữ";
         return value;
+    }
+
+    private static String severityLabel(String value) {
+        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "mild" -> "Nhẹ";
+            case "moderate" -> "Vừa";
+            case "severe" -> "Nặng";
+            default -> value;
+        };
     }
 
     private static String number(BigDecimal value) { return value.stripTrailingZeros().toPlainString().replace('.', ','); }

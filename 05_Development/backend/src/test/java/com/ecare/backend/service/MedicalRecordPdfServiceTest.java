@@ -15,6 +15,9 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,7 +47,7 @@ class MedicalRecordPdfServiceTest {
                 .gender("Male").address("Thành phố Hồ Chí Minh")
                 .emergencyContact("Nguyễn Thị Hà. Điện thoại: 0900000102")
                 .healthBackground("Tăng huyết áp 5 năm").build();
-        User user = new User(); user.setFullName("Nguyễn Văn An"); user.setPhone("0900000101");
+        User user = new User(); user.setFullName("Nguyễn Văn An"); user.setPhone("0900000101"); user.setCccd("012345678901");
         lenient().when(access.findPatientOrThrow(7)).thenReturn(patient);
         lenient().when(users.findById(600)).thenReturn(Optional.of(user));
         visit = new LatestCompletedVisitResponse(42, 2, "Trần Minh Quân", "Nội tổng quát",
@@ -209,6 +212,48 @@ class MedicalRecordPdfServiceTest {
             assertThat(text).contains("NGUYỄN VĂN AN").contains("Tăng huyết áp");
         }
         verify(audit).record(300, "EXPORT_MEDICAL_RECORD", "Patient", 7L, null, "127.0.0.1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void alignsCccdWithGenderAndPlacesItOnThePhoneRow(boolean hasBirthDate) throws Exception {
+        if (!hasBirthDate) patient.setDateOfBirth(null);
+        try (var document = Loader.loadPDF(service.export(actor, 7))) {
+            var glyphs = new ArrayList<TextPosition>();
+            new PDFTextStripper() {
+                @Override
+                protected void writeString(String text, List<TextPosition> positions) throws IOException {
+                    glyphs.addAll(positions);
+                    super.writeString(text, positions);
+                }
+            }.getText(document);
+            String text = glyphs.stream().map(TextPosition::getUnicode).reduce("", String::concat);
+            assertThat(text).contains("CCCD: 012345678901");
+            var cccd = glyphs.get(text.indexOf("CCCD:"));
+            var gender = glyphs.get(text.indexOf("3. Giới tính:"));
+            var phone = glyphs.get(text.indexOf("5. Số điện thoại:"));
+            assertThat(cccd.getXDirAdj()).isCloseTo(gender.getXDirAdj(), within(0.2f));
+            assertThat(cccd.getYDirAdj()).isCloseTo(phone.getYDirAdj(), within(0.2f));
+        }
+    }
+
+    @Test
+    void rendersMissingCccdAsUnrecorded() throws Exception {
+        users.findById(600).orElseThrow().setCccd(null);
+        try (var document = Loader.loadPDF(service.export(actor, 7))) {
+            assertThat(new PDFTextStripper().getText(document)).contains("CCCD: Chưa ghi nhận");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Mild, Nhẹ", "Moderate, Vừa", "Severe, Nặng", "Nhẹ, Nhẹ", "Vừa, Vừa", "Nặng, Nặng"})
+    void rendersConditionSeverityInVietnameseWithoutChangingItsStoredValue(String stored, String label) throws Exception {
+        record = record(visit, List.of(new ChronicConditionResponse(1, 50, "Test condition", null,
+                stored, null, "Active", 300)));
+        try (var document = Loader.loadPDF(service.export(actor, 7))) {
+            assertThat(new PDFTextStripper().getText(document)).contains("Mức độ: " + label);
+            assertThat(record.chronicConditions().getFirst().severity()).isEqualTo(stored);
+        }
     }
 
     private MedicalRecordResponse record(LatestCompletedVisitResponse latest, List<ChronicConditionResponse> conditions) {

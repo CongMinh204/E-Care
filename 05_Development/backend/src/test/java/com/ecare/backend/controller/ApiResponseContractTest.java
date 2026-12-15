@@ -225,11 +225,13 @@ class ApiResponseContractTest {
     @Test
     void patientProfileWrapsProfile() throws Exception {
         var profile = new PatientProfileResponse(1, 6, "TEST001", "Test Patient",
-                "0900000001", null, null, null, null, null, null, 9, "Test Doctor", "Active", 2);
+                "0900000001", null, "012345678901", null, null, null, null, null, 9, "Test Doctor", "Active", 2);
         when(patientService.getPatientProfile(ACTOR, 1)).thenReturn(profile);
 
         assertSuccess(get("/api/v1/patients/1"), 200, "Request successful", profile);
-        verify(patientService).getPatientProfile(ACTOR, 1);
+        mvc.perform(get("/api/v1/patients/1"))
+                .andExpect(jsonPath("$.payload.cccd").value("012345678901"));
+        verify(patientService, times(2)).getPatientProfile(ACTOR, 1);
     }
 
     @Test

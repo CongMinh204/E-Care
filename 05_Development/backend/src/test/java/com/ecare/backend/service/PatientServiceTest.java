@@ -102,6 +102,7 @@ class PatientServiceTest {
     void acceptedFamilyMemberCanViewPatientProfileAndLogsAudit() {
         Patient patient = samplePatient(1, 101, 10, "PT-001", "Active");
         User user = sampleUser(101, "Nguyen Van A", "0901111111", "a@ecare.vn");
+        user.setCccd("012345678901");
 
         when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
         when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
@@ -115,6 +116,7 @@ class PatientServiceTest {
         assertThat(profile.patientCode()).isEqualTo("PT-001");
         assertThat(profile.responsibleDoctorName()).isEqualTo("Dr. Minh");
         assertThat(profile.linkedFamilyCount()).isEqualTo(2);
+        assertThat(profile.cccd()).isEqualTo("012345678901");
         verify(auditLogService).record(
                 eq(201), eq("VIEW_PATIENT_PROFILE"), eq("Patient"), eq(1L), eq("Viewed patient profile"), eq("10.0.0.5"));
     }
