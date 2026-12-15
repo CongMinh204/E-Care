@@ -9,7 +9,7 @@ import { datePart, isoWeekday, timePart } from '../components/dates'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { useBookablePatients } from '../components/useBookablePatients'
-import { partitionMedicationSchedule } from './medicationSchedule'
+import { medicationDoseLabel, partitionMedicationSchedule } from './medicationSchedule'
 
 export type MedicationRoutes = { Medication: undefined, Prescriptions: { patientId: number } }
 
@@ -126,7 +126,8 @@ export function MedicationSchedule({ home = false, people, refreshKey = 0, onRef
       let message = 'Chưa rõ kết quả xác nhận. Vui lòng kiểm tra lại trạng thái liều thuốc.'
       if (e instanceof ApiError && e.status === 403) {
         message = 'Tài khoản này không có quyền xác nhận liều thuốc này.'
-      } else if (e instanceof ApiError && (e.code === 'MEDICATION_DOSE_NOT_PENDING' || e.status === 404)) {
+      } else if (e instanceof ApiError && (e.code === 'MEDICATION_DOSE_NOT_PENDING' ||
+        e.code === 'MEDICATION_DOSE_OUTSIDE_CONFIRMATION_WINDOW' || e.code === 'PRESCRIPTION_NOT_ACTIVE' || e.status === 404)) {
         message = 'Lịch uống thuốc đã thay đổi. Vui lòng kiểm tra lại.'
       }
       setFeedback({ day: today, message })
@@ -160,13 +161,11 @@ export function MedicationSchedule({ home = false, people, refreshKey = 0, onRef
   const next = schedule.find(dose => dose.status === 'Pending')
   const visible = home ? schedule.filter(dose => dose === next) : schedule
   const cards = visible.map(dose => {
-    let label = 'Chờ uống'
+    const label = medicationDoseLabel(dose, now)
     let badge = styles.pending
     if (dose.status === 'Taken') {
-      label = 'Đã uống'
       badge = styles.taken
     } else if (dose.status === 'Missed') {
-      label = 'Quên uống'
       badge = styles.missed
     }
     const viName = dose.viName?.trim()
@@ -226,7 +225,7 @@ export function MedicationSchedule({ home = false, people, refreshKey = 0, onRef
                   {!!dose.viName?.trim() && <Text style={styles.summaryLabel}>{dose.viName.trim()}</Text>}
                   <Text style={styles.summary}>{dose.medicineName || 'Chưa có tên thuốc'}</Text>
                 </View>
-                <Text style={[styles.badge, badge, styles.compactBadge]}>● {taken ? 'Đã uống' : missed ? 'Quên uống' : 'Chờ uống'}</Text>
+                <Text style={[styles.badge, badge, styles.compactBadge]}>● {medicationDoseLabel(dose, now)}</Text>
               </View>
             )
           })}

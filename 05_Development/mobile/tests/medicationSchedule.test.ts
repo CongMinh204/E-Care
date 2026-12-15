@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MedicationDose, Prescription } from '../src/api/common/medication'
-import { isOngoingPrescription, partitionMedicationSchedule, prescriptionEndDate } from '../src/elderly/medicationSchedule'
+import { isOngoingPrescription, medicationDoseLabel, partitionMedicationSchedule, prescriptionEndDate } from '../src/elderly/medicationSchedule'
 
 const today = '2026-12-15'
 const yesterday = '2026-12-14'
@@ -12,6 +12,20 @@ function dose(id: number, prescriptionId: number | null, status: MedicationDose[
 }
 
 describe('current medication schedule and retained history', () => {
+  it('labels late Pending doses without marking them missed or removing them from confirmation', () => {
+    const pending = dose(1, 15, 'Pending')
+    expect(medicationDoseLabel(pending, today + 'T09:29:59')).toBe('Chờ uống')
+    expect(medicationDoseLabel(pending, today + 'T09:30:00')).toBe('Quá giờ, chưa xác nhận')
+    expect(medicationDoseLabel(pending, today + 'T23:59:59')).toBe('Quá giờ, chưa xác nhận')
+    expect(pending.status).toBe('Pending')
+    expect(partitionMedicationSchedule([pending], [course(15)], today, yesterday).today).toEqual([pending])
+  })
+
+  it('keeps Taken and Missed labels regardless of elapsed time', () => {
+    expect(medicationDoseLabel(dose(1, 15, 'Taken'), today + 'T23:59:59')).toBe('Đã uống')
+    expect(medicationDoseLabel(dose(2, 15, 'Missed'), today + 'T23:59:59')).toBe('Bỏ lỡ')
+  })
+
   it('keeps stopped Taken/Missed records in history and removes them from the daily denominator', () => {
     const doses = [dose(1, 15, 'Taken'), dose(2, 15, 'Missed'), dose(3, 16, 'Pending')]
     const result = partitionMedicationSchedule(doses, [course(15, 'Cancelled'), course(16)], today, yesterday)
