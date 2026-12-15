@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { ComingSoon } from '../components/ComingSoon'
 import AuditLogPage from '../admin/AuditLogPage'
+import StatisticsPage from '../admin/StatisticsPage'
 import { AccountManagementPage } from '../common/AccountManagementPage'
 import { ProfilePage } from '../common/ProfilePage'
 import AlertListPage from '../doctor/AlertListPage'
@@ -62,6 +63,7 @@ const PAGES: Record<string, ReactNode> = {
   '/staff/symptom-catalog': <SymptomCatalogPage />,
   [HOME_PATH.ADMINISTRATOR]: <AccountManagementPage />,
   '/admin/audit-log': <AuditLogPage />,
+  '/admin/statistics': <StatisticsPage />,
   '/staff/accounts': <AccountManagementPage />,
   '/staff/task-catalog': <TaskCatalogPage />,
 }

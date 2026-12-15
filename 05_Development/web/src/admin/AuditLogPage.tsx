@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   EMPTY_FILTER,
   exportAuditLogs,
@@ -51,9 +52,20 @@ const ACCOUNT_ACTIONS = 'ACCOUNT_LOCK,ACCOUNT_UNLOCK'
 
 /** AD_NhatKy — Administrator audit log (UC-51, BR-21): read-only list with ready-made views, filters and CSV export. */
 export default function AuditLogPage() {
+  // The statistics screen opens this one with a ready filter (action, accountId, ip, patient, from, to).
+  const [searchParams] = useSearchParams()
+  const [fromAddress] = useState<AuditLogFilter>(() => ({
+    ...EMPTY_FILTER,
+    action: searchParams.get('action') ?? '',
+    accountId: searchParams.get('accountId') ?? '',
+    ip: searchParams.get('ip') ?? '',
+    patient: searchParams.get('patient') ?? '',
+    from: searchParams.get('from') ?? '',
+    to: searchParams.get('to') ?? '',
+  }))
   const [tab, setTab] = useState<TabKey>('all')
-  const [draft, setDraft] = useState<AuditLogFilter>(EMPTY_FILTER)
-  const [filter, setFilter] = useState<AuditLogFilter>(EMPTY_FILTER)
+  const [draft, setDraft] = useState<AuditLogFilter>(fromAddress)
+  const [filter, setFilter] = useState<AuditLogFilter>(fromAddress)
   const [followed, setFollowed] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [data, setData] = useState<AuditLogPageData | null>(null)

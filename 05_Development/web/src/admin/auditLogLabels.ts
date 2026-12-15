@@ -8,6 +8,7 @@ const ACTIONS: Record<string, string> = {
   ACCOUNT_REGISTER: 'Đăng ký tài khoản',
   ACCOUNT_UPDATE: 'Cập nhật tài khoản',
   ACCOUNT_LOCK: 'Khóa tài khoản',
+  ACCOUNT_PASSWORD_RESET: 'Đặt lại mật khẩu tài khoản',
   ACCOUNT_UNLOCK: 'Mở khóa tài khoản',
   PASSWORD_RESET_REQUEST: 'Yêu cầu đặt lại mật khẩu',
   PASSWORD_RESET: 'Đặt lại mật khẩu',

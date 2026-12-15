@@ -114,33 +114,6 @@ export interface UpdateChronicConditionRequest {
   status: 'Active' | 'Resolved'
 }
 
-export interface CarePlan {
-  carePlanId: number
-  patientId: number
-  doctorId: number
-  doctorName: string | null
-  treatmentGoals: string | null
-  dietExerciseNotes: string | null
-  startDate: string
-  endDate: string | null
-  status: 'Active' | 'Closed' | string
-}
-
-export interface CreateCarePlanRequest {
-  treatmentGoals: string
-  dietExerciseNotes?: string | null
-  startDate: string
-  endDate?: string | null
-}
-
-export interface UpdateCarePlanRequest {
-  treatmentGoals: string
-  dietExerciseNotes?: string | null
-  startDate: string
-  endDate?: string | null
-  status: 'Active' | 'Closed'
-}
-
 export interface PrescriptionItemRequest {
   itemId?: number
   medicineId: number

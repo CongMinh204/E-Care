@@ -28,3 +28,8 @@ export function updateAccount(role: Role, userId: number, input: AccountInput): 
 export function setAccountLocked(role: Role, userId: number, locked: boolean): Promise<AccountDetail> {
   return apiRequest<AccountDetail>(`${base(role)}/${userId}/${locked ? 'lock' : 'unlock'}`, { method: 'POST' })
 }
+
+/** Sets the password of an account to the default the back end is configured with (for testing). */
+export function resetAccountPassword(role: Role, userId: number): Promise<AccountDetail> {
+  return apiRequest<AccountDetail>(`${base(role)}/${userId}/reset-password`, { method: 'POST' })
+}
