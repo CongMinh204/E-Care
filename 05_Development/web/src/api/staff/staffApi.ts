@@ -1,8 +1,8 @@
 // Data for the staff patient, alert, symptom catalog and device screens.
-// Alerts and patients come from the back end (/api/v1/watch/alerts, /api/v1/patients).
+// Alerts and patients come from the back end (/api/v1/staff/alerts, /api/v1/patients).
 // Devices (UC-35) have no API yet: they use SAMPLE DATA kept in memory
 // (lost on reload). Replace the bodies of those functions when the API exists, keeping the return types.
-import { ApiError, apiRequest } from '../client'
+import { apiRequest } from '../client'
 import { doctorApi, type DoctorPatient, type VitalReading } from '../doctor/doctorApi'
 
 export type PatientRef = { id: string; name: string; code: string };
@@ -12,14 +12,39 @@ export type { VitalReading };
 // ---------- Alerts ----------
 export type Severity = 'CRITICAL' | 'WARNING';
 export type AlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
-export type StaffAlert = {
-  id: number;
+/** One row of the alert overview: a patient who has alerts. */
+export type StaffAlertPatient = {
   patient: PatientRef;
+  doctor: string | null;
+  openCount: number;
+  acknowledgedCount: number;
+  resolvedCount: number;
+  /** Worst severity among the alerts not resolved yet; null when every alert is resolved. */
+  highestSeverity: Severity | null;
+  latestTitle: string;
+  latestAt: string; // clinic local "yyyy-MM-ddTHH:mm:ss"
+};
+export type StaffContact = { name: string; phone: string | null };
+export type StaffFamilyContact = StaffContact & { relationship: string | null; primaryContact: boolean };
+export type StaffAlertItem = {
+  alertId: number;
+  alertType: string;
   title: string;
-  at: string; // ISO
+  message: string | null;
   severity: Severity;
-  status: AlertStatus;
-  doctor: string;
+  state: AlertStatus;
+  triggeredAt: string;
+  occurrenceCount: number | null;
+  resolutionNote: string | null;
+};
+/** Alert detail of one patient with the people to call. */
+export type StaffAlertDetail = {
+  patient: PatientRef;
+  patientPhone: string | null;
+  emergencyContact: string | null;
+  responsibleDoctor: StaffContact | null;
+  familyMembers: StaffFamilyContact[];
+  alerts: StaffAlertItem[];
 };
 
 // ---------- Devices ----------
@@ -33,15 +58,27 @@ export type Device = {
   lastSync: string | null; // ISO
 };
 
-interface WatchDashboardDto {
-  patient: { patientId: number; patientCode: string; name: string }
+interface StaffAlertPatientDto {
+  patientId: number
+  patientCode: string
+  patientName: string | null
+  responsibleDoctorName: string | null
+  openCount: number
+  acknowledgedCount: number
+  resolvedCount: number
+  highestSeverity: Severity | null
+  latestTitle: string
+  latestAt: string
 }
-interface LiveAlertDto {
-  id: number
-  title: string
-  severity: Severity
-  status: AlertStatus
-  createdAt: string
+interface StaffAlertDetailDto {
+  patientId: number
+  patientCode: string
+  patientName: string | null
+  patientPhone: string | null
+  emergencyContact: string | null
+  responsibleDoctor: StaffContact | null
+  familyMembers: StaffFamilyContact[]
+  alerts: StaffAlertItem[]
 }
 interface StaffPatientProfileDto {
   patientId: number
@@ -115,24 +152,32 @@ function toStaffPatient(p: StaffPatientProfileDto): StaffPatient {
 }
 
 export const staffApi = {
-  /** UC-39: alerts of the watch with the patient and the responsible doctor. */
-  async listAlerts(): Promise<StaffAlert[]> {
-    let watch: WatchDashboardDto
-    try {
-      watch = await apiRequest<WatchDashboardDto>('/api/v1/watch/dashboard')
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'DEVICE_NOT_ASSIGNED') return []
-      throw err
-    }
-    const [alerts, profile] = await Promise.all([
-      apiRequest<LiveAlertDto[]>('/api/v1/watch/alerts'),
-      apiRequest<{ responsibleDoctorName: string | null }>(`/api/v1/patients/${watch.patient.patientId}`),
-    ])
-    const patient = { id: String(watch.patient.patientId), name: watch.patient.name, code: watch.patient.patientCode }
-    return alerts.map((a) => ({
-      id: a.id, patient, title: a.title, at: a.createdAt, severity: a.severity, status: a.status,
-      doctor: profile.responsibleDoctorName ?? '-',
+  /** UC-39: one row per patient who has alerts (every patient of the center). */
+  async listAlertPatients(): Promise<StaffAlertPatient[]> {
+    const rows = await apiRequest<StaffAlertPatientDto[]>('/api/v1/staff/alerts')
+    return rows.map((r) => ({
+      patient: { id: String(r.patientId), name: r.patientName ?? r.patientCode, code: r.patientCode },
+      doctor: r.responsibleDoctorName,
+      openCount: r.openCount,
+      acknowledgedCount: r.acknowledgedCount,
+      resolvedCount: r.resolvedCount,
+      highestSeverity: r.highestSeverity,
+      latestTitle: r.latestTitle,
+      latestAt: r.latestAt,
     }))
+  },
+
+  /** UC-39: alerts of one patient with the phone numbers of the patient, the doctor and the family. */
+  async getAlertDetail(patientId: string): Promise<StaffAlertDetail> {
+    const d = await apiRequest<StaffAlertDetailDto>(`/api/v1/staff/alerts/patients/${encodeURIComponent(patientId)}`)
+    return {
+      patient: { id: String(d.patientId), name: d.patientName ?? d.patientCode, code: d.patientCode },
+      patientPhone: d.patientPhone,
+      emergencyContact: cleanText(d.emergencyContact),
+      responsibleDoctor: d.responsibleDoctor,
+      familyMembers: d.familyMembers,
+      alerts: d.alerts,
+    }
   },
 
   /** UC-12: every patient of the center. */

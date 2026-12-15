@@ -200,7 +200,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       <section className="dr-card dr-overview-card dr-overview-appointment" aria-labelledby="overview-appointment">
         <div className="dr-section__head">
           <h3 id="overview-appointment">Lịch khám tới</h3>
-          <button type="button" className="dr-link-btn" onClick={() => onTabChange('history')}>Lịch sử khám →</button>
+          <button type="button" className="dr-link-btn" onClick={() => onTabChange('exam')}>Kết quả khám →</button>
         </div>
         {appointmentLoading ? <p className="dr-overview-muted" role="status">Đang tải lịch khám...</p> : appointmentError ? (
           <div className="dr-overview-error" role="alert">

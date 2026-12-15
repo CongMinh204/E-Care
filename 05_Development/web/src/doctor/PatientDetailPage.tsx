@@ -6,7 +6,6 @@ import type { PatientProfile } from '../types/clinical'
 import { Avatar, PatientTabs } from './DoctorUi'
 import { PATIENT_TABS, type PatientTabKey } from './doctorFormat'
 import ExamResultsTab from './ExamResultsTab'
-import AppointmentHistoryTab from './AppointmentHistoryTab'
 import MedicalRecordTab from './MedicalRecordTab'
 import PatientOverviewTab from './PatientOverviewTab'
 import { patientAge } from './patientOverview'
@@ -99,7 +98,6 @@ export default function PatientDetailPage() {
         </div>}
         <PrescriptionTab patientId={id} profile={currentProfile} />
       </>}
-      {tab === 'history' && <AppointmentHistoryTab key={id} patientId={id} />}
       {tab === 'exam' && <ExamResultsTab patientId={id} />}
     </div>
   )

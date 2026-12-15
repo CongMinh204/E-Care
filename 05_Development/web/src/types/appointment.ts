@@ -158,6 +158,8 @@ export interface ExamInput {
 
 /** The parts of the medical record (UC-14) shown beside the exam note. */
 export interface MedicalRecordSummary {
+  /** Null when no record is saved yet. */
+  medicalRecordId: number | null
   bloodType: string | null
   allergies: string | null
   pastDiagnoses: string | null

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { fetchPatientProfile } from '../api/common/patients'
 import { errorMessage } from '../i18n/errors'
 import type { PatientProfile } from '../types/clinical'
-import { Avatar, Chip } from './StaffUi'
+import { Avatar } from './StaffUi'
 
 function formatGender(gender: string): string {
   if (gender === 'Male') return 'Nam'
@@ -56,9 +56,6 @@ export default function StaffPatientProfilePage() {
                 <small>Mã BN: {profile.patientCode}</small>
               </span>
             </span>
-            <Chip tone={profile.status === 'Active' ? 'green' : 'grey'}>
-              {profile.status === 'Active' ? 'Đang hoạt động' : 'Ngưng hoạt động'}
-            </Chip>
           </div>
 
           <div className="st-table-wrap">
