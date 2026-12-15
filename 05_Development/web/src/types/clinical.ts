@@ -18,6 +18,7 @@ export interface PatientProfile {
   fullName: string | null
   phone: string | null
   email: string | null
+  cccd?: string | null
   dateOfBirth: string
   gender: string
   address: string | null

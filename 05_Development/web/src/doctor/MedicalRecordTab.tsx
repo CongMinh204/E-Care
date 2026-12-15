@@ -13,6 +13,7 @@ import { errorMessage } from '../i18n/errors'
 import type { ChronicCondition, LatestVitals, MedicalRecord, PatientProfile } from '../types/clinical'
 import { Chip, IconCheck, IconPulse } from './DoctorUi'
 import { getMedicalRecordErrorMessage } from './clinicalErrors'
+import { conditionSeverityLabel } from './conditionSeverity'
 
 interface Props {
   patientId: string
@@ -425,7 +426,8 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
                 <div><dt>Ngày sinh / Tuổi</dt><dd>{formatIsoDate(profile?.dateOfBirth) ?? 'Chưa ghi nhận'}{age !== null && ` · ${age} tuổi`}</dd></div>
                 <div><dt>Giới tính</dt><dd>{profile?.gender === 'Male' ? 'Nam' : profile?.gender === 'Female' ? 'Nữ' : profile?.gender || 'Chưa ghi nhận'}</dd></div>
                 <div><dt>Số điện thoại</dt><dd>{profile?.phone || 'Chưa ghi nhận'}</dd></div>
-                <div className="dr-record-span2"><dt>Địa chỉ</dt><dd>{profile?.address || 'Chưa ghi nhận'}</dd></div>
+                <div><dt>Địa chỉ</dt><dd>{profile?.address || 'Chưa ghi nhận'}</dd></div>
+                <div><dt>CCCD</dt><dd>{profile?.cccd?.trim() || 'Chưa ghi nhận'}</dd></div>
                 <div className="dr-record-span2"><dt>Liên hệ khẩn cấp</dt><dd>{profile?.emergencyContact || 'Chưa ghi nhận'}</dd></div>
                 <div><dt>Bác sĩ phụ trách</dt><dd>{profile?.responsibleDoctorName || 'Chưa ghi nhận'}</dd></div>
               </dl>
@@ -556,7 +558,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
                     <h3>{condition.conditionName}</h3>
                     <div className="dr-record-condition-tags">
                       <Chip tone={condition.status === 'Active' ? 'blue' : 'green'}>{condition.status === 'Active' ? 'Đang theo dõi' : 'Đã ổn định'}</Chip>
-                      <Chip tone={severityTone(condition.severity)}>{condition.severity ? `Mức độ ${condition.severity.toLowerCase()}` : 'Chưa rõ mức độ'}</Chip>
+                      <Chip tone={severityTone(condition.severity)}>{condition.severity ? `Mức độ: ${conditionSeverityLabel(condition.severity)}` : 'Chưa rõ mức độ'}</Chip>
                     </div>
                   </div>
                   <button type="button" className="dr-btn dr-btn--soft dr-btn--sm"
@@ -660,9 +662,12 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
                 <label className="dr-label" htmlFor="cc-severity">Mức độ</label>
                 <select id="cc-severity" className="dr-input" value={severity}
                   onChange={(e) => setSeverity(e.target.value)}>
-                  <option value="Nhẹ">Nhẹ</option>
-                  <option value="Vừa">Vừa</option>
-                  <option value="Nặng">Nặng</option>
+                  {!['Nhẹ', 'Vừa', 'Nặng'].includes(conditionSeverityLabel(severity)) && (
+                    <option value={severity}>{conditionSeverityLabel(severity)}</option>
+                  )}
+                  {['Nhẹ', 'Vừa', 'Nặng'].map(label => (
+                    <option key={label} value={conditionSeverityLabel(severity) === label ? severity : label}>{label}</option>
+                  ))}
                 </select>
               </div>
             </div>

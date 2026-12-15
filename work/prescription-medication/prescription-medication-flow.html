@@ -1,0 +1,121 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;background:transparent} .diagram-scroll{overflow-x:auto} svg{display:block;width:100%;height:auto;min-width:700px} svg text{fill:var(--foreground)} .paper,.lane-head,.end-outer,.merge{fill:var(--card);stroke:var(--foreground)} .lane-rule,.edge{stroke:var(--foreground)} .arrow,.start{fill:var(--foreground);stroke:var(--foreground)} .title-band,.action{fill:color-mix(in srgb,var(--chart-1) 15%,var(--card));stroke:color-mix(in srgb,var(--chart-1) 70%,var(--foreground))} .decision{fill:color-mix(in srgb,var(--destructive) 18%,var(--card));stroke:var(--destructive)}</style></head><body><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2530" viewBox="0 0 1600 2530" role="img" aria-labelledby="title desc">
+<title id="title">Prescription and Medication Management Flow</title>
+<desc id="desc">Four lanes: Doctor, System, Elderly, Family Member. The patient confirms intake. Unconfirmed doses become Missed only after the scheduled day ends. The doctor may stop a prescription while preserving history.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path class="arrow" d="M0 0 L10 5 L0 10 Z" fill="#000000"/></marker></defs>
+<rect class="paper" x="1" y="1" width="1598" height="2528" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<rect class="title-band" x="1" y="1" width="1598" height="65" fill="#dae8fc" stroke="#000000" stroke-width="2"/>
+<text class="" x="800.0" y="33.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="34" font-weight="700">Prescription and Medication Management Flow</text>
+<rect class="lane-head" x="1" y="66" width="400" height="55" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<text class="" x="200" y="94.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="30" font-weight="700">Doctor</text>
+<rect class="lane-head" x="401" y="66" width="400" height="55" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<text class="" x="600" y="94.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="30" font-weight="700">System</text>
+<line class="lane-rule" x1="400" y1="121" x2="400" y2="2529" stroke="#000000" stroke-width="2"/>
+<rect class="lane-head" x="801" y="66" width="400" height="55" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<text class="" x="1000" y="94.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="30" font-weight="700">Elderly</text>
+<line class="lane-rule" x1="800" y1="121" x2="800" y2="2529" stroke="#000000" stroke-width="2"/>
+<rect class="lane-head" x="1201" y="66" width="398" height="55" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<text class="" x="1400" y="94.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="30" font-weight="700">Family Member</text>
+<line class="lane-rule" x1="1200" y1="121" x2="1200" y2="2529" stroke="#000000" stroke-width="2"/>
+<text class="" x="200" y="147.925" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="21" font-weight="400">From a completed visit</text>
+<text class="" x="200" y="172.07500000000002" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="21" font-weight="400">or medication follow-up</text>
+<polyline class="edge" points="200,245 200,285" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="200,370 200,420" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="200,525 200,620 455,620" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="600,675 600,755 855,755" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="1000,795 1000,820 600,820 600,855" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="745,905 855,905" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="1000,955 1000,1000 600,1000 600,1035" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="470,1115 420,1115 420,1210 512.5,1210 512.5,1250" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text class="" x="436" y="1095.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">Yes</text>
+<polyline class="edge" points="600,1195 600,1220 682.5,1220 682.5,1250" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text class="" x="625" y="1205.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">No</text>
+<polyline class="edge" points="512.5,1365 420,1365 420,1620 588,1620" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="682.5,1365 682.5,1400 600,1400 600,1430" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="745,1470 1255,1470" fill="none" stroke="#000000" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow)"/>
+<polyline class="edge" points="600,1510 600,1608" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="600,1632 600,1690" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="745,1735 1255,1735" fill="none" stroke="#000000" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow)"/>
+<polyline class="edge" points="1400,1510 1400,1690" fill="none" stroke="#000000" stroke-width="2.5" stroke-dasharray="8 6" marker-end="url(#arrow)"/>
+<polyline class="edge" points="600,1780 600,1890 345,1890" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="200,1940 200,2010" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="200,2160 200,2220" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text class="" x="226" y="2190.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">Yes</text>
+<polyline class="edge" points="330,2085 375,2085 375,2357.5 345,2357.5" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text class="" x="351" y="2065.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">No</text>
+<polyline class="edge" points="200,2385 200,2430" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="345,2260 455,2260" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<polyline class="edge" points="600,2330 600,2360" fill="none" stroke="#000000" stroke-width="2.5" marker-end="url(#arrow)"/>
+<ellipse class="start" cx="200.0" cy="225.0" rx="20.0" ry="20.0" fill="#000000" stroke="#000000" stroke-width="2"/>
+<rect class="action" x="55" y="285" width="290" height="85" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="200.0" y="312.55" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">1. Review patient record</text>
+<text class="" x="200.0" y="342.45" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">and current prescriptions</text>
+<rect class="action" x="55" y="420" width="290" height="105" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="200.0" y="442.6" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">2. Create prescription</text>
+<text class="" x="200.0" y="472.5" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">with medicines, doses,</text>
+<text class="" x="200.0" y="502.40000000000003" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">duration and intake times</text>
+<rect class="action" x="455" y="565" width="290" height="110" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="600.0" y="590.1" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">3. Validate and save;</text>
+<text class="" x="600.0" y="620.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">generate medication</text>
+<text class="" x="600.0" y="649.9" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">schedule for each dose</text>
+<rect class="action" x="855" y="715" width="290" height="80" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="1000.0" y="740.05" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">4. View prescription</text>
+<text class="" x="1000.0" y="769.9499999999999" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">and medication schedule</text>
+<rect class="action" x="455" y="855" width="290" height="100" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="600.0" y="875.1" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">5. Send in-app reminders</text>
+<text class="" x="600.0" y="905.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">at intake time, +30 min</text>
+<text class="" x="600.0" y="934.9" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">and +60 min if pending</text>
+<rect class="action" x="855" y="855" width="290" height="100" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="1000.0" y="875.1" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">6. Check reminders;</text>
+<text class="" x="1000.0" y="905.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">confirm intake</text>
+<text class="" x="1000.0" y="934.9" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">when medicine is taken</text>
+<polygon class="decision" points="600.0,1035 730,1115.0 600.0,1195 470,1115.0" fill="#f8cecc" stroke="#b85450" stroke-width="2"/>
+<text class="" x="600.0" y="1073.6" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">7. Intake</text>
+<text class="" x="600.0" y="1101.1999999999998" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">confirmed before</text>
+<text class="" x="600.0" y="1128.8" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">the scheduled</text>
+<text class="" x="600.0" y="1156.3999999999999" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">day ends?</text>
+<rect class="action" x="440" y="1250" width="145" height="115" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="512.5" y="1267.825" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">8. Record</text>
+<text class="" x="512.5" y="1294.275" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">Taken and</text>
+<text class="" x="512.5" y="1320.7250000000001" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">confirmation</text>
+<text class="" x="512.5" y="1347.175" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">time</text>
+<rect class="action" x="610" y="1250" width="145" height="115" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="682.5" y="1267.825" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">9. Mark dose</text>
+<text class="" x="682.5" y="1294.275" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">Missed after</text>
+<text class="" x="682.5" y="1320.7250000000001" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">the scheduled</text>
+<text class="" x="682.5" y="1347.175" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">day ends</text>
+<rect class="action" x="455" y="1430" width="290" height="80" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="600.0" y="1455.05" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">10. Notify linked family</text>
+<text class="" x="600.0" y="1484.95" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">of unconfirmed dose</text>
+<rect class="action" x="1255" y="1430" width="290" height="80" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="1400.0" y="1455.05" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">Receive missed-dose</text>
+<text class="" x="1400.0" y="1484.95" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">notification</text>
+<polygon class="merge" points="600.0,1608 612,1620.0 600.0,1632 588,1620.0" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+<rect class="action" x="455" y="1690" width="290" height="90" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="600.0" y="1720.05" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">11. Make dose history</text>
+<text class="" x="600.0" y="1749.95" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">and adherence available</text>
+<rect class="action" x="1255" y="1690" width="290" height="90" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="1400.0" y="1720.05" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">12. View prescriptions</text>
+<text class="" x="1400.0" y="1749.95" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">and adherence history</text>
+<rect class="action" x="55" y="1840" width="290" height="100" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="200.0" y="1860.1" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">13. Review adherence;</text>
+<text class="" x="200.0" y="1890.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">contact patient about</text>
+<text class="" x="200.0" y="1919.8999999999999" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">medication use if needed</text>
+<polygon class="decision" points="200.0,2010 330,2085.0 200.0,2160 70,2085.0" fill="#f8cecc" stroke="#b85450" stroke-width="2"/>
+<text class="" x="200.0" y="2070.625" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="25" font-weight="400">14. Stop current</text>
+<text class="" x="200.0" y="2099.375" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="25" font-weight="400">prescription?</text>
+<rect class="action" x="55" y="2220" width="290" height="80" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="200.0" y="2245.05" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">15. Stop current</text>
+<text class="" x="200.0" y="2274.9500000000003" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="26" font-weight="400">prescription</text>
+<rect class="action" x="455" y="2220" width="290" height="110" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="600.0" y="2248.55" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">16. Stop future reminders;</text>
+<text class="" x="600.0" y="2275.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">remove future pending doses;</text>
+<text class="" x="600.0" y="2301.4500000000003" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="23" font-weight="400">retain previous history</text>
+<rect class="action" x="55" y="2330" width="290" height="55" fill="#dae8fc" stroke="#6c8ebf" stroke-width="2"/>
+<text class="" x="200.0" y="2357.5" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="24" font-weight="400">Continue monitoring</text>
+<ellipse class="end-outer" cx="200.0" cy="2453.0" rx="23.0" ry="23.0" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+<ellipse class="start" cx="200.0" cy="2453.0" rx="15.0" ry="15.0" fill="#000000" stroke="#000000" stroke-width="2"/>
+<ellipse class="end-outer" cx="600.0" cy="2383.0" rx="23.0" ry="23.0" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+<ellipse class="start" cx="600.0" cy="2383.0" rx="15.0" ry="15.0" fill="#000000" stroke="#000000" stroke-width="2"/>
+<text class="" x="800" y="2506.0" text-anchor="middle" dominant-baseline="central" font-family="Times New Roman, Liberation Serif, serif" font-size="20" font-weight="400">Dashed arrows: notification / data access. Medication processing repeats for each scheduled dose while the course is active.</text>
+</svg></div></body></html>

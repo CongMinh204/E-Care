@@ -83,6 +83,7 @@ public class PatientService {
                 userInfo == null ? null : userInfo.getFullName(),
                 userInfo == null ? null : userInfo.getPhone(),
                 userInfo == null ? null : userInfo.getEmail(),
+                userInfo == null ? null : userInfo.getCccd(),
                 patient.getDateOfBirth(),
                 patient.getGender(),
                 patient.getAddress(),
