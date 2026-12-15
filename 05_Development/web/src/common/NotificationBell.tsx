@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from '../api/common/notifications'
 import { Icon } from '../components/Icon'
-import { useI18n } from '../i18n/context'
 import type { NotificationList } from '../types/notification'
 import '../css/NotificationBell.css'
 
@@ -10,7 +9,6 @@ const REFRESH_MS = 60_000
 
 /** Header bell (UC-47 View Notifications): red dot when something is unread, list in a drop-down. */
 export function NotificationBell() {
-  const { t } = useI18n()
   const [data, setData] = useState<NotificationList | null>(null)
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -78,7 +76,7 @@ export function NotificationBell() {
       <button
         type="button"
         className="bell-button"
-        aria-label={t('notification.title')}
+        aria-label="Thông báo"
         aria-expanded={open}
         onClick={toggleOpen}
       >
@@ -87,19 +85,19 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="bell-panel" role="dialog" aria-label={t('notification.title')}>
+        <div className="bell-panel" role="dialog" aria-label="Thông báo">
           <div className="bell-panel-head">
-            <span>{t('notification.title')}</span>
+            <span>Thông báo</span>
             {unread > 0 && (
               <button type="button" className="bell-link" onClick={markAll}>
-                {t('notification.markAllRead')}
+                Đánh dấu đã đọc tất cả
               </button>
             )}
           </div>
           {data === null ? (
-            <div className="bell-empty">{failed ? t('error.UNKNOWN') : t('common.loading')}</div>
+            <div className="bell-empty">{failed ? 'Đã có lỗi xảy ra. Vui lòng thử lại.' : 'Đang tải…'}</div>
           ) : data.items.length === 0 ? (
-            <div className="bell-empty">{t('notification.empty')}</div>
+            <div className="bell-empty">Chưa có thông báo nào.</div>
           ) : (
             <ul className="bell-list">
               {data.items.map((n) => (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchPatients } from '../api/common/patients'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { PatientSummary } from '../types/clinical'
 import { Avatar, Chip, IconCheck, IconDoc, IconSearch, StatCard } from './StaffUi'
 
@@ -21,7 +21,6 @@ function formatDob(isoDate: string): string {
 
 /** Staff patient list (ST_DanhSachBenhNhan, UC-12). */
 export default function StaffPatientListPage() {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const [patients, setPatients] = useState<PatientSummary[]>([])
   const [search, setSearch] = useState('')
@@ -37,11 +36,11 @@ export default function StaffPatientListPage() {
       setError(null)
       fetchPatients(search, status)
         .then(data => { if (alive) { setPatients(data); setPage(1) } })
-        .catch(err => { if (alive) setError(errorMessage(t, err)) })
+        .catch(err => { if (alive) setError(errorMessage(err)) })
         .finally(() => { if (alive) setLoading(false) })
     }, 200)
     return () => { alive = false; clearTimeout(timer) }
-  }, [search, status, t])
+  }, [search, status])
 
   const activeCount = patients.filter(p => p.status === 'Active').length
   const inactiveCount = patients.filter(p => p.status !== 'Active').length

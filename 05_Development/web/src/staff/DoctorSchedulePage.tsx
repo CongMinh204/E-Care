@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon'
 import { WeekNav } from '../components/WeekNav'
 import { WeekScheduleGrid } from '../components/WeekScheduleGrid'
 import { addDays, appointmentCounts, cellKey, mondayOf, toIsoDate, weekRangeLabel } from '../components/week'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 import type { DoctorOption, ShiftInput, ShiftType, WeekSchedule } from '../types/workSchedule'
 
 function workingCells(week: WeekSchedule): Set<string> {
@@ -46,7 +46,6 @@ interface Loaded {
 
 /** UC-23 Manage Doctor Working Schedule (mock-up ST_LichBacSi): Staff enter a doctor's shifts week by week. */
 export function DoctorSchedulePage() {
-  const { t } = useI18n()
   const [doctorList, setDoctorList] = useState<DoctorList | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [monday, setMonday] = useState(() => mondayOf(new Date()))
@@ -108,7 +107,7 @@ export function DoctorSchedulePage() {
   }, [doctorId, week])
 
   /** Changing doctor or week drops unsaved changes, after asking. */
-  const confirmLeave = () => !dirty || window.confirm(t('schedule.staff.discardConfirm'))
+  const confirmLeave = () => !dirty || window.confirm('Bạn có thay đổi chưa lưu. Bỏ các thay đổi này?')
 
   const leaveTo = (change: () => void) => {
     if (!confirmLeave()) return
@@ -186,9 +185,9 @@ export function DoctorSchedulePage() {
 
   let body
   if (loading) {
-    body = <div className="schedule-loading">{t('common.loading')}</div>
+    body = <div className="schedule-loading">Đang tải…</div>
   } else if (doctors.length === 0 && !doctorList?.error) {
-    body = <div className="schedule-loading">{t('schedule.staff.noDoctors')}</div>
+    body = <div className="schedule-loading">Chưa có bác sĩ nào đang hoạt động.</div>
   } else if (current && !current.error) {
     body = (
       <WeekScheduleGrid
@@ -207,13 +206,13 @@ export function DoctorSchedulePage() {
       <div className="card">
         <div className="schedule-toolbar">
           <div>
-            <div className="schedule-week-label">{t('schedule.staff.weekly')}</div>
+            <div className="schedule-week-label">Lịch làm việc theo tuần</div>
             <div className="layout-subtitle">
-              {t('schedule.week')} {weekRangeLabel(monday)}
+              Tuần {weekRangeLabel(monday)}
             </div>
           </div>
           <label className="schedule-doctor">
-            {t('schedule.staff.doctor')}
+            Bác sĩ
             <select
               value={doctorId ?? ''}
               disabled={busy || doctors.length === 0}
@@ -221,7 +220,7 @@ export function DoctorSchedulePage() {
             >
               {doctors.map((doctor) => (
                 <option key={doctor.userId} value={doctor.userId}>
-                  {t('role.doctorPrefix')} {doctor.fullName}
+                  BS. {doctor.fullName}
                 </option>
               ))}
             </select>
@@ -234,37 +233,37 @@ export function DoctorSchedulePage() {
             type="button"
             className="btn-outline"
             disabled={busy || pastWeek || doctorId === null || current === null || current.error !== null}
-            title={t('schedule.staff.copyHint')}
+            title="Thêm các ca của tuần trước vào tuần này (cùng thứ, cùng ca). Ca đang có được giữ nguyên; ngày đã qua không đổi."
             onClick={copyLastWeek}
           >
-            {copying ? t('common.loading') : t('schedule.staff.copyLastWeek')}
+            {copying ? 'Đang tải…' : 'Sao chép tuần trước'}
           </button>
         </div>
 
         {body}
 
-        {error && <div className="schedule-message error">{t(errorKey(error))}</div>}
-        {pastWeek && <div className="schedule-message">{t('schedule.staff.pastWeek')}</div>}
-        {savedMessage && <div className="schedule-message success">{t('schedule.staff.saved')}</div>}
+        {error && <div className="schedule-message error">{errorKey(error)}</div>}
+        {pastWeek && <div className="schedule-message">Tuần này đã qua nên chỉ xem, không sửa được.</div>}
+        {savedMessage && <div className="schedule-message success">Đã lưu lịch làm việc.</div>}
         {copied !== null && (
           <div className={copied > 0 ? 'schedule-message success' : 'schedule-message'}>
             {copied > 0
-              ? t('schedule.staff.copied').replace('{n}', String(copied))
-              : t('schedule.staff.copiedNothing')}
+              ? `Đã thêm ${String(copied)} ca từ tuần trước. Kiểm tra lại rồi bấm "Lưu lịch".`
+              : 'Không có ca mới để thêm: tuần trước trống hoặc tuần này đã có đủ các ca đó.'}
           </div>
         )}
 
         <div className="schedule-actions">
           <button type="button" className="btn-primary" disabled={busy || !dirty} onClick={handleSave}>
             <Icon name="check" size={16} />
-            {saving ? t('schedule.staff.saving') : t('schedule.staff.save')}
+            {saving ? 'Đang lưu…' : 'Lưu lịch'}
           </button>
           <button type="button" className="btn-outline" disabled={busy || !dirty} onClick={handleCancel}>
-            {t('schedule.staff.cancel')}
+            Hủy
           </button>
         </div>
       </div>
-      <div className="schedule-note">{t('schedule.staff.note')}</div>
+      <div className="schedule-note">Nhân viên nhập lịch. Khung giờ trống tự hiển thị cho người cao tuổi và người nhà khi đặt lịch khám.</div>
     </>
   )
 }

@@ -1,4 +1,3 @@
-import { useI18n } from '../i18n/context'
 import '../css/pagination.css'
 
 /** Rows per page of the lists searched on the back end. */
@@ -31,23 +30,19 @@ interface PaginationProps {
  * Hidden when everything fits on one page. `onChange` gets the new page counted from 0.
  */
 export function Pagination({ page: page0, pageCount, total, pageSize, onChange: onChange0 }: PaginationProps) {
-  const { t } = useI18n()
   if (pageCount <= 1) return null
   // Shown from 1.
   const page = page0 + 1
   const onChange = (p: number) => onChange0(p - 1)
   const from = (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
-  const summary = t('pagination.summary')
-    .replace('{from}', String(from))
-    .replace('{to}', String(to))
-    .replace('{total}', String(total))
+  const summary = `Hiển thị ${String(from)}–${String(to)} / ${String(total)}`
 
   return (
-    <nav className="pagination" aria-label={t('pagination.label')}>
+    <nav className="pagination" aria-label="Phân trang">
       <span className="pagination-summary">{summary}</span>
       <div className="pagination-pages">
-        <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} aria-label={t('pagination.prev')}>
+        <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} aria-label="Trang trước">
           ‹
         </button>
         {pageList(page, pageCount).map((p, i) =>
@@ -71,7 +66,7 @@ export function Pagination({ page: page0, pageCount, total, pageSize, onChange: 
           type="button"
           disabled={page === pageCount}
           onClick={() => onChange(page + 1)}
-          aria-label={t('pagination.next')}
+          aria-label="Trang sau"
         >
           ›
         </button>

@@ -9,7 +9,7 @@ import {
   type StaffCareTaskListResponse,
 } from '../api/staff/caregiverTasks'
 import { PAGE_SIZE, Pagination } from '../components/Pagination'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { Chip, IconSearch } from './StaffUi'
 
 const STATUS_TABS: { key: string; label: string }[] = [
@@ -79,7 +79,6 @@ function feedbackLabel(type?: string | null): string {
 
 /** ST_CongViec — Unified Staff caregiver tasks monitor & summary KPIs (no chart). */
 export default function CaregiverTasksPage() {
-  const { t } = useI18n()
   const [status, setStatus] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
@@ -109,11 +108,11 @@ export default function CaregiverTasksPage() {
       const res = await listStaffCaregiverTasks({ search: debouncedSearch })
       setData(res)
     } catch (err) {
-      setErrMsg(errorMessage(t, err))
+      setErrMsg(errorMessage(err))
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, t])
+  }, [debouncedSearch])
 
   useEffect(() => {
     setPage(0)
@@ -179,7 +178,7 @@ export default function CaregiverTasksPage() {
       const detail = await getStaffCaregiverTaskDetail(item.id)
       setSelected(detail)
     } catch (err) {
-      setErrMsg(errorMessage(t, err))
+      setErrMsg(errorMessage(err))
     } finally {
       setDetailLoading(false)
     }
@@ -205,7 +204,7 @@ export default function CaregiverTasksPage() {
       setLateMsg({ ok: true, text: 'Đã gửi thông báo đến muộn cho người cao tuổi và gia đình.' })
       void loadList()
     } catch (err) {
-      setLateMsg({ ok: false, text: errorMessage(t, err) })
+      setLateMsg({ ok: false, text: errorMessage(err) })
     } finally {
       setNotifyingLate(false)
     }
@@ -408,7 +407,7 @@ export default function CaregiverTasksPage() {
               {loading && (
                 <tr>
                   <td colSpan={5} className="st-empty">
-                    {t('common.loading')}
+                    Đang tải…
                   </td>
                 </tr>
               )}
@@ -489,7 +488,7 @@ export default function CaregiverTasksPage() {
             </div>
 
             {detailLoading ? (
-              <div>{t('common.loading')}</div>
+              <div>Đang tải…</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 14 }}>
                 <div>

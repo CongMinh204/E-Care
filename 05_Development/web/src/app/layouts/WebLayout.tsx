@@ -1,11 +1,10 @@
+import { ROLE_SHORT_LABEL } from '../../i18n/labels'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { fetchProfile } from '../../api/common/auth'
 import { initials } from '../../common/initials'
 import { NotificationBell } from '../../common/NotificationBell'
 import { Icon, type IconName } from '../../components/Icon'
-import { useI18n } from '../../i18n/context'
-import type { MessageKey } from '../../i18n/vi'
 import type { WebRole } from '../../types/auth'
 import { useAuth } from '../auth-context'
 import { HeaderSearchContext } from '../header-search'
@@ -25,7 +24,6 @@ const ROLE_ICONS: Record<WebRole, IconName> = { DOCTOR: 'stethoscope', STAFF: 'c
 /** Shell of every web screen after login: sidebar (menu of the role, user card, logout) and header. */
 export function WebLayout() {
   const { user, logout } = useAuth()
-  const { t } = useI18n()
   const location = useLocation()
   const isPatientList = location.pathname === '/doctor/patients'
   const [patientTools, setPatientTools] = useState<HTMLDivElement | null>(null)
@@ -47,7 +45,7 @@ export function WebLayout() {
         if (profile.doctor) {
           setRoleInfo({
             department: profile.doctor.specialty,
-            detail: profile.doctor.room ? t('role.doctorRoom').replace('{s}', profile.doctor.room) : '',
+            detail: profile.doctor.room ? `Phòng ${profile.doctor.room}` : '',
           })
         } else if (profile.staff) {
           setRoleInfo({ department: profile.staff.department, detail: profile.staff.position })
@@ -59,7 +57,7 @@ export function WebLayout() {
     return () => {
       active = false
     }
-  }, [role, t])
+  }, [role])
   const [search, setSearch] = useState({ path: location.pathname, query: '' })
   const query = search.path === location.pathname ? search.query : ''
   const searchValue = useMemo(
@@ -77,22 +75,22 @@ export function WebLayout() {
   )
   const isDoctorPatientDetail = /^\/doctor\/patients\/[^/]+/.test(location.pathname)
   const isStaffPatientDetail = /^\/staff\/patients\/[^/]+/.test(location.pathname)
-  const titleKey: MessageKey = isDoctorPatientDetail
-    ? 'page.doctor.patientDetail.title'
+  const title: string = isDoctorPatientDetail
+    ? 'Hồ sơ bệnh nhân'
     : isStaffPatientDetail
-      ? 'page.staff.patientDetail.title'
+      ? 'Hồ sơ bệnh nhân'
       : current
-        ? (current.titleKey ?? current.labelKey)
-        : 'common.profile'
-  const subtitleKey: MessageKey | undefined = isDoctorPatientDetail
-    ? 'page.doctor.patientDetail.subtitle'
+        ? (current.title ?? current.label)
+        : 'Hồ sơ cá nhân'
+  const subtitle: string | undefined = isDoctorPatientDetail
+    ? 'Thông tin chi tiết và theo dõi bệnh nhân'
     : isStaffPatientDetail
-      ? 'page.staff.patientDetail.subtitle'
-      : current?.subtitleKey
+      ? 'Thông tin cá nhân và liên hệ'
+      : current?.subtitle
   // Detail of a doctor report: back button, small parent name above a title with the doctor's name (ST_BaoCaoBacSiChiTiet).
   const isDoctorReportDetail = /^\/staff\/doctor-reports\/[^/]+/.test(location.pathname)
   const customTitle = custom?.path === location.pathname ? custom.title : ''
-  const displayName = user.role === 'DOCTOR' ? `${t('role.doctorPrefix')} ${user.fullName}` : user.fullName
+  const displayName = user.role === 'DOCTOR' ? `BS. ${user.fullName}` : user.fullName
 
   const handleLogout = async () => {
     await logout()
@@ -106,7 +104,7 @@ export function WebLayout() {
           <span className="layout-brand-icon">
             <Icon name="heart" size={19} />
           </span>
-          <span className="layout-brand-name">{t('app.name')}</span>
+          <span className="layout-brand-name">E-Care</span>
         </div>
 
         {/* Profile block at the top of the sidebar: who is signed in, role (one colour per role), department. */}
@@ -115,7 +113,7 @@ export function WebLayout() {
           <span className="layout-profile-name">{displayName}</span>
           <span className="layout-profile-chip">
             <Icon name={ROLE_ICONS[user.role]} size={13} />
-            {t(`role.short.${user.role}`)}
+            {ROLE_SHORT_LABEL[user.role]}
             {roleInfo?.department && ` · ${roleInfo.department}`}
           </span>
           {roleInfo?.detail && <span className="layout-profile-detail">{roleInfo.detail}</span>}
@@ -129,14 +127,14 @@ export function WebLayout() {
               className={({ isActive }) => (isActive ? 'layout-nav-item active' : 'layout-nav-item')}
             >
               <Icon name={item.icon} />
-              {t(item.labelKey)}
+              {item.label}
             </NavLink>
           ))}
         </nav>
 
         <button type="button" className="layout-logout" onClick={handleLogout}>
           <Icon name="logout" size={18} />
-          {t('common.logout')}
+          Đăng xuất
         </button>
       </aside>
 
@@ -146,7 +144,7 @@ export function WebLayout() {
             <button
               type="button"
               className="layout-back"
-              aria-label={t('common.back')}
+              aria-label="Quay lại"
               onClick={() => navigate('/staff/doctor-reports')}
             >
               <Icon name="back" size={20} />
@@ -155,13 +153,13 @@ export function WebLayout() {
           <div className="layout-header-title">
             {isDoctorReportDetail ? (
               <>
-                <div className="layout-eyebrow">{t('menu.staff.doctorReports')}</div>
+                <div className="layout-eyebrow">Báo cáo bác sĩ</div>
                 <h1>{customTitle || '\u00a0'}</h1>
               </>
             ) : (
               <>
-                <h1>{t(titleKey)}</h1>
-                {subtitleKey && !isPatientList && <div className="layout-subtitle">{t(subtitleKey)}</div>}
+                <h1>{title}</h1>
+                {subtitle && !isPatientList && <div className="layout-subtitle">{subtitle}</div>}
               </>
             )}
           </div>

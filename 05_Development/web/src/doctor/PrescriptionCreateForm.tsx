@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPrescription } from '../api/doctor/prescription'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { PatientProfile, Prescription } from '../types/clinical'
 import { getPrescriptionErrorMessage } from './clinicalErrors'
 import { clinicDateTime } from './patientOverview'
@@ -20,7 +20,6 @@ function emptyItem(key: number): PrescriptionItemDraft {
 }
 
 export function PrescriptionCreateForm({ patientId, profile, disabled, onBusy, onCreated }: Props) {
-  const { t } = useI18n()
   const alive = useRef(true)
   const pending = useRef(false)
   const nextKey = useRef(2)
@@ -64,7 +63,7 @@ export function PrescriptionCreateForm({ patientId, profile, disabled, onBusy, o
       body = buildPrescriptionCreate({ patientId: Number(patientId), diagnosis, startDate, notes }, items)
     } catch (err) {
       if (err instanceof PrescriptionItemDraftError) focusItem(err.itemKey, err.field)
-      setError(getPrescriptionErrorMessage(err instanceof PrescriptionItemDraftError ? err.cause : err) ?? errorMessage(t, err))
+      setError(getPrescriptionErrorMessage(err instanceof PrescriptionItemDraftError ? err.cause : err) ?? errorMessage(err))
       return
     }
     pending.current = true
@@ -76,7 +75,7 @@ export function PrescriptionCreateForm({ patientId, profile, disabled, onBusy, o
       reset()
       onCreated(prescription)
     } catch (err) {
-      if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
+      if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(err))
     } finally {
       pending.current = false
       if (alive.current) { setSubmitting(false); onBusy(false) }

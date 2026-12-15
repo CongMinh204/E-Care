@@ -2,7 +2,7 @@ import { createElement, useState } from 'react'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { assignDoctor, type AssignableDoctor } from '../api/staff/doctorReports'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 import type { AppointmentRow } from '../types/appointment'
 
 interface Props {
@@ -20,7 +20,6 @@ interface Props {
  * - none and not checked in yet: "none", assign after check-in.
  */
 export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
-  const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [choice, setChoice] = useState<number>(row.doctorId)
   const [saving, setSaving] = useState(false)
@@ -33,8 +32,8 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
   if (!hasDoctor && !checkedIn) {
     return (
       <div>
-        <span className="appt-resp-none">{t('checkIn.noResponsible')}</span>
-        <div className="appt-hint">{t('checkIn.assignAfterCheckIn')}</div>
+        <span className="appt-resp-none">Chưa có</span>
+        <div className="appt-hint">Gán sau khi check-in</div>
       </div>
     )
   }
@@ -43,7 +42,7 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
     return (
       <div className="appt-responsible">
         <span className="appt-resp-name">
-          {t('role.doctorPrefix')} {row.responsibleDoctorName}
+          BS. {row.responsibleDoctorName}
         </span>
         <button
           type="button"
@@ -54,7 +53,7 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
             setEditing(true)
           }}
         >
-          {t('checkIn.change')}
+          Đổi
         </button>
       </div>
     )
@@ -81,7 +80,7 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
       {!hasDoctor && (
         <span className="appt-resp-pill">
           <i />
-          {t('checkIn.noResponsibleDoctor')}
+          Chưa có bác sĩ phụ trách
         </span>
       )}
       <div className="appt-resp-controls">
@@ -89,21 +88,21 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
           <select
             value={choice}
             disabled={saving}
-            aria-label={t('checkIn.col.responsible')}
+            aria-label="Bác sĩ phụ trách"
             onChange={(e) => setChoice(Number(e.target.value))}
           >
             {/* Customizable select: the closed box shows a copy of the chosen option (name only, CSS hides the number). */}
             <button type="button">{createElement('selectedcontent')}</button>
             {/* The name stays on the left, the number of Active patients on the right (shown in the open list only). */}
-            <optgroup label={t('checkIn.doctorLoad')}>
+            <optgroup label="Số bệnh nhân đang phụ trách">
               {doctors.map((d) => (
                 <option key={d.doctorId} value={d.doctorId}>
                   <span className="appt-doc-name">
-                    {t('role.doctorPrefix')} {d.doctorName}
+                    BS. {d.doctorName}
                   </span>
                   <span className="appt-doc-count">
                     <span className="appt-doc-sep"> · </span>
-                    {t('checkIn.patientCount').replace('{n}', String(d.managedPatients))}
+                    {`${String(d.managedPatients)} bệnh nhân`}
                   </span>
                 </option>
               ))}
@@ -113,16 +112,16 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
         </div>
         <button type="button" className="appt-resp-save" disabled={saving || unchanged} onClick={save}>
           <Icon name="tick" size={16} />
-          {hasDoctor ? t('checkIn.save') : t('checkIn.assign')}
+          {hasDoctor ? 'Lưu' : 'Gán'}
         </button>
         {hasDoctor && (
           <button type="button" className="appt-resp-cancel" disabled={saving} onClick={() => setEditing(false)}>
-            {t('checkIn.cancel')}
+            Hủy
           </button>
         )}
       </div>
-      {!hasDoctor && <div className="appt-hint">{t('checkIn.suggestHint')}</div>}
-      {error && <div className="appt-error">{t(errorKey(error))}</div>}
+      {!hasDoctor && <div className="appt-hint">Gợi ý theo bác sĩ khám. Có thể đổi.</div>}
+      {error && <div className="appt-error">{errorKey(error)}</div>}
     </div>
   )
 }

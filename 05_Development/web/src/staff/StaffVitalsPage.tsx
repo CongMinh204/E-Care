@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { staffApi, type StaffPatient, type VitalReading } from '../api/staff/staffApi'
 import VitalsChart from '../doctor/VitalsChart'
 import type { PatientTabKey } from '../doctor/doctorFormat'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { Chip, PatientTabs } from './StaffUi'
 
 const RECENT_LIMIT = 8
@@ -66,7 +66,6 @@ const stepBtnStyle = {
 } as const
 
 export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: Props) {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const storageKey8 = `ecare_staff_recent_8_${patientId || 'default'}`
 
@@ -102,9 +101,9 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
         }
       })
       .catch((e) => {
-        if (aliveRef.current) setPatientError(errorMessage(t, e))
+        if (aliveRef.current) setPatientError(errorMessage(e))
       })
-  }, [patientId, t])
+  }, [patientId])
 
   const loadVitals = useCallback(async () => {
     if (!patientId) return
@@ -114,9 +113,9 @@ export default function StaffVitalsPage({ patientId, activeTab, onTabChange }: P
       setReadings(r)
       setError(null)
     } catch (e) {
-      if (aliveRef.current) setError(errorMessage(t, e))
+      if (aliveRef.current) setError(errorMessage(e))
     }
-  }, [patientId, t])
+  }, [patientId])
 
   useEffect(() => {
     void loadVitals()

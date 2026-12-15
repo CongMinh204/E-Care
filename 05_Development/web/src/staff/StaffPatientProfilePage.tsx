@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { fetchPatientProfile } from '../api/common/patients'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { PatientProfile } from '../types/clinical'
 import { Avatar, Chip } from './StaffUi'
 
@@ -19,7 +19,6 @@ function formatDob(isoDate: string): string {
 /** Staff read-only patient profile (UC-13; no medical record or prescription access). */
 export default function StaffPatientProfilePage() {
   const { id = '' } = useParams()
-  const { t } = useI18n()
   const navigate = useNavigate()
   const [profile, setProfile] = useState<PatientProfile | null>(null)
   const [loadedId, setLoadedId] = useState<string | null>(null)
@@ -29,10 +28,10 @@ export default function StaffPatientProfilePage() {
     let alive = true
     fetchPatientProfile(id)
       .then(data => { if (alive) { setProfile(data); setError(null) } })
-      .catch(err => { if (alive) { setProfile(null); setError(errorMessage(t, err)) } })
+      .catch(err => { if (alive) { setProfile(null); setError(errorMessage(err)) } })
       .finally(() => { if (alive) setLoadedId(id) })
     return () => { alive = false }
-  }, [id, t])
+  }, [id])
 
   const loading = loadedId !== id
 

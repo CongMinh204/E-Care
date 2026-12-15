@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { fetchMedicalRecord } from '../api/doctor/medicalRecord'
-import { errorMessage, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorMessage } from '../i18n/errors'
 import type { AppointmentSummary } from '../types/clinical'
 import { Chip } from './DoctorUi'
 import { fmtDay } from './doctorFormat'
@@ -18,12 +17,12 @@ const PAGE_SIZE = 5
 const FILTERS = ['Completed', 'Booked', 'NoShow', 'Cancelled', 'ALL'] as const
 type Filter = (typeof FILTERS)[number]
 
-const FILTER_LABEL: Record<Filter, MessageKey> = {
-  Completed: 'results.filter.Completed',
-  Booked: 'results.filter.Booked',
-  NoShow: 'results.filter.NoShow',
-  Cancelled: 'results.filter.Cancelled',
-  ALL: 'results.filter.ALL',
+const FILTER_LABEL: Record<Filter, string> = {
+  Completed: 'Đã khám',
+  Booked: 'Sắp tới',
+  NoShow: 'Không đến',
+  Cancelled: 'Đã hủy',
+  ALL: 'Tất cả',
 }
 
 const STATUS_TONE: Record<string, 'green' | 'blue' | 'grey' | 'amber'> = {
@@ -54,7 +53,6 @@ function pageList(current: number, total: number): (number | '…')[] {
 
 /** Doctor patient exam results tab: the patient's visits by status; a visit opens AppointmentDetailPage. */
 export default function ExamResultsTab({ patientId }: Props) {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const [appointments, setAppointments] = useState<AppointmentSummary[]>([])
   const [filter, setFilter] = useState<Filter>('Completed')
@@ -73,14 +71,14 @@ export default function ExamResultsTab({ patientId }: Props) {
           setAppointments([])
           setError('')
         } else {
-          setError(errorMessage(t, err))
+          setError(errorMessage(err))
         }
       })
       .finally(() => setLoading(false))
-  }, [patientId, t])
+  }, [patientId])
 
   if (loading) {
-    return <div className="dr-card dr-section">{t('results.loading')}</div>
+    return <div className="dr-card dr-section">Đang tải kết quả khám…</div>
   }
 
   const countOf = (f: Filter) => (f === 'ALL' ? appointments.length : appointments.filter((a) => a.status === f).length)
@@ -102,7 +100,7 @@ export default function ExamResultsTab({ patientId }: Props) {
       {error && <div className="dr-card dr-section dr-msg dr-msg--err">{error}</div>}
 
       <div className="dr-card dr-section">
-        <h3>{t('results.title')}</h3>
+        <h3>Kết quả khám</h3>
         <div className="dr-filters" role="tablist" style={{ marginBottom: 14 }}>
           {FILTERS.map((f) => (
             <button
@@ -113,7 +111,7 @@ export default function ExamResultsTab({ patientId }: Props) {
               className={filter === f ? 'dr-pill dr-pill--on' : 'dr-pill'}
               onClick={() => choose(f)}
             >
-              {t(FILTER_LABEL[f])} ({countOf(f)})
+              {FILTER_LABEL[f]} ({countOf(f)})
             </button>
           ))}
         </div>
@@ -121,36 +119,36 @@ export default function ExamResultsTab({ patientId }: Props) {
           <table className="dr-table">
             <thead>
               <tr>
-                <th>{t('results.col.time')}</th>
-                <th>{t('results.col.doctor')}</th>
-                <th>{t('results.col.status')}</th>
-                <th>{t('results.col.findings')}</th>
-                <th>{t('results.col.conclusion')}</th>
-                <th>{t('results.col.reexam')}</th>
-                <th className="dr-table__right">{t('results.col.action')}</th>
+                <th>Thời gian</th>
+                <th>Bác sĩ</th>
+                <th>Trạng thái</th>
+                <th>Nhận định</th>
+                <th>Kết luận</th>
+                <th>Tái khám</th>
+                <th className="dr-table__right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {visible.map((a) => {
-                const statusKey = `results.status.${a.status}` as MessageKey
+                const statusKey = `results.status.${a.status}` as string
                 return (
                   <tr key={a.appointmentId}>
                     <td className="dr-nowrap">{fmtDay(a.scheduledStart, true)}</td>
-                    <td className="dr-nowrap">{a.doctorName ?? <span className="dr-muted">{t('results.unknown')}</span>}</td>
+                    <td className="dr-nowrap">{a.doctorName ?? <span className="dr-muted">Chưa rõ</span>}</td>
                     <td className="dr-nowrap">
                       <Chip tone={STATUS_TONE[a.status] ?? 'grey'}>
-                        {a.status === 'Booked' && a.checkInTime ? t('results.status.Waiting')
-                          : STATUS_TONE[a.status] ? t(statusKey) : a.status}
+                        {a.status === 'Booked' && a.checkInTime ? 'Chờ khám'
+                          : STATUS_TONE[a.status] ? statusKey : a.status}
                       </Chip>
                     </td>
                     <td className="dr-note-cell" title={a.findings?.trim() || undefined}>
-                      {a.findings?.trim() ? <span className="dr-clamp-2">{a.findings}</span> : <span className="dr-muted">{t('results.none')}</span>}
+                      {a.findings?.trim() ? <span className="dr-clamp-2">{a.findings}</span> : <span className="dr-muted">Chưa có</span>}
                     </td>
                     <td className="dr-note-cell" title={a.conclusion?.trim() || undefined}>
-                      {a.conclusion?.trim() ? <span className="dr-clamp-2">{a.conclusion}</span> : <span className="dr-muted">{t('results.none')}</span>}
+                      {a.conclusion?.trim() ? <span className="dr-clamp-2">{a.conclusion}</span> : <span className="dr-muted">Chưa có</span>}
                     </td>
                     <td className="dr-nowrap">
-                      {formatIsoDate(a.suggestedReexamDate) ?? <span className="dr-muted">{t('results.none')}</span>}
+                      {formatIsoDate(a.suggestedReexamDate) ?? <span className="dr-muted">Chưa có</span>}
                     </td>
                     <td className="dr-table__right dr-nowrap">
                       <button
@@ -159,7 +157,7 @@ export default function ExamResultsTab({ patientId }: Props) {
                         // "from=patient": the visit page then offers a way back to this tab.
                         onClick={() => navigate(`/doctor/appointments/${a.appointmentId}?from=patient`)}
                       >
-                        {t(a.status === 'Completed' ? 'results.viewResult' : 'results.openVisit')}
+                        {a.status === 'Completed' ? 'Xem kết quả' : 'Mở buổi khám'}
                       </button>
                     </td>
                   </tr>
@@ -168,7 +166,7 @@ export default function ExamResultsTab({ patientId }: Props) {
               {shown.length === 0 && (
                 <tr>
                   <td colSpan={7} className="dr-empty">
-                    {t(appointments.length === 0 ? 'results.empty' : 'results.emptyFilter')}
+                    {appointments.length === 0 ? 'Chưa có buổi khám nào.' : 'Không có buổi khám nào ở trạng thái này.'}
                   </td>
                 </tr>
               )}
@@ -178,15 +176,12 @@ export default function ExamResultsTab({ patientId }: Props) {
         {shown.length > 0 && (
           <div className="dr-pagination" style={{ margin: '0 -18px -18px', borderRadius: '0 0 14px 14px' }}>
             <span>
-              {t('results.showing')
-                .replace('{from}', String(from))
-                .replace('{to}', String(to))
-                .replace('{total}', String(shown.length))}
+              {`Hiển thị ${String(from)}–${String(to)} / ${String(shown.length)} buổi khám`}
             </span>
             {totalPages > 1 && (
               <div className="dr-pagination__pages">
                 <button type="button" className="dr-pg" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-                  {t('results.prev')}
+                  Trước
                 </button>
                 {pageList(currentPage, totalPages).map((n, i) =>
                   n === '…' ? (
@@ -209,7 +204,7 @@ export default function ExamResultsTab({ patientId }: Props) {
                   disabled={currentPage >= totalPages}
                   onClick={() => setPage(currentPage + 1)}
                 >
-                  {t('results.next')}
+                  Sau
                 </button>
               </div>
             )}

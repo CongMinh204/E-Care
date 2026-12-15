@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { fetchMedicalRecord } from '../api/doctor/medicalRecord'
 import { fetchMedicationAdherence, fetchPrescriptions, stopPrescription } from '../api/doctor/prescription'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { AppointmentSummary, MedicationAdherence, PatientProfile, Prescription } from '../types/clinical'
 import { getPrescriptionErrorMessage } from './clinicalErrors'
 import { IconCheck } from './DoctorUi'
@@ -40,7 +40,6 @@ export default function PrescriptionTab({ patientId, profile }: Props) {
 }
 
 function PrescriptionContent({ patientId, profile }: Props) {
-  const { t } = useI18n()
   const listVersion = useRef(0)
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [listLoading, setListLoading] = useState(true)
@@ -121,7 +120,7 @@ function PrescriptionContent({ patientId, profile }: Props) {
       </div>
       {!currentStats ? <p className="dr-rx-muted">Đang tải thống kê...</p> : currentStats.error ? (
         <div className="dr-rx-error" role="alert">
-          <p>Không tải được thống kê. {errorMessage(t, currentStats.error)}</p>
+          <p>Không tải được thống kê. {errorMessage(currentStats.error)}</p>
           <button type="button" className="dr-btn dr-btn--soft"
             onClick={() => setStatsRetry(value => value + 1)}>Thử lại thống kê</button>
         </div>
@@ -141,7 +140,7 @@ function PrescriptionContent({ patientId, profile }: Props) {
     <div className="dr-rx-workspace"><div className="dr-rx-courses">
     {listLoading ? <p className="dr-card dr-section">Đang tải đơn thuốc...</p> : listError ? (
       <div className="dr-card dr-section dr-rx-error" role="alert">
-        <p>Không tải được danh sách đơn thuốc. {errorMessage(t, listError)}</p>
+        <p>Không tải được danh sách đơn thuốc. {errorMessage(listError)}</p>
         <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
           setListLoading(true); setListRetry(value => value + 1)
         }}>Thử lại danh sách</button>
@@ -235,7 +234,6 @@ function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped, onF
   onClose: () => void
   onStopped: (prescription: Prescription) => void
 }) {
-  const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   const alive = useRef(true)
   const pending = useRef(false)
@@ -264,7 +262,7 @@ function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped, onF
       const updated = await stopPrescription(prescription.prescriptionId)
       if (alive.current) onStopped(updated)
     } catch (err) {
-      if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
+      if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(err))
     } finally {
       pending.current = false
       if (alive.current) { setBusy(false); onFinish() }

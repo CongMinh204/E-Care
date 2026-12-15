@@ -1,5 +1,4 @@
 // Helpers shared by the appointment screens (DR_LichKham, DR_KetQuaKham, DR_GhiChu, ST_CheckIn).
-import type { MessageKey } from '../i18n/vi'
 import type { AppointmentStatus } from '../types/appointment'
 
 /** "09:30" from "2026-12-10T09:30:00". */
@@ -13,12 +12,10 @@ export function dateOf(value: string): string {
   return `${day}/${month}/${year}`
 }
 
-/** "Thứ Năm, 10/12/2026" (or "Thursday, 10/12/2026") from "2026-12-10". */
-export function longDate(isoDate: string, language: 'vi' | 'en'): string {
+/** "Thứ Năm, 10/12/2026" from "2026-12-10". */
+export function longDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number)
-  const weekday = new Date(year, month - 1, day).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-GB', {
-    weekday: 'long',
-  })
+  const weekday = new Date(year, month - 1, day).toLocaleDateString('vi-VN', { weekday: 'long' })
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dateOf(isoDate)}`
 }
 
@@ -63,6 +60,6 @@ export function minutesSince(dateTime: string, now: Date): number {
   return Math.floor((now.getTime() - new Date(dateTime).getTime()) / 60000)
 }
 
-export function badgeKey(badge: StatusBadge): MessageKey {
+export function badgeLabel(badge: StatusBadge): string {
   return `appt.status.${badge}`
 }

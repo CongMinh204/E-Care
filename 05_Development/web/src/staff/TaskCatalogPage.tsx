@@ -8,7 +8,7 @@ import {
   updateTaskCatalogItem,
   type CaregiverTaskTypeItem,
 } from '../api/staff/taskCatalog'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { PAGE_SIZE, Pagination } from '../components/Pagination'
 import { Chip, IconCheck, IconSearch } from './StaffUi'
 
@@ -37,7 +37,6 @@ function formatDurationPreview(minutes: number): string {
 
 /** ST_DMDichVu — Staff caregiver service catalog (UC-54, hourly pricing, CRUD + strict validation). */
 export default function TaskCatalogPage() {
-  const { t } = useI18n()
   const [list, setList] = useState<CaregiverTaskTypeItem[]>([])
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
@@ -67,7 +66,7 @@ export default function TaskCatalogPage() {
         if (alive) setList(data)
       })
       .catch((err) => {
-        if (alive) setMsg({ ok: false, text: errorMessage(t, err) })
+        if (alive) setMsg({ ok: false, text: errorMessage(err) })
       })
       .finally(() => {
         if (alive) setLoading(false)
@@ -75,7 +74,7 @@ export default function TaskCatalogPage() {
     return () => {
       alive = false
     }
-  }, [t])
+  }, [])
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -132,7 +131,7 @@ export default function TaskCatalogPage() {
     if (err instanceof ApiError && err.code === 'VALIDATION_ERROR' && err.serverMessage) {
       return err.serverMessage
     }
-    return errorMessage(t, err)
+    return errorMessage(err)
   }
 
   const handleDelete = (item: CaregiverTaskTypeItem) => {
@@ -274,7 +273,7 @@ export default function TaskCatalogPage() {
               {loading && (
                 <tr>
                   <td colSpan={6} className="st-empty">
-                    {t('common.loading')}
+                    Đang tải…
                   </td>
                 </tr>
               )}

@@ -3,7 +3,6 @@
 async () => {
   const { default: React } = await import('/node_modules/.vite/deps/react.js');
   const { default: ReactDOM } = await import('/node_modules/.vite/deps/react-dom_client.js');
-  const { I18nContext } = await import('/src/i18n/context.ts');
   const { default: MedicalRecordTab } = await import('/src/doctor/MedicalRecordTab.tsx');
   const originalFetch = window.fetch.bind(window);
   const originalOpen = window.open;
@@ -55,9 +54,8 @@ async () => {
     }
     return Response.json({ success: false, code: 'NOT_FOUND' }, { status: 404 });
   };
-  const mount = (id, key = id) => root.render(React.createElement(I18nContext.Provider,
-    { value: { language: 'vi', setLanguage: () => {}, t: key => key } }, React.createElement(MedicalRecordTab,
-      { key, patientId: String(id), profile: { ...profile, patientId: id }, profileLoading: false, profileError: '', onRetryProfile: () => {} })));
+  const mount = (id, key = id) => root.render(React.createElement(MedicalRecordTab,
+    { key, patientId: String(id), profile: { ...profile, patientId: id }, profileLoading: false, profileError: '', onRetryProfile: () => {} }));
 
   mount(7);
   await wait(() => container.innerText.includes('Saved disease course'));

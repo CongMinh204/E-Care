@@ -9,7 +9,7 @@ import {
   updateChronicCondition,
   updateMedicalRecord,
 } from '../api/doctor/medicalRecord'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { ChronicCondition, LatestVitals, MedicalRecord, PatientProfile } from '../types/clinical'
 import { Chip, IconCheck, IconPulse } from './DoctorUi'
 import { getMedicalRecordErrorMessage } from './clinicalErrors'
@@ -40,7 +40,6 @@ function severityTone(severity: string | null) {
 
 /** One outpatient record; only the clinical history and chronic conditions are editable. */
 export default function MedicalRecordTab({ patientId, profile, profileLoading, profileError, onRetryProfile }: Props) {
-  const { t } = useI18n()
 
   const [savedRecord, setSavedRecord] = useState<MedicalRecord | null>(null)
   const [editingRecord, setEditingRecord] = useState(false)
@@ -83,7 +82,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
     try {
       await openMedicalRecordPdf(patientId)
     } catch (err) {
-      setPdfError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+      setPdfError(getMedicalRecordErrorMessage(err) ?? errorMessage(err))
     } finally {
       setOpeningPdf(false)
     }
@@ -117,14 +116,14 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
           setConditionPage(1)
           setError('')
         } else {
-          setLoadError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+          setLoadError(getMedicalRecordErrorMessage(err) ?? errorMessage(err))
         }
       })
       .finally(() => {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [patientId, recordRetry, t])
+  }, [patientId, recordRetry])
 
   useEffect(() => {
     let active = true
@@ -140,7 +139,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
       } catch (err) {
         if (!active) return
         setLatestVitals(null)
-        setVitalsError(`Không tải được dữ liệu. ${errorMessage(t, err)}`)
+        setVitalsError(`Không tải được dữ liệu. ${errorMessage(err)}`)
       } finally {
         pending = false
         if (active) setVitalsLoading(false)
@@ -154,7 +153,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refreshVitals)
     }
-  }, [patientId, t])
+  }, [patientId])
 
   useEffect(() => {
     if (!editingRecord) return
@@ -231,7 +230,7 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
       setEditingRecord(false)
       setSuccess('Đã lưu hồ sơ y tế.')
     } catch (err) {
-      setError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+      setError(getMedicalRecordErrorMessage(err) ?? errorMessage(err))
     } finally {
       setSavingRecord(false)
     }
@@ -349,12 +348,12 @@ export default function MedicalRecordTab({ patientId, profile, profileLoading, p
             const record = await fetchMedicalRecord(patientId)
             setSavedRecord(record)
           } catch (err) {
-            setLoadError(errorMessage(t, err))
+            setLoadError(errorMessage(err))
           }
         }
       }
     } catch (err) {
-      setConditionError(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+      setConditionError(getMedicalRecordErrorMessage(err) ?? errorMessage(err))
     } finally {
       setSavingCondition(false)
     }

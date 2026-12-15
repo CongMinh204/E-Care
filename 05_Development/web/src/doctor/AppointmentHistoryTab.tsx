@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { fetchMedicalRecord } from '../api/doctor/medicalRecord'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { AppointmentSummary } from '../types/clinical'
 import { Chip } from './DoctorUi'
 import { fmtDay } from './doctorFormat'
@@ -28,7 +28,6 @@ function appointmentStatusMeta(status: string, checkInTime?: string | null): { l
 }
 
 export default function AppointmentHistoryTab({ patientId }: Props) {
-  const { t } = useI18n()
   const [appointments, setAppointments] = useState<AppointmentSummary[]>([])
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -46,13 +45,13 @@ export default function AppointmentHistoryTab({ patientId }: Props) {
       .catch((err) => {
         if (!active) return
         setAppointments([])
-        setError(err instanceof ApiError && err.status === 404 ? '' : errorMessage(t, err))
+        setError(err instanceof ApiError && err.status === 404 ? '' : errorMessage(err))
       })
       .finally(() => {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [patientId, t])
+  }, [patientId])
 
   if (loading) {
     return <div className="dr-card dr-section">Đang tải lịch sử khám...</div>

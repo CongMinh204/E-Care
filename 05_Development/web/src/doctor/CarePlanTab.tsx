@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createCarePlan, fetchCarePlans, updateCarePlan } from '../api/doctor/carePlan'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { CarePlan } from '../types/clinical'
 import { Chip, IconCheck } from './DoctorUi'
 
@@ -11,7 +11,6 @@ interface Props {
 
 /** Doctor care plan & personal thresholds tab (UC-16; right column reserved for M2 UC-17). */
 export default function CarePlanTab({ patientId }: Props) {
-  const { t } = useI18n()
 
   const [plans, setPlans] = useState<CarePlan[]>([])
   const [loading, setLoading] = useState(true)
@@ -33,12 +32,12 @@ export default function CarePlanTab({ patientId }: Props) {
         setError('')
       })
       .catch((err) => {
-        setError(errorMessage(t, err))
+        setError(errorMessage(err))
       })
       .finally(() => {
         setLoading(false)
       })
-  }, [patientId, t])
+  }, [patientId])
 
   function resetForm() {
     setEditingId(null)
@@ -91,7 +90,7 @@ export default function CarePlanTab({ patientId }: Props) {
       }
       resetForm()
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
     } finally {
       setSaving(false)
     }
@@ -111,7 +110,7 @@ export default function CarePlanTab({ patientId }: Props) {
       setPlans(plans.map((p) => (p.carePlanId === updated.carePlanId ? updated : p)))
       setSuccess('Đã đóng kế hoạch chăm sóc.')
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
     }
   }
 

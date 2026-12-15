@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../src/api/client'
 import { getMedicalRecordErrorMessage, getPrescriptionErrorMessage } from '../../src/doctor/clinicalErrors'
-import { errorMessage } from '../../src/i18n/context'
-import { vi as messages } from '../../src/i18n/vi'
+import { errorMessage } from '../../src/i18n/errors'
 
 describe('module-local clinical conflict messages', () => {
   it.each([
@@ -56,11 +55,10 @@ describe('module-local clinical conflict messages', () => {
 
   it('preserves field validation messages through the existing fallback', () => {
     const err = new ApiError(400, 'VALIDATION_ERROR', { frequencyNote: 'must not be blank' })
-    const t = (key: keyof typeof messages) => messages[key]
 
-    expect(getPrescriptionErrorMessage(err) ?? errorMessage(t, err))
+    expect(getPrescriptionErrorMessage(err) ?? errorMessage(err))
       .toBe('Nội dung ghi chú đang trống hoặc dài quá 4000 ký tự.')
-    expect(getMedicalRecordErrorMessage(err) ?? errorMessage(t, err))
+    expect(getMedicalRecordErrorMessage(err) ?? errorMessage(err))
       .toBe('Nội dung ghi chú đang trống hoặc dài quá 4000 ký tự.')
   })
 })

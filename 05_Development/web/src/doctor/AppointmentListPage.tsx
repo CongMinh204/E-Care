@@ -1,14 +1,14 @@
+import { APPOINTMENT_RANGE_LABEL } from '../i18n/labels'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchMyAppointments, startExam } from '../api/doctor/appointments'
 import { ApiError } from '../api/client'
 import { Icon, type IconName } from '../components/Icon'
 import { PAGE_SIZE, Pagination } from '../components/Pagination'
-import { badgeKey, badgeOf, dateOf, initials, longDate, minutesSince, timeOf } from '../components/appointment'
+import { badgeLabel, badgeOf, dateOf, initials, longDate, minutesSince, timeOf } from '../components/appointment'
 import { useDebouncedValue } from '../components/useDebouncedValue'
 import '../css/appointment.css'
-import { errorKey, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorKey } from '../i18n/errors'
 import type { AppointmentRange, AppointmentRow, DoctorAppointmentList } from '../types/appointment'
 
 const RANGES: AppointmentRange[] = ['TODAY', 'WEEK', 'ALL']
@@ -21,11 +21,11 @@ interface Loaded {
 }
 
 /** What the doctor can do with an appointment, as in the mock-up. */
-function actionOf(row: AppointmentRow): { key: MessageKey; primary: boolean } {
-  if (row.status === 'Completed') return { key: 'appt.action.viewResult', primary: false }
-  if (row.status === 'Booked' && row.examStartedAt) return { key: 'appt.action.continueExam', primary: true }
-  if (row.status === 'Booked' && row.checkInTime) return { key: 'appt.action.enterResult', primary: true }
-  return { key: 'appt.action.details', primary: false }
+function actionOf(row: AppointmentRow): { key: string; primary: boolean } {
+  if (row.status === 'Completed') return { key: 'Xem kết quả', primary: false }
+  if (row.status === 'Booked' && row.examStartedAt) return { key: 'Tiếp tục khám', primary: true }
+  if (row.status === 'Booked' && row.checkInTime) return { key: 'Khám bệnh', primary: true }
+  return { key: 'Chi tiết', primary: false }
 }
 
 /** The list is reloaded this often so newly checked-in patients appear in the queue. */
@@ -37,7 +37,6 @@ const REFRESH_MS = 30_000
  * Search and paging are done by the back end; the search is sent once the doctor stops typing (debounce).
  */
 export function AppointmentListPage() {
-  const { t, language } = useI18n()
   const navigate = useNavigate()
   const [range, setRange] = useState<AppointmentRange>('TODAY')
   const [query, setQuery] = useState('')
@@ -95,35 +94,35 @@ export function AppointmentListPage() {
   const data = loaded?.data ?? null
   const rows = data?.items ?? []
 
-  const cards: { icon: IconName; color: string; label: MessageKey; value: number | undefined; sub?: string }[] = [
+  const cards: { icon: IconName; color: string; label: string; value: number | undefined; sub?: string }[] = [
     {
       icon: 'calendar',
       color: 'blue',
-      label: 'appt.stat.today',
+      label: 'Hôm nay',
       value: data?.todayTotal,
-      sub: data ? longDate(data.today, language) : undefined,
+      sub: data ? longDate(data.today) : undefined,
     },
-    { icon: 'check', color: 'purple', label: 'appt.stat.checkedIn', value: data?.todayCheckedIn },
-    { icon: 'clipboard', color: 'green', label: 'appt.stat.completed', value: data?.todayCompleted },
+    { icon: 'check', color: 'purple', label: 'Đã check-in', value: data?.todayCheckedIn },
+    { icon: 'clipboard', color: 'green', label: 'Hoàn tất', value: data?.todayCompleted },
   ]
 
   let body
   if (loaded === null) {
-    body = <div className="appt-message">{t('common.loading')}</div>
+    body = <div className="appt-message">Đang tải…</div>
   } else if (loaded.error && !pending) {
-    body = <div className="appt-message error">{t(errorKey(loaded.error))}</div>
+    body = <div className="appt-message error">{errorKey(loaded.error)}</div>
   } else if (rows.length === 0) {
-    body = <div className="appt-message">{t(pending ? 'common.loading' : search ? 'appt.noMatch' : 'appt.empty')}</div>
+    body = <div className="appt-message">{pending ? 'Đang tải…' : search ? 'Không có lịch khám nào khớp với từ khóa.' : 'Không có lịch khám nào.'}</div>
   } else {
     body = (
       <div className={pending ? 'appt-table-wrap pending' : 'appt-table-wrap'} aria-busy={pending}>
         <table className="appt-table">
           <thead>
             <tr>
-              <th>{t('appt.col.time')}</th>
-              <th>{t('appt.col.patient')}</th>
-              <th>{t('appt.col.status')}</th>
-              <th>{t('appt.col.checkIn')}</th>
+              <th>Giờ hẹn</th>
+              <th>Bệnh nhân</th>
+              <th>Trạng thái</th>
+              <th>Check-in</th>
               <th aria-label="action" />
             </tr>
           </thead>
@@ -145,20 +144,20 @@ export function AppointmentListPage() {
                         <div className="appt-person-sub">{row.patientCode}</div>
                         {row.reason && (
                           <div className="appt-reason" title={row.reason}>
-                            {t('appt.reason')}: {row.reason}
+                            Lý do khám: {row.reason}
                           </div>
                         )}
                       </div>
                     </div>
                   </td>
                   <td>
-                    <span className={`appt-badge ${badge}`}>{t(badgeKey(badge))}</span>
+                    <span className={`appt-badge ${badge}`}>{badgeLabel(badge)}</span>
                   </td>
                   <td>
                     {row.checkInTime ? (
                       <span className="appt-checkin-time">{timeOf(row.checkInTime)}</span>
                     ) : (
-                      <span className="appt-muted">{t('appt.notCheckedIn')}</span>
+                      <span className="appt-muted">Chưa check-in</span>
                     )}
                   </td>
                   <td style={{ textAlign: 'right' }}>
@@ -167,7 +166,7 @@ export function AppointmentListPage() {
                       className={action.primary ? 'appt-action primary' : 'appt-action'}
                       onClick={() => navigate(`/doctor/appointments/${row.appointmentId}`)}
                     >
-                      {t(action.key)}
+                      {action.key}
                     </button>
                   </td>
                 </tr>
@@ -197,7 +196,7 @@ export function AppointmentListPage() {
               <Icon name={card.icon} size={22} />
             </span>
             <div>
-              <div className="appt-stat-label">{t(card.label)}</div>
+              <div className="appt-stat-label">{card.label}</div>
               <div className="appt-stat-value">{card.value ?? '–'}</div>
               {card.sub && <div className="appt-stat-sub">{card.sub}</div>}
             </div>
@@ -206,11 +205,11 @@ export function AppointmentListPage() {
       </div>
       <div className="card appt-queue-card">
         <h2 className="appt-card-title">
-          {t('queue.title')} <span className="appt-tab-count">{queue.length}</span>
+          Hàng chờ hôm nay <span className="appt-tab-count">{queue.length}</span>
         </h2>
-        {callError && <div className="appt-error">{t(errorKey(callError))}</div>}
+        {callError && <div className="appt-error">{errorKey(callError)}</div>}
         {queue.length === 0 ? (
-          <div className="appt-muted">{t('queue.empty')}</div>
+          <div className="appt-muted">Chưa có bệnh nhân nào check-in.</div>
         ) : (
           <ul className="appt-queue-list">
             {queue.map((row) => (
@@ -219,27 +218,24 @@ export function AppointmentListPage() {
                 <div className="appt-queue-person">
                   <div className="appt-person-name">{row.patientName}</div>
                   <div className="appt-person-sub">
-                    {row.patientCode} · {t('queue.booked')} {timeOf(row.start)}
+                    {row.patientCode} · hẹn {timeOf(row.start)}
                   </div>
                   {row.reason && (
                     <div className="appt-reason" title={row.reason}>
-                      {t('appt.reason')}: {row.reason}
+                      Lý do khám: {row.reason}
                     </div>
                   )}
                 </div>
                 <div className="appt-queue-wait">
                   {row.examStartedAt ? (
-                    <span className="appt-badge InExam">{t('appt.status.InExam')}</span>
+                    <span className="appt-badge InExam">Đang khám</span>
                   ) : (
                     <>
                       <span>
-                        {t('checkIn.arrivedAt')} {timeOf(row.checkInTime ?? row.start)}
+                        Đến lúc {timeOf(row.checkInTime ?? row.start)}
                       </span>
                       <span className="appt-muted">
-                        {t('checkIn.waitingFor').replace(
-                          '{n}',
-                          String(Math.max(0, minutesSince(row.checkInTime ?? row.start, now))),
-                        )}
+                        {`Đã chờ ${String(Math.max(0, minutesSince(row.checkInTime ?? row.start, now)))} phút`}
                       </span>
                     </>
                   )}
@@ -250,7 +246,7 @@ export function AppointmentListPage() {
                   disabled={calling !== null}
                   onClick={() => callIn(row)}
                 >
-                  {t(row.examStartedAt ? 'appt.action.continueExam' : 'queue.callIn')}
+                  {row.examStartedAt ? 'Tiếp tục khám' : 'Gọi vào khám'}
                 </button>
               </li>
             ))}
@@ -272,7 +268,7 @@ export function AppointmentListPage() {
                   setPage(0)
                 }}
               >
-                {t(`appt.range.${r}`)}
+                {APPOINTMENT_RANGE_LABEL[r]}
               </button>
             ))}
           </div>
@@ -281,8 +277,8 @@ export function AppointmentListPage() {
             <input
               type="search"
               value={query}
-              placeholder={t('appt.search')}
-              aria-label={t('appt.search')}
+              placeholder="Tìm theo tên hoặc mã bệnh nhân"
+              aria-label="Tìm theo tên hoặc mã bệnh nhân"
               onChange={(e) => {
                 setQuery(e.target.value)
                 setPage(0)

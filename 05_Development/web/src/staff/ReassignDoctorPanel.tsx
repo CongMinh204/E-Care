@@ -6,7 +6,7 @@ import {
   type DoctorPatientRow,
 } from '../api/staff/doctorReports'
 import { Icon } from '../components/Icon'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { initials } from './staffFormat'
 
 interface Props {
@@ -20,7 +20,6 @@ interface Props {
 
 /** ST_DoiBacSi: dialog to pick the new responsible doctor for the chosen patients. */
 export default function ReassignDoctorPanel({ fromDoctorName, currentDoctorId, patients, onCancel, onDone }: Props) {
-  const { t } = useI18n()
   const [doctors, setDoctors] = useState<AssignableDoctor[]>([])
   const [newDoctorId, setNewDoctorId] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -29,8 +28,8 @@ export default function ReassignDoctorPanel({ fromDoctorName, currentDoctorId, p
   useEffect(() => {
     fetchAssignableDoctors()
       .then((list) => setDoctors(list.filter((d) => d.doctorId !== currentDoctorId)))
-      .catch((err) => setError(errorMessage(t, err)))
-  }, [currentDoctorId, t])
+      .catch((err) => setError(errorMessage(err)))
+  }, [currentDoctorId])
 
   const confirm = async () => {
     if (newDoctorId === null) return
@@ -40,7 +39,7 @@ export default function ReassignDoctorPanel({ fromDoctorName, currentDoctorId, p
       const moved = await assignDoctor(patients.map((p) => p.patientId), newDoctorId)
       onDone(moved)
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
       setSaving(false)
     }
   }

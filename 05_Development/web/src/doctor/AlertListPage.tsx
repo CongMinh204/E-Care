@@ -1,4 +1,4 @@
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { doctorApi } from '../api/doctor/doctorApi'
@@ -68,7 +68,6 @@ interface AlertScreenProps {
 }
 
 function AlertScreen({ patientId, requestedAlertId, databaseDrafts, onDatabaseDraftChange }: AlertScreenProps) {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const [list, setList] = useState<DoctorAlert[]>([])
@@ -109,7 +108,7 @@ function AlertScreen({ patientId, requestedAlertId, databaseDrafts, onDatabaseDr
       } catch (e) {
         if (!aliveRef.current || version !== requestVersion.current) return
         if (patientId) setList([])
-        if (!silent || patientId) setError(errorMessage(t, e))
+        if (!silent || patientId) setError(errorMessage(e))
       } finally {
         if (version === requestVersion.current) {
           inFlightRef.current = false
@@ -117,7 +116,7 @@ function AlertScreen({ patientId, requestedAlertId, databaseDrafts, onDatabaseDr
         }
       }
     },
-    [patientId, requestedAlertId, t],
+    [patientId, requestedAlertId],
   )
 
   useEffect(() => {
@@ -252,7 +251,7 @@ function AlertScreen({ patientId, requestedAlertId, databaseDrafts, onDatabaseDr
       }
       await fetchAlerts(true, true)
     } catch (e) {
-      if (aliveRef.current) setError(errorMessage(t, e))
+      if (aliveRef.current) setError(errorMessage(e))
     } finally {
       mutating.current = false
       if (aliveRef.current) setBusy(false)

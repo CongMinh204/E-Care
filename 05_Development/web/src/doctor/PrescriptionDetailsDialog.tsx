@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { fetchPrescription } from '../api/doctor/prescription'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { AppointmentSummary, Prescription } from '../types/clinical'
 import { formatClinicDate } from './patientList'
 import { currentPrescriptionItems } from './prescriptionItems'
@@ -16,7 +16,6 @@ interface Props {
 }
 
 export function PrescriptionDetailsDialog({ patientId, prescriptionId, appointments, onClose }: Props) {
-  const { t } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   const [prescription, setPrescription] = useState<Prescription | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -57,7 +56,7 @@ export function PrescriptionDetailsDialog({ patientId, prescriptionId, appointme
       {prescription && <p className="dr-rx-muted">{label} · Chỉ xem</p>}
     </div><button type="button" className="dr-modal__close" aria-label="Đóng chi tiết đơn" onClick={onClose}>×</button></div>
     {error ? <div role="alert" className="dr-rx-error">
-      <p>Không tải được chi tiết đơn thuốc. {errorMessage(t, error)}</p>
+      <p>Không tải được chi tiết đơn thuốc. {errorMessage(error)}</p>
       <button type="button" className="dr-btn dr-btn--soft" onClick={() => {
         setError(null); setRetry(value => value + 1)
       }}>Thử lại chi tiết</button>

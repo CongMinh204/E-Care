@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import type { DoctorPatientSummary } from '../../src/api/doctor/patients'
 import { PatientAgenda } from '../../src/doctor/PatientAgenda'
-import { I18nContext } from '../../src/i18n/context'
 
 it('omits the booked appointment row without removing medical details or reminders', () => {
   const patient: DoctorPatientSummary = {
@@ -13,14 +12,10 @@ it('omits the booked appointment row without removing medical details or reminde
     hasCriticalAlert: false, hasWarningAlert: false,
     hasOpenAlert: false, hasAcknowledgedAlert: false,
   }
-  const html = renderToStaticMarkup(createElement(
-    I18nContext.Provider,
-    { value: { language: 'vi', setLanguage: () => {}, t: key => key } },
-    createElement(PatientAgenda, {
-      patient, now: '2026-12-14T10:00:00', onReview: async () => {},
-      onProfile: () => {}, onCall: () => {}, onAlerts: () => {},
-    }),
-  ))
+  const html = renderToStaticMarkup(createElement(PatientAgenda, {
+    patient, now: '2026-12-14T10:00:00', onReview: async () => {},
+    onProfile: () => {}, onCall: () => {}, onAlerts: () => {},
+  }))
 
   expect(html).not.toContain('Lịch đã đặt')
   expect(html).not.toContain('15/12/2026')

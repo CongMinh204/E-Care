@@ -6,7 +6,7 @@ import {
   type DoctorPatientsResponse,
 } from '../api/staff/doctorReports'
 import type { HeaderContext } from '../app/layouts/WebLayout'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import ReassignDoctorPanel from './ReassignDoctorPanel'
 import { Avatar, Chip, IconSearch } from './StaffUi'
 
@@ -34,7 +34,6 @@ function formatGender(gender: string): string {
 
 /** ST_BaoCaoBacSiChiTiet + ST_DoiBacSi: patients of one doctor, and moving some of them to another doctor. */
 export default function DoctorReportPatientsPage() {
-  const { t } = useI18n()
   const { doctorId } = useParams()
   const id = Number(doctorId)
   const { setHeaderTitle } = useOutletContext<HeaderContext>()
@@ -53,11 +52,11 @@ export default function DoctorReportPatientsPage() {
     try {
       setData(await fetchDoctorPatients(id, search))
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
-  }, [id, t])
+  }, [id])
 
   // Search after the user stops typing for a moment.
   useEffect(() => {

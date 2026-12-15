@@ -11,7 +11,7 @@ import {
   type AuditLogRow,
   type FailedLoginSummary,
 } from '../api/admin/auditLog'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { SearchSelect } from '../components/SearchSelect'
 import { Chip, IconSearch } from '../staff/StaffUi'
 import { ROLE_CODES, actionLabel, roleLabel, targetLabel } from './auditLogLabels'
@@ -51,7 +51,6 @@ const ACCOUNT_ACTIONS = 'ACCOUNT_LOCK,ACCOUNT_UNLOCK'
 
 /** AD_NhatKy — Administrator audit log (UC-51, BR-21): read-only list with ready-made views, filters and CSV export. */
 export default function AuditLogPage() {
-  const { t } = useI18n()
   const [tab, setTab] = useState<TabKey>('all')
   const [draft, setDraft] = useState<AuditLogFilter>(EMPTY_FILTER)
   const [filter, setFilter] = useState<AuditLogFilter>(EMPTY_FILTER)
@@ -116,11 +115,11 @@ export default function AuditLogPage() {
       setData(await fetchAuditLogs(effective, page, PAGE_SIZE))
       setOpenId(null)
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }
-  }, [effective, page, tab, t])
+  }, [effective, page, tab])
 
   useEffect(() => {
     void load()
@@ -191,7 +190,7 @@ export default function AuditLogPage() {
       link.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
     } finally {
       setExporting(false)
     }

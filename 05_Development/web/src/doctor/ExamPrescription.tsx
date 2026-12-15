@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import { fetchPrescribingContext } from '../api/doctor/appointments'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { PrescribingContext, PrescribedMedicine } from '../types/appointment'
 import { MedicineSearchInput } from './MedicineSearchInput'
 
@@ -91,20 +89,20 @@ export function clearDraft(appointmentId: number) {
 }
 
 /** First problem of the rows, as a text key; null when they can be sent. */
-export function medicineProblem(medicines: MedicineDraft[]): MessageKey | null {
+export function medicineProblem(medicines: MedicineDraft[]): string | null {
   const seen = new Set<number>()
   for (const m of medicines) {
-    if (m.medicineId === null) return 'rx.error.pick'
-    if (seen.has(m.medicineId)) return 'error.DUPLICATE_MEDICINE'
+    if (m.medicineId === null) return 'Hãy chọn thuốc từ danh sách gợi ý của danh mục.'
+    if (seen.has(m.medicineId)) return 'Một thuốc bị kê hai lần trong cùng đơn.'
     seen.add(m.medicineId)
-    if (!m.dosage.trim() || !/\p{L}/u.test(m.unit)) return 'rx.error.required'
-    if (!/\p{L}/u.test(m.instructions)) return 'rx.error.instructions'
+    if (!m.dosage.trim() || !/\p{L}/u.test(m.unit)) return 'Mỗi thuốc cần tên, liều và đơn vị.'
+    if (!/\p{L}/u.test(m.instructions)) return 'Mỗi thuốc cần ghi cách dùng.'
     const days = Number(m.durationDays)
-    if (!Number.isInteger(days) || days < 1) return 'rx.error.days'
-    if (days > MAX_DAYS) return 'error.PRESCRIPTION_TOO_LONG'
+    if (!Number.isInteger(days) || days < 1) return 'Số ngày dùng thuốc phải là số nguyên từ 1.'
+    if (days > MAX_DAYS) return 'Mỗi thuốc chỉ được kê tối đa 90 ngày.'
     const times = m.scheduleTimes.split(',').map((s) => s.trim()).filter(Boolean)
     if (times.length !== m.frequencyPerDay || times.some((s) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(s))) {
-      return 'rx.error.times'
+      return 'Giờ uống phải đúng dạng HH:mm, cách nhau dấu phẩy, và đủ số lần/ngày.'
     }
   }
   return null
@@ -132,7 +130,6 @@ interface EditorProps {
 
 /** The "Prescription" part of the plan (P) in the exam note. */
 export function PrescriptionEditor({ appointmentId, medicines, onChange, disabled }: EditorProps) {
-  const { t } = useI18n()
   const [context, setContext] = useState<{ id: number; data: PrescribingContext | null } | null>(null)
 
   useEffect(() => {
@@ -164,11 +161,11 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
   return (
     <div className="rx">
       <div className="rx-head">
-        <span className="rx-title">{t('rx.title')}</span>
+        <span className="rx-title">Đơn thuốc</span>
         <div className="rx-head-actions">
           {responsible && current.length > 0 && (
             <button type="button" className="appt-action" disabled={disabled} onClick={copyCurrent}>
-              {t('rx.copyCurrent').replace('{n}', String(current.length))}
+              {`Kê lại đơn đang dùng (${String(current.length)} thuốc)`}
             </button>
           )}
           <button
@@ -177,21 +174,21 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
             disabled={disabled}
             onClick={() => onChange([...medicines, emptyMedicine()])}
           >
-            + {t('rx.add')}
+            + Thêm thuốc
           </button>
         </div>
       </div>
 
       {ctx && (
         <div className={ctx.allergies ? 'rx-allergy' : 'rx-allergy none'}>
-          {ctx.allergies ? `${t('rx.allergies')}: ${ctx.allergies}` : t('rx.noAllergies')}
+          {ctx.allergies ? `Dị ứng: ${ctx.allergies}` : 'Hồ sơ chưa ghi dị ứng.'}
         </div>
       )}
 
-      {medicines.length === 0 && <div className="appt-muted">{t('rx.empty')}</div>}
+      {medicines.length === 0 && <div className="appt-muted">Chưa kê thuốc. Đơn được tạo khi bấm Hoàn tất khám.</div>}
       {overlaps && (
         <div className={responsible ? 'rx-warn' : 'rx-warn danger'}>
-          {t(responsible ? 'rx.replaces' : 'rx.alreadyActive')}
+          {responsible ? 'Thuốc trùng với đơn đang dùng: đơn cũ sẽ được ngưng khi hoàn tất khám, đơn mới thay thế.' : 'Thuốc này đang có trong đơn còn hiệu lực. Chỉ bác sĩ phụ trách được sửa hoặc ngưng đơn đó; hãy bỏ thuốc này khỏi đơn.'}
         </div>
       )}
 
@@ -204,8 +201,8 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
               <button
                 type="button"
                 className="rx-remove"
-                aria-label={t('rx.remove')}
-                title={t('rx.remove')}
+                aria-label="Xóa thuốc"
+                title="Xóa thuốc"
                 disabled={disabled}
                 onClick={() => onChange(medicines.filter((x) => x.key !== m.key))}
               >
@@ -214,7 +211,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
             </div>
             <div className="rx-grid">
               <label className="rx-wide">
-                {t('rx.name')} *
+                Tên thuốc *
                 <MedicineSearchInput
                   value={m}
                   disabled={disabled}
@@ -229,7 +226,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 />
               </label>
               <label>
-                {t('rx.dosage')} *
+                Liều *
                 <input
                   value={m.dosage}
                   maxLength={100}
@@ -238,7 +235,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 />
               </label>
               <label>
-                {t('rx.unit')} *
+                Đơn vị *
                 <input
                   value={m.unit}
                   maxLength={30}
@@ -247,7 +244,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 />
               </label>
               <label>
-                {t('rx.frequency')}
+                Số lần/ngày
                 <select
                   value={m.frequencyPerDay}
                   onChange={(e) => {
@@ -257,13 +254,13 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 >
                   {[1, 2, 3, 4].map((n) => (
                     <option key={n} value={n}>
-                      {t('rx.perDay').replace('{n}', String(n))}
+                      {`${String(n)} lần/ngày`}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                {t('rx.times')}
+                Giờ uống
                 <input
                   value={m.scheduleTimes}
                   maxLength={200}
@@ -271,7 +268,7 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 />
               </label>
               <label>
-                {t('rx.days')}
+                Số ngày
                 <input
                   type="number"
                   min={1}
@@ -281,16 +278,16 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
                 />
               </label>
               <label className="rx-wide">
-                {t('rx.instructions')} *
+                Cách dùng *
                 <input
                   value={m.instructions}
-                  placeholder={t('rx.instructionsPlaceholder')}
+                  placeholder="VD: Uống sau ăn"
                   onChange={(e) => update(m.key, { instructions: e.target.value })}
                 />
               </label>
             </div>
-            {days > MAX_DAYS && <div className="rx-warn danger">{t('error.PRESCRIPTION_TOO_LONG')}</div>}
-            {days > NORMAL_DAYS && days <= MAX_DAYS && <div className="rx-warn">{t('rx.longWarning')}</div>}
+            {days > MAX_DAYS && <div className="rx-warn danger">Mỗi thuốc chỉ được kê tối đa 90 ngày.</div>}
+            {days > NORMAL_DAYS && days <= MAX_DAYS && <div className="rx-warn">Trên 30 ngày: chỉ dùng cho bệnh mạn tính theo quy định (tối đa 90 ngày).</div>}
           </div>
         )
       })}
@@ -300,7 +297,6 @@ export function PrescriptionEditor({ appointmentId, medicines, onChange, disable
 
 /** One line per medicine: "Amlodipin 5 mg · 1 lần/ngày (08:00) · 30 ngày · Sau ăn". */
 export function MedicineList({ medicines }: { medicines: PrescribedMedicine[] }) {
-  const { t } = useI18n()
   return (
     <ol className="rx-list">
       {medicines.map((m, i) => (
@@ -310,8 +306,8 @@ export function MedicineList({ medicines }: { medicines: PrescribedMedicine[] })
           </strong>
           <span className="appt-muted">
             {' · '}
-            {t('rx.perDay').replace('{n}', String(m.frequencyPerDay))} ({m.scheduleTimes.split(',').join(', ')}) ·{' '}
-            {t('rx.daysCount').replace('{n}', String(m.durationDays))}
+            {`${String(m.frequencyPerDay)} lần/ngày`} ({m.scheduleTimes.split(',').join(', ')}) ·{' '}
+            {`${String(m.durationDays)} ngày`}
             {m.instructions ? ` · ${m.instructions}` : ''}
           </span>
         </li>

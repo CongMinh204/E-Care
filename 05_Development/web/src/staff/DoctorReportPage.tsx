@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchDoctorReport, type DoctorReportResponse } from '../api/staff/doctorReports'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { Icon } from '../components/Icon'
 import { Chip } from './StaffUi'
 import { initials } from './staffFormat'
@@ -15,7 +15,6 @@ const daysBetween = (from: string, to: string) =>
 
 /** ST_BaoCaoBacSi: how many patients each doctor manages and has examined in a period. */
 export default function DoctorReportPage() {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const defaultTo = useMemo(() => toIsoDate(new Date()), [])
   const defaultFrom = useMemo(() => {
@@ -45,7 +44,7 @@ export default function DoctorReportPage() {
       setReport(data)
       if (id === null) setAllDoctors(data.doctors)
     } catch (err) {
-      setError(errorMessage(t, err))
+      setError(errorMessage(err))
     } finally {
       setLoading(false)
     }

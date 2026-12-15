@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchPatientProfile } from '../api/common/patients'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { PatientProfile } from '../types/clinical'
 import { Avatar, PatientTabs } from './DoctorUi'
 import { PATIENT_TABS, type PatientTabKey } from './doctorFormat'
@@ -16,7 +16,6 @@ import VitalsChartPage from './VitalsChartPage'
 import '../css/doctor.css'
 
 export default function PatientDetailPage() {
-  const { t } = useI18n()
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -45,11 +44,11 @@ export default function PatientDetailPage() {
       .catch((err) => {
         if (!active) return
         setProfile(null)
-        setProfileError(errorMessage(t, err))
+        setProfileError(errorMessage(err))
       })
       .finally(() => { if (active) setLoadedProfileId(id) })
     return () => { active = false }
-  }, [id, profileRetry, t])
+  }, [id, profileRetry])
 
   if (tab === 'vitals') {
     return (

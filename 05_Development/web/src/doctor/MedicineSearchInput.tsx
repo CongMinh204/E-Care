@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { fetchMedicines } from '../api/doctor/prescription'
 import { useDebouncedValue } from '../components/useDebouncedValue'
-import { useI18n } from '../i18n/context'
 import type { MedicineOption } from '../types/clinical'
 import '../css/medicine-search.css'
 
@@ -20,7 +19,6 @@ export function MedicineSearchInput({
   compact?: boolean
   onPick: (option: MedicineOption | null, text: string) => void
 }) {
-  const { t } = useI18n()
   const text = value.medicineName
   const optionsId = useId()
   const [open, setOpen] = useState(false)
@@ -64,7 +62,7 @@ export function MedicineSearchInput({
         value={text}
         maxLength={200}
         disabled={disabled}
-        placeholder={t('rx.searchPlaceholder')}
+        placeholder="Gõ tên thuốc, biệt dược hoặc công dụng…"
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
@@ -95,9 +93,9 @@ export function MedicineSearchInput({
       />
       {open && (
         <ul id={optionsId} className="rx-options" role="listbox">
-          {loading && items.length === 0 && <li className="rx-option-empty">{t('rx.searching')}</li>}
+          {loading && items.length === 0 && <li className="rx-option-empty">Đang tìm…</li>}
           {!loading && result?.failed && <li className="rx-option-empty" role="alert">Không tải được danh mục thuốc. Hãy thử tìm lại.</li>}
-          {!loading && !result?.failed && items.length === 0 && <li className="rx-option-empty">{t('rx.noMatch')}</li>}
+          {!loading && !result?.failed && items.length === 0 && <li className="rx-option-empty">Không có thuốc này trong danh mục.</li>}
           {items.map((o, i) => (
             <li
               key={o.medicineId}

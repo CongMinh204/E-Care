@@ -1,6 +1,5 @@
 import type { AccountDetail, AccountInput } from '../types/account'
 import type { Role } from '../types/auth'
-import type { MessageKey } from '../i18n/vi'
 
 /** Roles each manager may create: the Administrator creates Staff, Staff create Doctor and Caregiver. */
 export const MANAGED_ROLES: Record<string, Role[]> = {
@@ -14,7 +13,7 @@ export type FieldKey =
 
 export interface FieldSpec {
   key: FieldKey
-  labelKey: MessageKey
+  label: string
   required: boolean
   kind?: 'number' | 'textarea'
 }
@@ -22,21 +21,21 @@ export interface FieldSpec {
 /** The details of each role's own table (what the back end asks for). */
 export const ROLE_FIELDS: Partial<Record<Role, FieldSpec[]>> = {
   DOCTOR: [
-    { key: 'specialty', labelKey: 'profile.specialty', required: true },
-    { key: 'licenseNumber', labelKey: 'profile.licenseNumber', required: true },
-    { key: 'qualification', labelKey: 'profile.qualification', required: true },
-    { key: 'yearsOfExperience', labelKey: 'profile.experience', required: true, kind: 'number' },
-    { key: 'room', labelKey: 'profile.room', required: true },
-    { key: 'bio', labelKey: 'profile.bio', required: false, kind: 'textarea' },
+    { key: 'specialty', label: 'Chuyên khoa', required: true },
+    { key: 'licenseNumber', label: 'Số giấy phép hành nghề', required: true },
+    { key: 'qualification', label: 'Bằng cấp', required: true },
+    { key: 'yearsOfExperience', label: 'Số năm kinh nghiệm', required: true, kind: 'number' },
+    { key: 'room', label: 'Phòng khám', required: true },
+    { key: 'bio', label: 'Giới thiệu', required: false, kind: 'textarea' },
   ],
   STAFF: [
-    { key: 'department', labelKey: 'profile.department', required: true },
-    { key: 'position', labelKey: 'profile.position', required: true },
+    { key: 'department', label: 'Phòng ban', required: true },
+    { key: 'position', label: 'Chức vụ', required: true },
   ],
   CAREGIVER: [
-    { key: 'skills', labelKey: 'account.skills', required: false, kind: 'textarea' },
-    { key: 'certifications', labelKey: 'account.certifications', required: false, kind: 'textarea' },
-    { key: 'yearsOfExperience', labelKey: 'profile.experience', required: true, kind: 'number' },
+    { key: 'skills', label: 'Kỹ năng', required: false, kind: 'textarea' },
+    { key: 'certifications', label: 'Chứng chỉ', required: false, kind: 'textarea' },
+    { key: 'yearsOfExperience', label: 'Số năm kinh nghiệm', required: true, kind: 'number' },
   ],
 }
 

@@ -1,4 +1,4 @@
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { useEffect, useState } from 'react';
 import { doctorApi } from '../api/doctor/doctorApi';
 import type { SymptomReportItem, SymptomSeverity } from '../api/doctor/doctorApi';
@@ -19,7 +19,6 @@ const statusChip = (r: SymptomReportItem) =>
     : <Chip tone="amber">Chờ phản hồi</Chip>;
 
 export default function SymptomReportsPage() {
-  const { t } = useI18n()
   const [list, setList] = useState<SymptomReportItem[]>([]);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [selId, setSelId] = useState<number | null>(null);
@@ -31,7 +30,7 @@ export default function SymptomReportsPage() {
     let alive = true;
     doctorApi.listSymptomReports()
       .then(d => { if (alive) setList(d); })
-      .catch(e => { if (alive) setError(errorMessage(t, e)); });
+      .catch(e => { if (alive) setError(errorMessage(e)); });
     return () => { alive = false; };
   }, []);
 
@@ -47,7 +46,7 @@ export default function SymptomReportsPage() {
       setList(cur => cur.map(r => (r.id === next.id ? next : r)));
       setDrafts(d => ({ ...d, [sel.id]: '' }));
     } catch (e) {
-      setError(errorMessage(t, e));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

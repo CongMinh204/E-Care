@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { sendAppointmentReminder } from '../api/doctor/patients'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { DoctorPatientSummary } from '../api/doctor/patients'
 import { Icon } from '../components/Icon'
 import { formatClinicDate } from './patientList'
@@ -74,7 +74,6 @@ interface ReminderProps {
 }
 
 function ReminderForm({ patient, today, sending, setSending, close }: ReminderProps) {
-  const { t } = useI18n()
   const bookedAt = patient.nextBookedAt ?? null
   const [date, setDate] = useState(bookedAt?.slice(0, 10) ?? today)
   const [note, setNote] = useState('')
@@ -94,7 +93,7 @@ function ReminderForm({ patient, today, sending, setSending, close }: ReminderPr
       } else if (err instanceof ApiError && err.code === 'REMINDER_DATE_PAST') {
         setError('Ngày đã chọn đã qua. Vui lòng kiểm tra lại ngày khám.')
       } else {
-        setError(errorMessage(t, err))
+        setError(errorMessage(err))
       }
     } finally {
       setSending(false)

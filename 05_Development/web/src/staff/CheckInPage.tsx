@@ -15,8 +15,7 @@ import { ResponsibleDoctorCell } from './ResponsibleDoctorCell'
 import { dateOf, initials, minutesSince, timeOf } from '../components/appointment'
 import { useDebouncedValue } from '../components/useDebouncedValue'
 import '../css/appointment.css'
-import { errorKey, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorKey } from '../i18n/errors'
 import type { AppointmentRow, CheckInList, VisitStage } from '../types/appointment'
 
 function codeOf(err: unknown): string {
@@ -24,13 +23,13 @@ function codeOf(err: unknown): string {
 }
 
 /** Pill colour and label for the step of the visit a row is at. */
-function statusOf(row: AppointmentRow): { tone: string; label: MessageKey } {
-  if (row.status === 'Completed') return { tone: 'green', label: 'appt.status.Completed' }
-  if (row.status === 'NoShow') return { tone: 'red', label: 'appt.status.NoShow' }
-  if (row.status === 'Cancelled') return { tone: 'gray', label: 'appt.status.Cancelled' }
-  if (row.examStartedAt) return { tone: 'amber', label: 'appt.status.InExam' }
-  if (row.checkInTime) return { tone: 'purple', label: 'checkIn.tab.WAITING' }
-  return { tone: 'blue', label: 'appt.status.Booked' }
+function statusOf(row: AppointmentRow): { tone: string; label: string } {
+  if (row.status === 'Completed') return { tone: 'green', label: 'Hoàn tất' }
+  if (row.status === 'NoShow') return { tone: 'red', label: 'Không đến' }
+  if (row.status === 'Cancelled') return { tone: 'gray', label: 'Đã hủy' }
+  if (row.examStartedAt) return { tone: 'amber', label: 'Đang khám' }
+  if (row.checkInTime) return { tone: 'purple', label: 'Đang chờ' }
+  return { tone: 'blue', label: 'Đã đặt' }
 }
 
 /** Avatar colours of the mock-up; one patient always gets the same colour. */
@@ -43,12 +42,12 @@ const LATE_WARN_MIN = 15
 /** A patient not arrived this many minutes after the start can be marked as not coming. */
 const NO_SHOW_AFTER_MIN = 30
 
-const STAGES: { stage: VisitStage; label: MessageKey; count: (list: CheckInList) => number }[] = [
-  { stage: 'NOT_ARRIVED', label: 'checkIn.tab.NOT_ARRIVED', count: (l) => l.notArrived },
-  { stage: 'WAITING', label: 'checkIn.tab.WAITING', count: (l) => l.waiting },
-  { stage: 'IN_EXAM', label: 'checkIn.tab.IN_EXAM', count: (l) => l.inExam },
-  { stage: 'COMPLETED', label: 'checkIn.tab.COMPLETED', count: (l) => l.completed },
-  { stage: 'NO_SHOW', label: 'checkIn.tab.NO_SHOW', count: (l) => l.noShow },
+const STAGES: { stage: VisitStage; label: string; count: (list: CheckInList) => number }[] = [
+  { stage: 'NOT_ARRIVED', label: 'Chưa đến', count: (l) => l.notArrived },
+  { stage: 'WAITING', label: 'Đang chờ', count: (l) => l.waiting },
+  { stage: 'IN_EXAM', label: 'Đang khám', count: (l) => l.inExam },
+  { stage: 'COMPLETED', label: 'Đã khám', count: (l) => l.completed },
+  { stage: 'NO_SHOW', label: 'Không đến', count: (l) => l.noShow },
 ]
 
 /** What the open dialog does with the selected appointment. */
@@ -79,7 +78,6 @@ function useNow(): Date {
  * a patient who is much early or late. Search and paging are done by the back end; the search is sent once the user stops typing.
  */
 export function CheckInPage() {
-  const { t } = useI18n()
   const now = useNow()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -157,13 +155,13 @@ export function CheckInPage() {
     try {
       if (mode === 'checkIn') {
         const updated = await checkInAppointment(selected.appointmentId)
-        setDone(t('checkIn.done').replace('{n}', String(updated.queueNumber ?? '–')))
+        setDone(`Đã check-in. Số thứ tự hiện tại của bệnh nhân: ${String(updated.queueNumber ?? '–')} (có thể lùi nếu có người có lịch sớm hơn đến sau). Bác sĩ đã được báo.`)
       } else if (mode === 'noShow') {
         await markNoShow(selected.appointmentId)
-        setDone(t('checkIn.noShowDone'))
+        setDone('Đã ghi nhận bệnh nhân không đến.')
       } else {
         await cancelAppointmentByStaff(selected.appointmentId)
-        setDone(t('checkIn.cancelDone'))
+        setDone('Đã hủy lịch khám và báo cho bác sĩ, bệnh nhân.')
       }
       setSelected(null)
       setReload((n) => n + 1)
@@ -185,25 +183,25 @@ export function CheckInPage() {
       const late = minutesSince(row.start, now)
       detail =
         late > 0 ? (
-          <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
+          <span className="appt-late">{`Trễ ${String(late)} phút`}</span>
         ) : (
-          <span className="appt-muted">{t('checkIn.dueIn').replace('{n}', String(-late))}</span>
+          <span className="appt-muted">{`Còn ${String(-late)} phút`}</span>
         )
     } else if (row.status === 'Booked' && row.examStartedAt) {
       detail = (
         <span className="appt-muted">
-          {t('checkIn.inExamSince')} {timeOf(row.examStartedAt)}
+          Vào khám lúc {timeOf(row.examStartedAt)}
         </span>
       )
     } else if (row.status === 'Booked' && row.checkInTime) {
       const waited = Math.max(0, minutesSince(row.checkInTime, now))
-      detail = <span className="appt-muted">{t('checkIn.waitingFor').replace('{n}', String(waited))}</span>
+      detail = <span className="appt-muted">{`Đã chờ ${String(waited)} phút`}</span>
     }
     return (
       <div className="ci-cell-stack">
         <span className={`ci-pill ${tone}`}>
           <i />
-          {t(label)}
+          {label}
         </span>
         {detail}
       </div>
@@ -221,14 +219,14 @@ export function CheckInPage() {
         <div className="ci-cell-stack">
           <span className="ci-pill green">
             <i />
-            {t('checkIn.checkedInPill').replace('{t}', timeOf(row.checkInTime))}
+            {`Đã check-in ${timeOf(row.checkInTime)}`}
           </span>
           {late > NO_SHOW_AFTER_MIN && (
-            <span className="appt-late">{t('checkIn.lateBy').replace('{n}', String(late))}</span>
+            <span className="appt-late">{`Trễ ${String(late)} phút`}</span>
           )}
           {canLeave && (
             <button type="button" className="ci-btn" onClick={() => openDialog(row, 'noShow')}>
-              {t('checkIn.leftButton')}
+              Bỏ về
             </button>
           )}
         </div>
@@ -239,15 +237,15 @@ export function CheckInPage() {
       <div className="ci-actions">
         <button type="button" className="ci-checkin-btn" onClick={() => openDialog(row, 'checkIn')}>
           <Icon name="tick" size={18} />
-          {t('checkIn.button')}
+          Check-in
         </button>
         {sinceStart >= NO_SHOW_AFTER_MIN && (
           <button type="button" className="ci-btn" onClick={() => openDialog(row, 'noShow')}>
-            {t('checkIn.noShowButton')}
+            Không đến
           </button>
         )}
         <button type="button" className="ci-btn danger" onClick={() => openDialog(row, 'cancel')}>
-          {t('checkIn.cancelButton')}
+          Hủy lịch
         </button>
       </div>
     )
@@ -256,45 +254,47 @@ export function CheckInPage() {
   /** Warning shown before checking in a patient who is much early or late (null when on time). */
   const arrivalWarning = (row: AppointmentRow): string | null => {
     const sinceStart = minutesSince(row.start, now)
-    const key: MessageKey | null =
-      -sinceStart > EARLY_WARN_MIN ? 'checkIn.warnEarly' : sinceStart > LATE_WARN_MIN ? 'checkIn.warnLate' : null
-    if (!key) return null
+    if (-sinceStart <= EARLY_WARN_MIN && sinceStart <= LATE_WARN_MIN) return null
     const gap = Math.abs(sinceStart)
     const hours = Math.floor(gap / 60)
     const duration =
       hours > 0
-        ? t('checkIn.hoursMinutes').replace('{h}', String(hours)).replace('{m}', String(gap % 60))
-        : t('checkIn.minutes').replace('{m}', String(gap))
-    return t(key).replace('{d}', duration).replace('{t}', timeOf(row.start))
+        ? `${String(hours)} giờ ${String(gap % 60)} phút`
+        : `${String(gap)} phút`
+    const time = timeOf(row.start)
+    if (-sinceStart > EARLY_WARN_MIN) {
+      return `Bệnh nhân đến sớm ${duration} so với giờ hẹn ${time}. Vẫn check-in được, nhưng bệnh nhân sẽ được gọi theo giờ hẹn, sau những người có lịch sớm hơn.`
+    }
+    return `Bệnh nhân đến muộn ${duration} so với giờ hẹn ${time}. Vẫn check-in được, nhưng bệnh nhân sẽ xếp sau những người đã có mặt đúng giờ.`
   }
 
   const showQueue = stage === 'WAITING' || stage === 'IN_EXAM' || stage === 'COMPLETED'
 
   const assigned = () => {
-    setDone(t('checkIn.assigned'))
+    setDone('Đã lưu bác sĩ phụ trách.')
     setReload((n) => n + 1)
   }
 
   let body
   if (loadError) {
-    body = <div className="appt-message error ci-message">{t(errorKey(loadError))}</div>
+    body = <div className="appt-message error ci-message">{errorKey(loadError)}</div>
   } else if (list === null) {
-    body = <div className="appt-message ci-message">{t('common.loading')}</div>
+    body = <div className="appt-message ci-message">Đang tải…</div>
   } else if (rows.length === 0) {
-    const empty: MessageKey = pending ? 'common.loading' : q ? 'appt.noMatch' : 'checkIn.emptyTab'
-    body = <div className="appt-message ci-message">{t(empty)}</div>
+    const empty: string = pending ? 'Đang tải…' : q ? 'Không có lịch khám nào khớp với từ khóa.' : 'Không có lịch hẹn nào ở mục này.'
+    body = <div className="appt-message ci-message">{empty}</div>
   } else {
     body = (
       <table className="ci-table">
         <thead>
           <tr>
-            {showQueue && <th>{t('checkIn.col.queue')}</th>}
-            <th>{t('appt.col.time')}</th>
-            <th>{t('appt.col.patient')}</th>
-            <th>{t('checkIn.col.examDoctor')}</th>
-            <th>{t('checkIn.col.responsible')}</th>
-            <th>{t('appt.col.status')}</th>
-            <th>{t('appt.col.checkIn')}</th>
+            {showQueue && <th>Số TT</th>}
+            <th>Giờ hẹn</th>
+            <th>Bệnh nhân</th>
+            <th>Bác sĩ khám</th>
+            <th>Bác sĩ phụ trách</th>
+            <th>Trạng thái</th>
+            <th>Check-in</th>
           </tr>
         </thead>
         <tbody>
@@ -328,7 +328,7 @@ export function CheckInPage() {
                 </div>
               </td>
               <td>
-                {t('role.doctorPrefix')} {row.doctorName}
+                BS. {row.doctorName}
               </td>
               <td>
                 <ResponsibleDoctorCell
@@ -351,24 +351,24 @@ export function CheckInPage() {
 
   // A checked-in patient marked as NoShow has left before the exam.
   const left = mode === 'noShow' && selected?.checkInTime != null
-  const dialogTitle: MessageKey =
+  const dialogTitle: string =
     mode === 'cancel'
-      ? 'checkIn.cancelTitle'
+      ? 'Hủy lịch khám này?'
       : mode === 'noShow'
         ? left
-          ? 'checkIn.leftTitle'
-          : 'checkIn.noShowTitle'
-        : 'checkIn.dialogTitle'
-  const dialogText: MessageKey =
+          ? 'Đánh dấu bệnh nhân bỏ về?'
+          : 'Đánh dấu bệnh nhân không đến?'
+        : 'Xác minh danh tính bệnh nhân'
+  const dialogText: string =
     mode === 'cancel'
-      ? 'checkIn.cancelText'
+      ? 'Lịch khám sẽ bị hủy và khung giờ được mở lại cho người khác đặt. Bác sĩ và bệnh nhân sẽ nhận thông báo. Không thể hoàn tác.'
       : mode === 'noShow'
         ? left
-          ? 'checkIn.leftText'
-          : 'checkIn.noShowText'
-        : 'checkIn.dialogText'
-  const confirmLabel: MessageKey =
-    mode === 'cancel' ? 'checkIn.cancelConfirm' : mode === 'noShow' ? 'checkIn.noShowConfirm' : 'checkIn.confirm'
+          ? 'Bệnh nhân đã check-in nhưng không vào khám (được gọi mà không có mặt). Lịch khám được ghi là "Không đến". Không thể hoàn tác.'
+          : 'Đã quá giờ hẹn 30 phút mà bệnh nhân chưa đến. Lịch khám được ghi là "Không đến" (khác với lịch do bệnh nhân tự hủy). Không thể hoàn tác.'
+        : 'Đối chiếu giấy tờ tùy thân (CCCD hoặc thẻ BHYT) với thông tin dưới đây. Nếu không khớp, không check-in.'
+  const confirmLabel: string =
+    mode === 'cancel' ? 'Hủy lịch khám' : mode === 'noShow' ? 'Đánh dấu không đến' : 'Xác nhận check-in'
 
   return (
     <>
@@ -379,7 +379,7 @@ export function CheckInPage() {
               <Icon name="calendar" size={26} />
             </span>
             <div>
-              <div className="ci-stat-label">{t('checkIn.stat.today')}</div>
+              <div className="ci-stat-label">Lịch hẹn hôm nay</div>
               <div className="ci-stat-value">{list?.total ?? '–'}</div>
               {list && <div className="ci-stat-sub purple">{dateOf(list.date)}</div>}
             </div>
@@ -389,7 +389,7 @@ export function CheckInPage() {
               <Icon name="tick" size={26} />
             </span>
             <div>
-              <div className="ci-stat-label">{t('checkIn.stat.checkedIn')}</div>
+              <div className="ci-stat-label">Đã check-in</div>
               <div className="ci-stat-value">{checkedIn ?? '–'}</div>
             </div>
           </div>
@@ -398,7 +398,7 @@ export function CheckInPage() {
               <Icon name="clock" size={26} />
             </span>
             <div>
-              <div className="ci-stat-label">{t('checkIn.stat.notArrived')}</div>
+              <div className="ci-stat-label">Chờ check-in</div>
               <div className="ci-stat-value">{list?.notArrived ?? '–'}</div>
             </div>
           </div>
@@ -413,33 +413,33 @@ export function CheckInPage() {
               className={stage === s.stage ? 'appt-tab active' : 'appt-tab'}
               onClick={() => setStage(s.stage)}
             >
-              {t(s.label)} <span className="appt-tab-count">{list ? s.count(list) : '–'}</span>
+              {s.label} <span className="appt-tab-count">{list ? s.count(list) : '–'}</span>
             </button>
           ))}
         </div>
         {done && <div className="appt-success ci-flash">{done}</div>}
-        {actionError && !selected && <div className="appt-error ci-flash">{t(errorKey(actionError))}</div>}
+        {actionError && !selected && <div className="appt-error ci-flash">{errorKey(actionError)}</div>}
         <div className="ci-toolbar">
           <label className="ci-search">
             <Icon name="search" size={20} />
             <input
               type="search"
               value={search}
-              placeholder={t('checkIn.search')}
-              aria-label={t('checkIn.search')}
+              placeholder="Tìm theo tên, mã hoặc số điện thoại"
+              aria-label="Tìm theo tên, mã hoặc số điện thoại"
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
           <label className="ci-select">
-            {t('appt.col.doctor')}
+            Bác sĩ
             <select
               value={doctorId}
               onChange={(e) => setDoctorId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
             >
-              <option value="all">{t('checkIn.allDoctors')}</option>
+              <option value="all">Tất cả bác sĩ</option>
               {doctors.map((doctor) => (
                 <option key={doctor.doctorId} value={doctor.doctorId}>
-                  {t('role.doctorPrefix')} {doctor.fullName}
+                  BS. {doctor.fullName}
                 </option>
               ))}
             </select>
@@ -457,8 +457,8 @@ export function CheckInPage() {
             onChange={setPage}
           />
         )}
-        <div className="ci-note">{t('checkIn.footerAssign')}</div>
-        <div className="ci-note">{t('checkIn.footer')}</div>
+        <div className="ci-note">Check-in ghi lại giờ bệnh nhân đến trung tâm; bác sĩ thấy trạng thái này trong Lịch khám của mình. Sau khi check-in, nếu bệnh nhân chưa có bác sĩ phụ trách thì chọn bác sĩ và bấm Gán ngay tại đây. Bác sĩ phụ trách cần có trước khi bác sĩ ghi bệnh án hoặc kê đơn. Số cạnh tên bác sĩ trong danh sách là số bệnh nhân đang phụ trách (trạng thái Active).</div>
+        <div className="ci-note">Check-in được cả ngày có lịch. Hàng chờ của mỗi bác sĩ xếp theo giờ muộn hơn giữa giờ đến và giờ hẹn: người đến đúng giờ đứng trước người đến sớm có lịch muộn hơn. Quá giờ hẹn 30 phút mà bệnh nhân chưa đến thì đánh dấu "Không đến"; đã check-in nhưng được gọi mà không vào khám thì đánh dấu "Bỏ về".</div>
       </div>
 
       {selected && (
@@ -470,25 +470,25 @@ export function CheckInPage() {
             aria-labelledby="checkin-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="checkin-title">{t(dialogTitle)}</h2>
+            <h2 id="checkin-title">{dialogTitle}</h2>
             <div className={mode === 'checkIn' ? 'appt-info' : 'appt-info danger'}>
               <Icon name={mode === 'checkIn' ? 'shield' : 'alert'} size={18} />
-              {t(dialogText)}
+              {dialogText}
             </div>
             <dl>
-              <dt>{t('appt.col.patient')}</dt>
+              <dt>Bệnh nhân</dt>
               <dd>{selected.patientName}</dd>
-              <dt>{t('appt.patientCode')}</dt>
+              <dt>Mã BN</dt>
               <dd>{selected.patientCode}</dd>
-              <dt>{t('appt.patientPhone')}</dt>
+              <dt>SĐT</dt>
               <dd>{selected.patientPhone}</dd>
-              <dt>{t('appt.col.time')}</dt>
+              <dt>Giờ hẹn</dt>
               <dd>
                 {timeOf(selected.start)} - {timeOf(selected.end)}
               </dd>
-              <dt>{t('appt.col.doctor')}</dt>
+              <dt>Bác sĩ</dt>
               <dd>
-                {t('role.doctorPrefix')} {selected.doctorName}
+                BS. {selected.doctorName}
               </dd>
             </dl>
             {mode === 'checkIn' && arrivalWarning(selected) && (
@@ -500,13 +500,13 @@ export function CheckInPage() {
             {mode === 'checkIn' && (
               <label className="appt-verify">
                 <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
-                {t('checkIn.verified')}
+                Tôi đã đối chiếu giấy tờ tùy thân và thông tin khớp.
               </label>
             )}
-            {actionError && <div className="appt-error">{t(errorKey(actionError))}</div>}
+            {actionError && <div className="appt-error">{errorKey(actionError)}</div>}
             <div className="appt-buttons">
               <button type="button" className="btn-secondary" disabled={saving} onClick={() => setSelected(null)}>
-                {t('checkIn.cancel')}
+                Hủy
               </button>
               <button
                 type="button"
@@ -514,7 +514,7 @@ export function CheckInPage() {
                 disabled={saving || (mode === 'checkIn' && !verified)}
                 onClick={confirm}
               >
-                {t(confirmLabel)}
+                {confirmLabel}
               </button>
             </div>
           </div>

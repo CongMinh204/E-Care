@@ -4,7 +4,7 @@ import { fetchMyAppointments } from '../api/doctor/appointments'
 import { fetchLatestVitals } from '../api/doctor/medicalRecord'
 import { fetchMedicationAdherence } from '../api/doctor/prescription'
 import { Icon } from '../components/Icon'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import type { AppointmentRow } from '../types/appointment'
 import type { LatestVitals, MedicationAdherence } from '../types/clinical'
 import type { PatientTabKey } from './doctorFormat'
@@ -20,7 +20,6 @@ interface Props {
 const POLL_MS = 10_000
 /** Saved medical-record readings, medication adherence and the next booked visit. */
 export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const [vital, setVital] = useState<LatestVitals | null>(null)
   const [vitalsLoading, setVitalsLoading] = useState(true)
@@ -48,7 +47,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       } catch (err) {
         if (!active) return
         setVital(null)
-        setVitalsError(errorMessage(t, err))
+        setVitalsError(errorMessage(err))
       } finally {
         pending = false
         if (active) setVitalsLoading(false)
@@ -62,7 +61,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [patientId, retry.vitals, t])
+  }, [patientId, retry.vitals])
 
   useEffect(() => {
     let active = true
@@ -79,7 +78,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       } catch (err) {
         if (!active) return
         setAdherence(null)
-        setAdherenceError(errorMessage(t, err))
+        setAdherenceError(errorMessage(err))
       } finally {
         pending = false
         if (active) setAdherenceLoading(false)
@@ -93,7 +92,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [patientId, retry.adherence, t])
+  }, [patientId, retry.adherence])
 
   useEffect(() => {
     let active = true
@@ -116,7 +115,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       } catch (err) {
         if (!active) return
         setAppointment(null)
-        setAppointmentError(errorMessage(t, err))
+        setAppointmentError(errorMessage(err))
       } finally {
         pending = false
         if (active) setAppointmentLoading(false)
@@ -130,7 +129,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [patientId, retry.appointment, t])
+  }, [patientId, retry.appointment])
 
   const completedDoses = adherence ? adherence.takenDoses + adherence.missedDoses : 0
   const rate = adherence?.adherenceRate ?? 0

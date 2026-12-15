@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'rea
 import { fetchDoctorPatients, updatePatientReview, type ReviewAction } from '../api/doctor/patients'
 import type { DoctorPatientSummary } from '../api/doctor/patients'
 import { Icon } from '../components/Icon'
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { PatientAgenda } from './PatientAgenda'
 import { clinicDateTime } from './patientOverview'
 import { formatClinicDate, groupPatients, selectPatients, groupReviews } from './patientList'
@@ -16,7 +16,6 @@ const POLL_MS = 10_000
 
 /** Assigned patients and their saved clinical summaries, independent of the live watch. */
 export function PatientListPage() {
-  const { t } = useI18n()
   const navigate = useNavigate()
   const { patientTools: tools } = useOutletContext<{
     patientTools: HTMLDivElement | null
@@ -70,7 +69,7 @@ export function PatientListPage() {
         if (!active || startedAt !== revision.current) return
         setPatients([])
         setCallPatient(null)
-        setError(errorMessage(t, err))
+        setError(errorMessage(err))
       } finally {
         pending = false
         if (active) setLoading(false)
@@ -84,7 +83,7 @@ export function PatientListPage() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [retry, t])
+  }, [retry])
 
   function changePage(next: number) {
     const query = new URLSearchParams(params)

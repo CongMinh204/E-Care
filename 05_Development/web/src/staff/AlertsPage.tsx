@@ -1,4 +1,4 @@
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { staffApi } from '../api/staff/staffApi';
 import type { AlertStatus, Severity, StaffAlert } from '../api/staff/staffApi';
@@ -27,7 +27,6 @@ const WEEK_MS = 7 * 24 * 3600 * 1000;
 const POLL_MS = 2_000;
 
 export default function AlertsPage() {
-  const { t } = useI18n()
   const [list, setList] = useState<StaffAlert[]>([]);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [loading, setLoading] = useState(true);
@@ -47,13 +46,13 @@ export default function AlertsPage() {
         if (!silent) setError(null);
       } catch (e) {
         if (!aliveRef.current) return;
-        if (!silent) setError(errorMessage(t, e));
+        if (!silent) setError(errorMessage(e));
       } finally {
         inFlightRef.current = false;
         if (aliveRef.current && !silent) setLoading(false);
       }
     },
-    [t],
+    [],
   );
 
   useEffect(() => {

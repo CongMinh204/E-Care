@@ -1,4 +1,4 @@
-import { errorMessage, useI18n } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createSymptom, listSymptomCatalog, updateSymptom } from '../api/staff/symptomCatalog';
@@ -6,7 +6,6 @@ import type { SymptomCatalogItem as SymptomItem } from '../api/staff/symptomCata
 import { Chip, IconCheck, IconPlus, IconSearch } from './StaffUi';
 
 export default function SymptomCatalogPage() {
-  const { t } = useI18n()
   const [list, setList] = useState<SymptomItem[]>([]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SymptomItem | null>(null);
@@ -17,11 +16,11 @@ export default function SymptomCatalogPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const reload = () => listSymptomCatalog().then(setList).catch(err => setMsg({ ok: false, text: errorMessage(t, err) }));
+  const reload = () => listSymptomCatalog().then(setList).catch(err => setMsg({ ok: false, text: errorMessage(err) }));
 
   useEffect(() => {
     let alive = true;
-    listSymptomCatalog().then(d => { if (alive) setList(d); }).catch(err => { if (alive) setMsg({ ok: false, text: errorMessage(t, err) }); });
+    listSymptomCatalog().then(d => { if (alive) setList(d); }).catch(err => { if (alive) setMsg({ ok: false, text: errorMessage(err) }); });
     return () => { alive = false; };
   }, []);
 
@@ -50,7 +49,7 @@ export default function SymptomCatalogPage() {
       setMsg({ ok: true, text: editing ? 'Đã cập nhật triệu chứng.' : 'Đã thêm triệu chứng.' });
       setEditing(null); setName(''); setInstant(false); setActive(true);
     } catch (err) {
-      setMsg({ ok: false, text: errorMessage(t, err) });
+      setMsg({ ok: false, text: errorMessage(err) });
     } finally {
       setSaving(false);
     }

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { fetchLatestVitals, fetchMedicalRecord } from '../api/doctor/medicalRecord'
-import { useI18n, errorMessage } from '../i18n/context'
+import { errorMessage } from '../i18n/errors'
 import { getReviewErrorMessage } from './clinicalErrors'
 import type { DoctorPatientSummary, ReviewAction } from '../api/doctor/patients'
 import { Icon } from '../components/Icon'
@@ -25,7 +25,6 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall }: Pro
   const { patientId, fullName, phone, age, gender } = patient
   const [video, setVideo] = useState(false)
   const [action, setAction] = useState<AgendaAction>()
-  const { t } = useI18n()
   const [saving, setSaving] = useState(false)
   const [reviewError, setReviewError] = useState('')
   const review = patient.review
@@ -38,7 +37,7 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall }: Pro
       await onReview(target, command, note)
       setAction(undefined)
     } catch (error) {
-      setReviewError(getReviewErrorMessage(error) ?? errorMessage(t, error))
+      setReviewError(getReviewErrorMessage(error) ?? errorMessage(error))
     } finally {
       setSaving(false)
     }
