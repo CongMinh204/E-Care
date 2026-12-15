@@ -35,6 +35,9 @@ export interface CareTaskItem {
   checkInTime: string | null
   checkOutRequestedAt?: string | null
   checkOutTime: string | null
+  isLate?: boolean
+  lateMinutes?: number
+  lateNotifiedAt?: string | null
   customerFeedbackType?: 'NOT_ARRIVED' | 'LATE' | 'QUALITY_ISSUE' | 'SATISFIED' | 'OTHER' | string | null
   customerFeedbackMessage?: string | null
   customerFeedbackAt?: string | null

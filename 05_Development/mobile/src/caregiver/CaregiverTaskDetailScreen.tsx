@@ -70,7 +70,7 @@ function buildContactList(detail: CaregiverTaskDetail): ContactPerson[] {
   return contacts
 }
 
-/** CG_ThucHienCongViec — Caregiver task execution with two-way check-in/out confirmation (UC-32, UC-33). */
+/** CG_ThucHienCongViec — Caregiver task execution with direct check-in/out (UC-32, UC-33). */
 export function CaregiverTaskDetailScreen({ route }: any) {
   const taskId: number = route.params.taskId
 
