@@ -41,7 +41,7 @@ public class LiveStore {
     private static final int MAX_RECENT_SAMPLES = 30;
     private static final long RECENT_SAMPLE_EVERY_MS = 2_000;
     /** Consecutive abnormal samples before an alert is raised. */
-    static final int SUSTAINED_SAMPLES = 6;
+    static final int SUSTAINED_SAMPLES = 8;
 
     private final VitalReadingRepository vitalReadingRepository;
     private final DeviceRepository deviceRepository;
@@ -196,7 +196,7 @@ public class LiveStore {
                   "Nhịp tim " + v.bpm() + " bpm, thấp hơn ngưỡng bình thường (60-100 bpm).");
         if (hrHighCount == SUSTAINED_SAMPLES)
             raise(AlertCodes.TYPE_VITAL_SIGN, AlertCodes.VITAL_HEART_RATE, "Nhịp tim cao bất thường",
-                  AlertCodes.SEVERITY_CRITICAL,
+                  AlertCodes.SEVERITY_WARNING,
                   "Nhịp tim " + v.bpm() + " bpm, cao hơn ngưỡng bình thường (60-100 bpm).");
         if (spo2LowCount == SUSTAINED_SAMPLES)
             raise(AlertCodes.TYPE_VITAL_SIGN, AlertCodes.VITAL_SPO2, "SpO₂ thấp " + v.spo2() + "%",

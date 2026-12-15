@@ -124,19 +124,20 @@ class WatchAlertPersistenceIntegrationTest {
     }
 
     @Test
-    void sixthHighReadingCreatesOneCriticalAlertAndRepeatedSignalsReuseIt() throws Exception {
+    void eighthHighReadingCreatesOneWarningAlertAndRepeatedSignalsReuseIt() throws Exception {
         long now = System.currentTimeMillis();
-        for (int index = 0; index < 5; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
+        // Seven abnormal samples are not yet sustained; the eighth raises the alert.
+        for (int index = 0; index < 7; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
         drainWriter(store);
         assertThat(alerts.findAll()).isEmpty();
-        for (int index = 5; index < 10; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
+        for (int index = 7; index < 10; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
         drainWriter(store);
 
         // Stored with the codes the CK_Alert_* constraints accept (V17); raised once, not on every sample.
         assertThat(alerts.findAll()).singleElement().satisfies(alert -> {
             assertThat(alert.getAlertType()).isEqualTo(AlertCodes.TYPE_VITAL_SIGN);
             assertThat(alert.getVitalType()).isEqualTo(AlertCodes.VITAL_HEART_RATE);
-            assertThat(alert.getSeverity()).isEqualTo(AlertCodes.SEVERITY_CRITICAL);
+            assertThat(alert.getSeverity()).isEqualTo(AlertCodes.SEVERITY_WARNING);
             assertThat(alert.getState()).isEqualTo(AlertCodes.STATE_OPEN);
             assertThat(alert.getOccurrenceCount()).isEqualTo(1);
         });
@@ -162,7 +163,7 @@ class WatchAlertPersistenceIntegrationTest {
     void sosOffClosesOnlyTheSosAlertWithANote() throws Exception {
         ingestion.onEvent("SOS_ON");
         long now = System.currentTimeMillis();
-        for (int index = 0; index < 6; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
+        for (int index = 0; index < 8; index++) ingestion.onData(sample(now + index * 300L, 110, 97, true));
         drainWriter(store);
         ingestion.onEvent("SOS_OFF");
         drainWriter(store);
