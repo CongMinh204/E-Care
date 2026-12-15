@@ -3,18 +3,16 @@ import { useAuth } from '../auth/auth-context'
 import { Avatar } from '../components/Avatar'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors } from '../components/theme'
-import { useI18n } from '../i18n/context'
 
 /** Temporary profile tab for caregivers: name and logout only. */
 export function ProfilePlaceholder() {
-  const { t } = useI18n()
   const { user, logout } = useAuth()
   return (
     <View style={styles.container}>
       {user && <Avatar name={user.fullName} size={72} />}
       <Text style={styles.name}>{user?.fullName}</Text>
-      <Text style={styles.muted}>{t('common.comingSoon')}</Text>
-      <PrimaryButton label={t('common.logout')} onPress={logout} style={styles.button} />
+      <Text style={styles.muted}>Màn hình đang được phát triển</Text>
+      <PrimaryButton label="Đăng xuất" onPress={logout} style={styles.button} />
     </View>
   )
 }

@@ -1,3 +1,4 @@
+import { HOME_TITLE, weekdayLong } from '../i18n/labels'
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,38 +16,36 @@ import { usePolling } from '../components/usePolling';
 import { useBookablePatients } from '../components/useBookablePatients';
 import { C } from '../components/vitalsTheme';
 import { MedicationSchedule } from './MedicationScreen';
-import { useI18n } from '../i18n/context';
-import type { MessageKey } from '../i18n/vi';
 import type { Appointment } from '../types/appointment';
 import type { Gender } from '../types/profile';
 
 /** "Nguyễn Thị Lan" -> "Lan" */
 const givenName = (fullName: string) => fullName.trim().split(/\s+/).pop() ?? '';
 
-/** Today as "Chủ Nhật, 06/12/2026" (weekday name in the current language). */
-function todayText(t: (key: MessageKey) => string): string {
+/** Today as "Chủ Nhật, 06/12/2026". */
+function todayText(): string {
   const today = nowLocal().slice(0, 10); // yyyy-mm-dd
   const [y, m, d] = today.split('-');
-  return `${t(`weekday.long.${isoWeekday(today)}` as MessageKey)}, ${d}/${m}/${y}`;
+  return `${weekdayLong(isoWeekday(today))}, ${d}/${m}/${y}`;
 }
 
 interface Tile {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
   bg: string;
-  label: MessageKey;
+  label: string;
   route: string;
 }
 
 /** Shortcuts of the mock-up ND_TrangChu. "Phản hồi bác sĩ" keeps the doctor's replies to symptom reports reachable. */
 const TILES: Tile[] = [
-  { icon: 'warning-outline', color: C.amber, bg: C.amberSoft, label: 'home.tile.fall', route: 'FallHistory' },
-  { icon: 'create-outline', color: C.blue, bg: C.blueSoft, label: 'home.tile.symptom', route: 'SymptomReport' },
-  { icon: 'chatbubbles-outline', color: C.green, bg: C.greenSoft, label: 'home.tile.reply', route: 'SymptomHistory' },
-  { icon: 'pulse', color: C.red, bg: C.redSoft, label: 'home.tile.vitals', route: 'Health' },
-  { icon: 'calendar-outline', color: C.blue, bg: C.blueSoft, label: 'home.tile.book', route: 'BookAppointment' },
-  { icon: 'heart-outline', color: C.green, bg: C.greenSoft, label: 'home.tile.service', route: 'RequestCareTask' },
-  { icon: 'people-outline', color: C.amber, bg: C.amberSoft, label: 'home.tile.family', route: 'FamilyLinks' },
+  { icon: 'warning-outline', color: C.amber, bg: C.amberSoft, label: 'Lịch sử té ngã và SOS', route: 'FallHistory' },
+  { icon: 'create-outline', color: C.blue, bg: C.blueSoft, label: 'Báo triệu chứng', route: 'SymptomReport' },
+  { icon: 'chatbubbles-outline', color: C.green, bg: C.greenSoft, label: 'Phản hồi bác sĩ', route: 'SymptomHistory' },
+  { icon: 'pulse', color: C.red, bg: C.redSoft, label: 'Chỉ số sức khỏe', route: 'Health' },
+  { icon: 'calendar-outline', color: C.blue, bg: C.blueSoft, label: 'Đặt lịch khám', route: 'BookAppointment' },
+  { icon: 'heart-outline', color: C.green, bg: C.greenSoft, label: 'Đặt dịch vụ', route: 'RequestCareTask' },
+  { icon: 'people-outline', color: C.amber, bg: C.amberSoft, label: 'Người thân', route: 'FamilyLinks' },
 ];
 
 /**
@@ -55,7 +54,6 @@ const TILES: Tile[] = [
  * Today's medicines come first; vital signs are not repeated here and open from the "Chỉ số" tile.
  */
 export default function ElderlyHomeScreen({ navigation }: any) {
-  const { t } = useI18n();
   const { user } = useAuth();
   const people = useBookablePatients();
   const patientId = people.selected?.patientId;
@@ -90,18 +88,18 @@ export default function ElderlyHomeScreen({ navigation }: any) {
     }, [patientId]),
   );
 
-  const greeting = t('home.hello')
-    .replace(/\{title\}/g, t(`home.title.${gender ?? 'OTHER'}` as MessageKey))
+  const greeting = 'Chào {title} {name}, chúc {title} một ngày khỏe!'
+    .replace(/\{title\}/g, HOME_TITLE[gender ?? 'OTHER'])
     .replace('{name}', givenName(user?.fullName ?? ''))
     .replace('  ', ' ');
 
   const watchText = !watch
     ? watchError
-      ? t('home.watch.none')
+      ? 'Chưa có đồng hồ được gán. Vui lòng liên hệ trung tâm.'
       : ''
     : watch.online
-      ? t('home.watch.online')
-      : t('home.watch.offline');
+      ? 'Đang hoạt động'
+      : 'Mất kết nối';
   const watchOn = !!watch?.online;
 
   return (
@@ -110,7 +108,7 @@ export default function ElderlyHomeScreen({ navigation }: any) {
         <View style={styles.header}>
           <View style={{ flex: 1, paddingRight: 12 }}>
             <Text style={styles.greeting}>{greeting}</Text>
-            <Text style={styles.date}>{todayText(t)}</Text>
+            <Text style={styles.date}>{todayText()}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <NotificationBell />
@@ -124,9 +122,9 @@ export default function ElderlyHomeScreen({ navigation }: any) {
         <MedicationSchedule home people={people} />
 
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>{t('home.upcoming')}</Text>
+          <Text style={styles.sectionTitle}>Lịch khám sắp tới</Text>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Appointments')} hitSlop={8}>
-            <Text style={styles.link}>{t('home.seeAll')}</Text>
+            <Text style={styles.link}>Xem tất cả</Text>
           </Pressable>
         </View>
         <View style={styles.card}>
@@ -138,7 +136,7 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               <AppointmentCard appointment={next} />
             </Pressable>
           ) : (
-            <Text style={styles.empty}>{t('appointment.upcomingEmpty')}</Text>
+            <Text style={styles.empty}>Chưa có lịch khám sắp tới</Text>
           )}
         </View>
 
@@ -148,13 +146,13 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               <Ionicons name="watch-outline" size={24} color={C.blue} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.watchTitle}>{t('home.watch')}</Text>
+              <Text style={styles.watchTitle}>Đồng hồ thông minh</Text>
               {watchText !== '' && (
                 <Text style={[styles.watchStatus, { color: watchOn ? C.green : C.sub }]}>{watchText}</Text>
               )}
             </View>
           </View>
-          <Text style={styles.note}>{t('home.watch.note')}</Text>
+          <Text style={styles.note}>Khi đồng hồ phát hiện té ngã hoặc bạn bấm SOS trên đồng hồ, hệ thống tự thông báo cho người thân và bác sĩ. Ứng dụng không có nút SOS.</Text>
         </View>
 
         <View style={styles.grid}>
@@ -169,7 +167,7 @@ export default function ElderlyHomeScreen({ navigation }: any) {
               <View style={[styles.tileIcon, { backgroundColor: tile.bg }]}>
                 <Ionicons name={tile.icon} size={22} color={tile.color} />
               </View>
-              <Text style={styles.tileLabel}>{t(tile.label)}</Text>
+              <Text style={styles.tileLabel}>{tile.label}</Text>
             </TouchableOpacity>
           ))}
         </View>

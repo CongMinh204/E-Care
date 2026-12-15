@@ -1,3 +1,4 @@
+import { GENDER_LABEL } from '../i18n/labels'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useEffect, useState } from 'react'
@@ -11,8 +12,7 @@ import { FormField } from '../components/FormField'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { errorKey, useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
+import { errorKey } from '../i18n/errors'
 import type { Gender, Profile, UpdateProfileInput } from '../types/profile'
 import { showDate } from './ProfileScreen'
 
@@ -24,7 +24,6 @@ const GENDERS: Gender[] = ['FEMALE', 'MALE', 'OTHER']
  * An older adult may leave the email empty; a family member and a caregiver may not.
  */
 export function EditProfileScreen() {
-  const { t } = useI18n()
   const { updateUser } = useAuth()
   const navigation = useNavigation()
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -66,18 +65,18 @@ export function EditProfileScreen() {
 
   const save = async () => {
     const input: UpdateProfileInput = { fullName: fullName.trim() }
-    let problem: MessageKey | null = null
+    let problem: string | null = null
     const mail = email.trim()
 
-    if (!input.fullName) problem = 'profile.err.name'
-    else if (!mail && !isElderly) problem = 'profile.err.emailRequired'
-    else if (mail && !isEmail(mail)) problem = 'register.err.email'
+    if (!input.fullName) problem = 'Vui lòng nhập họ và tên.'
+    else if (!mail && !isElderly) problem = 'Email không được để trống.'
+    else if (mail && !isEmail(mail)) problem = 'Email không hợp lệ.'
     input.email = mail
 
     if (!problem && isElderly) {
       const dateOfBirth = parseBirthDate(birth)
-      if (!dateOfBirth) problem = 'register.err.dob'
-      else if (!gender) problem = 'register.err.gender'
+      if (!dateOfBirth) problem = 'Ngày sinh không hợp lệ (dd/mm/yyyy).'
+      else if (!gender) problem = 'Vui lòng chọn giới tính.'
       else {
         input.dateOfBirth = dateOfBirth
         input.gender = gender
@@ -85,11 +84,11 @@ export function EditProfileScreen() {
       }
     }
     if (!problem && isFamily) {
-      if (!address.trim()) problem = 'profile.err.address'
+      if (!address.trim()) problem = 'Địa chỉ không được để trống.'
       else input.address = address.trim()
     }
     if (problem) {
-      setError(t(problem))
+      setError(problem)
       return
     }
 
@@ -100,7 +99,7 @@ export function EditProfileScreen() {
       updateUser(saved.user)
       navigation.goBack()
     } catch (e) {
-      setError(t(e instanceof ApiError ? errorKey(e.code) : 'error.UNKNOWN'))
+      setError(e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại')
     } finally {
       setSaving(false)
     }
@@ -109,24 +108,24 @@ export function EditProfileScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.hint}>{t('profile.lockedHint')}</Text>
+        <Text style={styles.hint}>Ô có biểu tượng khóa không thể tự sửa. Cần đổi, vui lòng liên hệ trung tâm.</Text>
 
-        <FormField label={t('profile.fullName')} value={fullName} onChangeText={setFullName} icon="person-outline" />
-        <LockedField label={t('profile.phone')} value={profile.user.phone} />
-        {(isElderly || isFamily) && <LockedField label={t('profile.cccd')} value={profile.user.cccd} />}
+        <FormField label="Họ và tên" value={fullName} onChangeText={setFullName} icon="person-outline" />
+        <LockedField label="Số điện thoại (dùng để đăng nhập)" value={profile.user.phone} />
+        {(isElderly || isFamily) && <LockedField label="CCCD" value={profile.user.cccd} />}
 
         {isElderly && (
           <>
             <FormField
-              label={t('profile.dob')}
-              placeholder={t('register.dobPlaceholder')}
+              label="Ngày sinh"
+              placeholder="Ngày sinh (dd/mm/yyyy)"
               value={birth}
               onChangeText={(text) => setBirth(formatBirthInput(text))}
               icon="calendar-outline"
               keyboardType="number-pad"
               maxLength={10}
             />
-            <Text style={styles.label}>{t('profile.gender')}</Text>
+            <Text style={styles.label}>Giới tính</Text>
             <View style={styles.genders}>
               {GENDERS.map((item) => (
                 <Pressable
@@ -136,7 +135,7 @@ export function EditProfileScreen() {
                   style={[styles.gender, gender === item && styles.genderOn]}
                 >
                   <Text style={[styles.genderText, gender === item && styles.genderTextOn]}>
-                    {t(`register.gender.${item}` as MessageKey)}
+                    {GENDER_LABEL[item]}
                   </Text>
                 </Pressable>
               ))}
@@ -145,10 +144,10 @@ export function EditProfileScreen() {
         )}
 
         {(isElderly || isFamily) && (
-          <FormField label={t('profile.address')} value={address} onChangeText={setAddress} icon="location-outline" />
+          <FormField label="Địa chỉ" value={address} onChangeText={setAddress} icon="location-outline" />
         )}
         <FormField
-          label={isElderly ? t('register.emailOptional') : t('profile.email')}
+          label={isElderly ? 'Email (không bắt buộc)' : 'Email'}
           placeholder="ten@example.com"
           value={email}
           onChangeText={setEmail}
@@ -161,12 +160,12 @@ export function EditProfileScreen() {
 
       <View style={styles.footer}>
         <PrimaryButton
-          label={saving ? t('profile.saving') : t('profile.save')}
+          label={saving ? 'Đang lưu...' : 'Lưu thay đổi'}
           onPress={save}
           busy={saving}
         />
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.cancel}>
-          <Text style={styles.cancelText}>{t('profile.cancel')}</Text>
+          <Text style={styles.cancelText}>Hủy</Text>
         </Pressable>
       </View>
     </View>

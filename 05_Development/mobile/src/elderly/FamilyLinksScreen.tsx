@@ -28,7 +28,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 
 const ELDERLY_RELATIONSHIP_PRESETS = ['Con trai', 'Con gái', 'Vợ / Chồng', 'Cháu', 'Anh / Chị / Em']
 const FAMILY_RELATIONSHIP_PRESETS = ['Bố', 'Mẹ', 'Ông', 'Bà', 'Chú / Bác', 'Cô / Dì', 'Vợ / Chồng']
@@ -51,7 +51,6 @@ function formatRelationshipLabel(relationship: string, isElderly: boolean): stri
 /** ND_LienKet (Elderly) & NN_LienKet (Family Member) — UC-09, UC-11, BR-02. */
 export function FamilyLinksScreen() {
   const { user } = useAuth()
-  const { t } = useI18n()
   const isElderly = user?.role === 'ELDERLY'
 
   const [data, setData] = useState<FamilyLinkGroup | null>(null)
@@ -77,7 +76,7 @@ export function FamilyLinksScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [t])
+  }, [])
 
   const onRefresh = () => {
     setRefreshing(true)
@@ -116,7 +115,7 @@ export function FamilyLinksScreen() {
       setFormMsg({ ok: true, text: 'Đã gửi yêu cầu liên kết. Chờ đối phương xác nhận.' })
       await load()
     } catch (e) {
-      const text = e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN')
+      const text = e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại'
       setFormMsg({ ok: false, text })
     } finally {
       setSubmitting(false)
@@ -131,7 +130,7 @@ export function FamilyLinksScreen() {
       setTopBanner({ ok: true, text: `Đã chấp nhận liên kết với ${item.counterpartName}.` })
       await load()
     } catch (e) {
-      showNotice('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+      showNotice('Lỗi', e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại')
     } finally {
       setActionId(null)
     }
@@ -150,7 +149,7 @@ export function FamilyLinksScreen() {
             setTopBanner({ ok: true, text: `Đã từ chối yêu cầu từ ${item.counterpartName}.` })
             await load()
           } catch (e) {
-            showNotice('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+            showNotice('Lỗi', e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại')
           } finally {
             setActionId(null)
           }
@@ -180,7 +179,7 @@ export function FamilyLinksScreen() {
             })
             await load()
           } catch (e) {
-            showNotice('Lỗi', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+            showNotice('Lỗi', e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại')
           } finally {
             setActionId(null)
           }

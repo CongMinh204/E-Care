@@ -1,3 +1,4 @@
+import { weekdayLong, weekdayShort } from '../i18n/labels'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
@@ -12,8 +13,6 @@ import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { AppointmentRoutes } from '../navigation/routes'
 import type { Appointment, BookablePatient, BookingDoctor, DaySlots } from '../types/appointment'
 import { useBookablePatients } from '../components/useBookablePatients'
@@ -22,13 +21,13 @@ import { useBookablePatients } from '../components/useBookablePatients'
 const WINDOW_DAYS = 14
 const REASON_MAX = 500
 /** Quick choices for the reason, so the elderly user does not have to type. */
-const REASON_CHIPS: MessageKey[] = [
-  'booking.reason.general',
-  'booking.reason.recheck',
-  'booking.reason.headache',
-  'booking.reason.bloodPressure',
-  'booking.reason.chest',
-  'booking.reason.sugar',
+const REASON_CHIPS: string[] = [
+  'Khám tổng quát',
+  'Tái khám',
+  'Đau đầu, chóng mặt',
+  'Huyết áp cao',
+  'Đau ngực, khó thở',
+  'Đường huyết cao',
 ]
 
 type Step = 1 | 2 | 3 | 4
@@ -50,7 +49,6 @@ const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'UNKNOWN')
  * at most two upcoming.
  */
 export function BookAppointmentScreen() {
-  const { t } = useI18n()
   const { user } = useAuth()
   const navigation = useNavigation<NavigationProp<AppointmentRoutes>>()
   const route = useRoute<RouteProp<AppointmentRoutes, 'BookAppointment'>>()
@@ -138,7 +136,7 @@ export function BookAppointmentScreen() {
   if (!people.selected) {
     return (
       <View style={styles.padded}>
-        <Text style={styles.muted}>{t('appointment.noPatient')}</Text>
+        <Text style={styles.muted}>Chưa có người thân nào được liên kết. Hãy gửi yêu cầu liên kết trước khi đặt lịch.</Text>
       </View>
     )
   }
@@ -222,8 +220,8 @@ export function BookAppointmentScreen() {
     setStep((s) => (s + 1) as Step)
   }
 
-  const addChip = (key: MessageKey) => {
-    const text = t(key)
+  const addChip = (key: string) => {
+    const text = key
     if (reason.includes(text)) return
     const joined = reason.trim() ? `${reason.trim()}, ${text}` : text
     setReason(joined.slice(0, REASON_MAX))
@@ -235,7 +233,7 @@ export function BookAppointmentScreen() {
         <Steps current={step} />
 
         {step === 1 && (
-          <Card title={t('booking.step1Title')}>
+          <Card title="Ai sẽ đi khám?">
             <View style={styles.list}>
               {people.patients.map((p) => (
                 <PatientOption
@@ -251,18 +249,18 @@ export function BookAppointmentScreen() {
                 />
               ))}
             </View>
-            {atLimit && <Text style={styles.warn}>{t('booking.limitReached')}</Text>}
+            {atLimit && <Text style={styles.warn}>Người này đã có đủ 2 lịch khám sắp tới. Hãy khám xong hoặc hủy bớt một lịch rồi đặt tiếp.</Text>}
           </Card>
         )}
 
         {step === 2 && (
           <>
-            <Card title={t('booking.step2Title')}>
+            <Card title="Bạn muốn đặt theo cách nào?">
               <View style={styles.list}>
                 <MethodOption
                   icon="medkit-outline"
-                  title={t('booking.bySpecialty')}
-                  hint={t('booking.bySpecialtyHint')}
+                  title="Theo chuyên khoa"
+                  hint="Chọn chuyên khoa, hệ thống gợi ý bác sĩ có lịch trống sớm nhất"
                   active={method === 'specialty'}
                   onPress={() => {
                     setMethod('specialty')
@@ -271,8 +269,8 @@ export function BookAppointmentScreen() {
                 />
                 <MethodOption
                   icon="person-outline"
-                  title={t('booking.byDoctor')}
-                  hint={t('booking.byDoctorHint')}
+                  title="Theo bác sĩ"
+                  hint="Chọn trực tiếp bác sĩ bạn muốn khám"
                   active={method === 'doctor'}
                   onPress={() => {
                     setMethod('doctor')
@@ -283,9 +281,9 @@ export function BookAppointmentScreen() {
             </Card>
 
             {method === 'specialty' && (
-              <Card title={t('booking.specialty')}>
+              <Card title="Chuyên khoa">
                 {!specialtyList ? (
-                  <Text style={styles.muted}>{t('common.loading')}</Text>
+                  <Text style={styles.muted}>Đang tải...</Text>
                 ) : specialtyList.error ? (
                   <ErrorBox code={specialtyList.error} onRetry={() => setAttempt((n) => n + 1)} />
                 ) : (
@@ -307,13 +305,13 @@ export function BookAppointmentScreen() {
             )}
 
             {doctorsKey && (
-              <Card title={method === 'specialty' ? t('booking.doctorsSoonest') : t('booking.doctor')}>
+              <Card title={method === 'specialty' ? 'Bác sĩ có lịch trống sớm nhất' : 'Bác sĩ'}>
                 {!doctorList ? (
-                  <Text style={styles.muted}>{t('common.loading')}</Text>
+                  <Text style={styles.muted}>Đang tải...</Text>
                 ) : doctorList.error ? (
                   <ErrorBox code={doctorList.error} onRetry={() => setAttempt((n) => n + 1)} />
                 ) : doctorList.data.length === 0 ? (
-                  <Text style={styles.muted}>{t('booking.noDoctors')}</Text>
+                  <Text style={styles.muted}>Hiện chưa có bác sĩ nào</Text>
                 ) : (
                   <View style={styles.list}>
                     <View style={styles.search}>
@@ -321,25 +319,25 @@ export function BookAppointmentScreen() {
                       <TextInput
                         value={doctorQuery}
                         onChangeText={setDoctorQuery}
-                        placeholder={t('booking.searchDoctor')}
+                        placeholder="Tìm theo tên bác sĩ"
                         placeholderTextColor={colors.disabledText}
                         autoCorrect={false}
                         style={styles.searchInput}
-                        accessibilityLabel={t('booking.searchDoctor')}
+                        accessibilityLabel="Tìm theo tên bác sĩ"
                       />
                       {doctorQuery !== '' && (
                         <Pressable
                           onPress={() => setDoctorQuery('')}
                           hitSlop={8}
                           accessibilityRole="button"
-                          accessibilityLabel={t('booking.searchClear')}
+                          accessibilityLabel="Xóa tìm kiếm"
                         >
                           <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                         </Pressable>
                       )}
                     </View>
                     {shownDoctors.length === 0 && (
-                      <Text style={styles.muted}>{t('booking.noDoctorMatch')}</Text>
+                      <Text style={styles.muted}>Không có bác sĩ nào khớp với tên đã nhập</Text>
                     )}
                     {shownDoctors.map((d) => (
                       <DoctorOption
@@ -361,24 +359,24 @@ export function BookAppointmentScreen() {
 
         {step === 3 && doctor && (
           <Card>
-            <Text style={styles.cardTitle}>{t('booking.step3Title')}</Text>
+            <Text style={styles.cardTitle}>Chọn ngày và giờ khám</Text>
             <View style={styles.place}>
               <Ionicons name="location-outline" size={16} color={colors.primary} />
               <Text style={styles.placeText}>
-                {t('appointment.room')} {doctor.room} · BS. {doctor.fullName}
+                Phòng {doctor.room} · BS. {doctor.fullName}
               </Text>
             </View>
             {!slotList ? (
-              <Text style={styles.muted}>{t('common.loading')}</Text>
+              <Text style={styles.muted}>Đang tải...</Text>
             ) : slotList.error ? (
               <ErrorBox code={slotList.error} onRetry={() => setAttempt((n) => n + 1)} />
             ) : openDays.length === 0 ? (
-              <Text style={styles.muted}>{t('booking.noOpenDays')}</Text>
+              <Text style={styles.muted}>Bác sĩ chưa có ngày trống phù hợp trong 14 ngày tới (mỗi người chỉ đặt 1 lịch mỗi ngày).</Text>
             ) : (
               <>
                 <Text style={styles.subTitle}>
-                  {t('booking.date')}
-                  {chosenDay ? ` · ${t('booking.month')} ${monthOf(chosenDay.date)}/${chosenDay.date.slice(0, 4)}` : ''}
+                  Ngày khám
+                  {chosenDay ? ` · Tháng ${monthOf(chosenDay.date)}/${chosenDay.date.slice(0, 4)}` : ''}
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayStrip}>
                   {openDays.map((d) => {
@@ -395,7 +393,7 @@ export function BookAppointmentScreen() {
                         style={[styles.day, active && styles.dayActive]}
                       >
                         <Text style={[styles.dayWeek, active && styles.textOnPrimary]}>
-                          {t(`weekday.short.${isoWeekday(d.date)}`)}
+                          {weekdayShort(isoWeekday(d.date))}
                         </Text>
                         <Text style={[styles.dayNumber, active && styles.textOnPrimary]}>{dayOfMonth(d.date)}</Text>
                       </Pressable>
@@ -403,7 +401,7 @@ export function BookAppointmentScreen() {
                   })}
                 </ScrollView>
                 <SlotGroup
-                  title={t('booking.morning')}
+                  title="Buổi sáng"
                   icon="sunny-outline"
                   slots={daySlots.filter((s) => Number(timePart(s.start).slice(0, 2)) < 12)}
                   chosen={chosenStart}
@@ -413,7 +411,7 @@ export function BookAppointmentScreen() {
                   }}
                 />
                 <SlotGroup
-                  title={t('booking.afternoon')}
+                  title="Buổi chiều"
                   icon="partly-sunny-outline"
                   slots={daySlots.filter((s) => Number(timePart(s.start).slice(0, 2)) >= 12)}
                   chosen={chosenStart}
@@ -422,29 +420,29 @@ export function BookAppointmentScreen() {
                     setSubmitError(null)
                   }}
                 />
-                <Text style={styles.note}>{t('booking.slotsNote')}</Text>
+                <Text style={styles.note}>Khung giờ gạch ngang đã có người đặt. Lịch làm việc của bác sĩ do trung tâm nhập.</Text>
               </>
             )}
           </Card>
         )}
 
         {step === 4 && (
-          <Card title={t('booking.step4Title')}>
-            <Text style={styles.muted}>{t('booking.reasonHint')}</Text>
+          <Card title="Lý do khám / triệu chứng">
+            <Text style={styles.muted}>Không bắt buộc. Chọn nhanh hoặc ghi thêm để bác sĩ chuẩn bị tốt hơn.</Text>
             <View style={[styles.chips, styles.chipsSpaced]}>
               {REASON_CHIPS.map((key) => (
-                <Chip key={key} label={t(key)} active={reason.includes(t(key))} onPress={() => addChip(key)} />
+                <Chip key={key} label={key} active={reason.includes(key)} onPress={() => addChip(key)} />
               ))}
             </View>
             <TextInput
               value={reason}
               onChangeText={(text) => setReason(text.slice(0, REASON_MAX))}
-              placeholder={t('booking.reasonPlaceholder')}
+              placeholder="Mô tả triệu chứng, tình trạng sức khỏe hoặc lý do cần khám..."
               placeholderTextColor={colors.disabledText}
               multiline
               maxLength={REASON_MAX}
               style={styles.reasonInput}
-              accessibilityLabel={t('booking.step4Title')}
+              accessibilityLabel="Lý do khám / triệu chứng"
             />
             <Text style={styles.counter}>
               {reason.length}/{REASON_MAX}
@@ -452,16 +450,16 @@ export function BookAppointmentScreen() {
           </Card>
         )}
 
-        <Card title={t('booking.summary')}>
-          <SummaryRow label={t('booking.patient')} value={patient.fullName} />
-          {method === 'specialty' && specialty && <SummaryRow label={t('booking.specialty')} value={specialty} />}
-          <SummaryRow label={t('booking.doctor')} value={doctor ? `BS. ${doctor.fullName}` : '—'} />
-          <SummaryRow label={t('appointment.room')} value={doctor?.room ?? '—'} />
+        <Card title="Tóm tắt lịch hẹn">
+          <SummaryRow label="Người khám" value={patient.fullName} />
+          {method === 'specialty' && specialty && <SummaryRow label="Chuyên khoa" value={specialty} />}
+          <SummaryRow label="Bác sĩ" value={doctor ? `BS. ${doctor.fullName}` : '—'} />
+          <SummaryRow label="Phòng" value={doctor?.room ?? '—'} />
           <SummaryRow
-            label={t('booking.time')}
+            label="Thời gian"
             value={
               chosenStart
-                ? `${t(`weekday.long.${isoWeekday(datePart(chosenStart))}`)}, ${dayMonth(datePart(chosenStart))} · ${timePart(chosenStart)}`
+                ? `${weekdayLong(isoWeekday(datePart(chosenStart)))}, ${dayMonth(datePart(chosenStart))} · ${timePart(chosenStart)}`
                 : '—'
             }
           />
@@ -480,7 +478,7 @@ export function BookAppointmentScreen() {
             disabled={submitting}
           >
             <Ionicons name="chevron-back" size={18} color={colors.primary} />
-            <Text style={styles.backText}>{t('booking.back')}</Text>
+            <Text style={styles.backText}>Quay lại</Text>
           </Pressable>
         )}
         <PrimaryButton
@@ -488,11 +486,11 @@ export function BookAppointmentScreen() {
           label={
             step === 4
               ? submitting
-                ? t('booking.submitting')
-                : t('booking.confirm')
+                ? 'Đang đặt lịch...'
+                : 'Xác nhận đặt lịch'
               : canNext
-                ? t('booking.next')
-                : t(step === 1 ? 'booking.limitShort' : step === 2 ? 'booking.chooseDoctor' : 'booking.chooseSlot')
+                ? 'Tiếp theo'
+                : (step === 1 ? 'Đã đủ 2 lịch sắp tới' : step === 2 ? 'Hãy chọn bác sĩ' : 'Hãy chọn khung giờ')
           }
           onPress={next}
           disabled={!canNext}
@@ -514,7 +512,6 @@ function PatientOption({
   active: boolean
   onPress: () => void
 }) {
-  const { t } = useI18n()
   return (
     <Pressable
       accessibilityRole="radio"
@@ -526,10 +523,10 @@ function PatientOption({
       <View style={styles.flex}>
         <View style={styles.nameRow}>
           <Text style={styles.optionTitle}>{patient.fullName}</Text>
-          <Text style={styles.badge}>{self ? t('booking.self') : t('booking.relative')}</Text>
+          <Text style={styles.badge}>{self ? 'Bản thân' : 'Người thân'}</Text>
         </View>
         <Text style={styles.muted}>
-          {t('booking.upcomingCount')} {patient.upcomingCount}/{patient.maxUpcoming}
+          Lịch sắp tới: {patient.upcomingCount}/{patient.maxUpcoming}
         </Text>
       </View>
       <Ionicons
@@ -578,7 +575,6 @@ function MethodOption({
 }
 
 function DoctorOption({ doctor, active, onPress }: { doctor: BookingDoctor; active: boolean; onPress: () => void }) {
-  const { t } = useI18n()
   const next = doctor.nextFreeSlot
   return (
     <Pressable
@@ -591,12 +587,12 @@ function DoctorOption({ doctor, active, onPress }: { doctor: BookingDoctor; acti
       <View style={styles.flex}>
         <Text style={styles.optionTitle}>BS. {doctor.fullName}</Text>
         <Text style={styles.muted}>
-          {doctor.specialty} · {t('appointment.room')} {doctor.room}
+          {doctor.specialty} · Phòng {doctor.room}
         </Text>
         <Text style={next ? styles.soonest : styles.muted}>
           {next
-            ? `${t('booking.soonest')} ${t(`weekday.short.${isoWeekday(datePart(next))}`)}, ${dayMonth(datePart(next))} · ${timePart(next)}`
-            : t('booking.noFreeSlot')}
+            ? `Trống sớm nhất: ${weekdayShort(isoWeekday(datePart(next)))}, ${dayMonth(datePart(next))} · ${timePart(next)}`
+            : 'Chưa có lịch trống trong 14 ngày tới'}
         </Text>
       </View>
       <Ionicons
@@ -675,17 +671,16 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 
 /** "Important notes" box: what to bring, when to arrive, the cancellation and booking rules. */
 function Notes() {
-  const { t } = useI18n()
-  const lines: MessageKey[] = ['booking.note.arrive', 'booking.note.bring', 'booking.note.cancel', 'booking.note.limit']
+  const lines: string[] = ['Có mặt trước giờ hẹn 15 phút để làm thủ tục và đo chỉ số ban đầu.', 'Mang CCCD hoặc định danh điện tử, kết quả xét nghiệm và đơn thuốc gần đây (nếu có).', 'Nếu bận, hãy hủy lịch trước giờ hẹn ít nhất 2 giờ.', 'Đặt được trong hôm nay nếu giờ khám còn cách bây giờ ít nhất 1 tiếng. Mỗi người tối đa 1 lịch mỗi ngày và 2 lịch sắp tới.']
   return (
     <View style={styles.notes}>
       <View style={styles.groupTitle}>
         <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
-        <Text style={styles.notesTitle}>{t('booking.note.title')}</Text>
+        <Text style={styles.notesTitle}>Lưu ý quan trọng</Text>
       </View>
       {lines.map((key) => (
         <Text key={key} style={styles.noteLine}>
-          • {t(key)}
+          • {key}
         </Text>
       ))}
     </View>
@@ -702,35 +697,33 @@ function Success({
   patientName: string | null
   onDone: () => void
 }) {
-  const { t } = useI18n()
   const date = datePart(appointment.start)
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.successHead}>
         <Ionicons name="checkmark-circle" size={56} color={colors.success} />
-        <Text style={styles.successTitle}>{t('booking.success')}</Text>
-        <Text style={styles.muted}>{t('booking.successHint')}</Text>
+        <Text style={styles.successTitle}>Đặt lịch khám thành công</Text>
+        <Text style={styles.muted}>Lịch đã được xác nhận. Bác sĩ sẽ thấy lịch này và lý do khám.</Text>
       </View>
       <Card>
-        {patientName && <SummaryRow label={t('booking.patient')} value={patientName} />}
-        <SummaryRow label={t('booking.doctor')} value={`BS. ${appointment.doctorName}`} />
-        <SummaryRow label={t('appointment.room')} value={appointment.room} />
+        {patientName && <SummaryRow label="Người khám" value={patientName} />}
+        <SummaryRow label="Bác sĩ" value={`BS. ${appointment.doctorName}`} />
+        <SummaryRow label="Phòng" value={appointment.room} />
         <SummaryRow
-          label={t('booking.time')}
-          value={`${t(`weekday.long.${isoWeekday(date)}`)}, ${dayMonth(date)} · ${timePart(appointment.start)}`}
+          label="Thời gian"
+          value={`${weekdayLong(isoWeekday(date))}, ${dayMonth(date)} · ${timePart(appointment.start)}`}
         />
-        {appointment.reason && <SummaryRow label={t('booking.reasonLabel')} value={appointment.reason} />}
+        {appointment.reason && <SummaryRow label="Lý do khám" value={appointment.reason} />}
       </Card>
       <Notes />
-      <PrimaryButton label={t('booking.done')} onPress={onDone} />
+      <PrimaryButton label="Về lịch khám" onPress={onDone} />
     </ScrollView>
   )
 }
 
 /** Progress bar: 1 Who · 2 How · 3 Time · 4 Confirm. */
 function Steps({ current }: { current: Step }) {
-  const { t } = useI18n()
-  const labels = [t('booking.stepPatient'), t('booking.stepMethod'), t('booking.stepTime'), t('booking.stepConfirm')]
+  const labels = ['Người khám', 'Cách đặt', 'Ngày giờ', 'Xác nhận']
   return (
     <View style={styles.steps}>
       {labels.map((label, index) => {

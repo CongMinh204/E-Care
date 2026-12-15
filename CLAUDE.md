@@ -50,7 +50,7 @@ E-Care (Elderly Care Center) is a web + mobile platform attached to a **medical 
 
 Layout: `05_Development/backend`, `05_Development/web` (Vite), `05_Development/mobile` (Expo), later `05_Development/simulator`.
 - `web/src/`: `app` (router, layouts, role guards), `api`, `components`, `css` (every `.css` file), `i18n` (only `errors.ts`: API error messages, and `labels.ts`: Vietnamese labels of API codes), `types`, `guest` (guest home, login, reset password), `common` (profile, notifications), `doctor`, `staff`, `admin`.
-- `mobile/src/`: `navigation` (one navigator per role), `api`, `components` (styles stay in `StyleSheet` and `components/theme.ts`), `i18n`, `types`, `auth` (login, reset password, choose account type, register elderly / family), `common`, `elderly`, `family`, `nurse`, `caregiver`.
+- `mobile/src/`: `navigation` (one navigator per role), `api`, `components` (styles stay in `StyleSheet` and `components/theme.ts`), `i18n` (only `errors.ts`: API error messages, and `labels.ts`: Vietnamese labels of API codes), `types`, `auth` (login, reset password, choose account type, register elderly / family), `common`, `elderly`, `family`, `nurse`, `caregiver`.
 - `api/` in both apps: `client.ts` (and `tokenStorage.ts` on mobile) at the root; one folder per actor holding the calls that actor makes (`api/doctor` for `/api/v1/doctor/**`, `api/staff` for `/api/v1/staff/**`, later `api/admin`, `api/elderly`, `api/family`, `api/nurse`, `api/caregiver`); `api/common` for calls shared by several roles (login, notifications, catalogs, mobile appointment booking used by Elderly and Family).
 - Screen folders follow the mock-up file prefixes: `Web_`/`Guest_` → web `guest`/`common`; `DR_` doctor, `ST_` staff, `AD_` admin; `Chung_`/`DK_` → mobile `common`/`auth`; `ND_` elderly, `NN_` family, `NS_` nurse, `CG_` caregiver.
 - Back-end address comes from `VITE_API_URL` (web) and `EXPO_PUBLIC_API_URL` (mobile); see each `.env.example`.
@@ -72,7 +72,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - **Web:** React + TypeScript, created with **Vite**. **Mobile:** React Native, created with **Expo**. Web and mobile only call the REST API. No shared code for now: each app keeps its own API client and types; add `05_Development/shared` later only if duplication grows.
 - **Device Simulator:** a separate tool in `05_Development/simulator` (not part of web or mobile, not a user screen). It simulates the watch and sends heart rate, SpO2, blood pressure, temperature, fall and SOS events to the back-end REST API. Not created yet.
 - **Registration:** only on mobile (Elderly and Family Member self-register). The web has no registration form; the guest home page only introduces the center and has Login plus a Register button that points to the mobile registration flow. Doctor, Nurse, Caregiver, Staff and Administrator accounts are created inside the system (Accounts screens).
-- Notifications are in-app. UI language: web is Vietnamese only (2026-12-15: English removed and texts are written directly in the components, no translation keys); mobile still Vietnamese and English.
+- Notifications are in-app. UI language: **Vietnamese only** on web and mobile (2026-12-15: English removed; texts are written directly in the components, no translation keys).
 
 ## 5. Database and migrations (important)
 

@@ -26,7 +26,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 
 function pad2(n: number) {
   return String(n).padStart(2, '0')
@@ -73,7 +73,6 @@ function buildContactList(detail: CaregiverTaskDetail): ContactPerson[] {
 /** CG_ThucHienCongViec — Caregiver task execution with two-way check-in/out confirmation (UC-32, UC-33). */
 export function CaregiverTaskDetailScreen({ route }: any) {
   const taskId: number = route.params.taskId
-  const { t } = useI18n()
 
   const [detail, setDetail] = useState<CaregiverTaskDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -139,7 +138,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
         text: 'Check-in thành công! Hệ thống đã tự động thông báo cho Người cao tuổi & gia đình.',
       })
     } catch (e) {
-      setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
+      setFeedback({ ok: false, text: e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại' })
     } finally {
       setBusy(false)
     }
@@ -157,7 +156,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
       syncForm(updated, false)
       setFeedback({ ok: true, text: 'Đã lưu kết quả thực hiện.' })
     } catch (e) {
-      setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
+      setFeedback({ ok: false, text: e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại' })
     } finally {
       setBusy(false)
     }
@@ -179,7 +178,7 @@ export function CaregiverTaskDetailScreen({ route }: any) {
         'Đã Check-out thành công và gửi báo cáo kết quả đến Người cao tuổi & gia đình.',
       )
     } catch (e) {
-      setFeedback({ ok: false, text: e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN') })
+      setFeedback({ ok: false, text: e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại' })
     } finally {
       setBusy(false)
     }

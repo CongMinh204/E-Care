@@ -1,3 +1,4 @@
+import { GENDER_LABEL, ROLE_BADGE, roleSubText } from '../i18n/labels'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { useCallback, useState } from 'react'
@@ -11,8 +12,6 @@ import { ErrorBox } from '../components/ErrorBox'
 import { LoadingView } from '../components/LoadingView'
 import { ageFrom } from '../components/dates'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { Profile } from '../types/profile'
 import { LogoutDialog } from './LogoutDialog'
 
@@ -24,7 +23,6 @@ export const showDate = (iso: string) => iso.split('-').reverse().join('/')
  * a family member and a caregiver, with the logout button (Chung_DangXuat).
  */
 export function ProfileScreen() {
-  const { t, language, setLanguage } = useI18n()
   const { logout } = useAuth()
   const navigation = useNavigation<any>()
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -62,9 +60,9 @@ export function ProfileScreen() {
   const isElderly = role === 'ELDERLY'
   const isFamily = role === 'FAMILY_MEMBER'
   const linked = personal?.linkedCount ?? 0
-  const badge = t(`profile.badge.${role}` as MessageKey)
-  const sub = t(`profile.sub.${role}` as MessageKey).replace('{n}', String(linked))
-  const notUpdated = t('profile.notUpdated')
+  const badge = ROLE_BADGE[role]
+  const sub = roleSubText(role, linked)
+  const notUpdated = 'Chưa cập nhật'
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -79,50 +77,44 @@ export function ProfileScreen() {
 
       <Card>
         <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>{t('profile.info')}</Text>
+          <Text style={styles.cardTitle}>THÔNG TIN CÁ NHÂN</Text>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile')} hitSlop={8}>
-            <Text style={styles.edit}>{t('profile.edit')}</Text>
+            <Text style={styles.edit}>Sửa</Text>
           </Pressable>
         </View>
-        <Info label={t('profile.fullName')} value={user.fullName} />
-        <Info label={t('profile.phone')} value={user.phone} />
-        {(isElderly || isFamily) && <Info label={t('profile.cccd')} value={user.cccd} />}
+        <Info label="Họ và tên" value={user.fullName} />
+        <Info label="Số điện thoại (dùng để đăng nhập)" value={user.phone} />
+        {(isElderly || isFamily) && <Info label="CCCD" value={user.cccd} />}
         {isElderly && personal?.dateOfBirth && (
           <Info
-            label={t('profile.dob')}
-            value={`${showDate(personal.dateOfBirth)} · ${t('profile.yearsOld').replace('{n}', String(ageFrom(personal.dateOfBirth)))}`}
+            label="Ngày sinh"
+            value={`${showDate(personal.dateOfBirth)} · ${`${String(ageFrom(personal.dateOfBirth))} tuổi`}`}
           />
         )}
         {isElderly && (
           <Info
-            label={t('profile.gender')}
-            value={personal?.gender ? t(`register.gender.${personal.gender}` as MessageKey) : notUpdated}
+            label="Giới tính"
+            value={personal?.gender ? GENDER_LABEL[personal.gender] : notUpdated}
           />
         )}
-        {(isElderly || isFamily) && <Info label={t('profile.address')} value={personal?.address || notUpdated} />}
+        {(isElderly || isFamily) && <Info label="Địa chỉ" value={personal?.address || notUpdated} />}
         <Info
-          label={isElderly ? t('profile.email') : t('profile.emailRecovery')}
+          label={isElderly ? 'Email' : 'Email (nhận mã khôi phục mật khẩu)'}
           value={user.email || notUpdated}
         />
-        {role === 'CAREGIVER' && <Info label={t('profile.role')} value={t('profile.roleCaregiver')} />}
+        {role === 'CAREGIVER' && <Info label="Vai trò" value="Người chăm sóc · do trung tâm cấp" />}
       </Card>
 
       <Card style={styles.menu}>
         {(isElderly || isFamily) && (
           <MenuRow
             icon="people-outline"
-            label={t('profile.linked')}
-            value={t('profile.linkedCount').replace('{n}', String(linked))}
+            label="Người thân liên kết"
+            value={`${String(linked)} người đã liên kết`}
             onPress={() => navigation.navigate('FamilyLinks')}
           />
         )}
-        <MenuRow
-          icon="language-outline"
-          label={t('profile.language')}
-          value={t('profile.languageName')}
-          onPress={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
-        />
-        <MenuRow icon="log-out-outline" label={t('logout.confirm')} danger onPress={() => setConfirmLogout(true)} />
+        <MenuRow icon="log-out-outline" label="Đăng xuất" danger onPress={() => setConfirmLogout(true)} />
       </Card>
 
       <LogoutDialog

@@ -25,7 +25,7 @@ import { PatientSwitcher } from '../components/PatientSwitcher'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { useBookablePatients } from '../components/useBookablePatients'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 
 const QUICK_START_SLOTS = [
   { label: '08:00', minutes: 8 * 60 },
@@ -141,7 +141,6 @@ function defaultSchedule(): { dayIndex: number; startMinutes: number } {
 /** ND_DatDichVu (Elderly) & NN_DatDichVu (Family Member) — UC-28 (multi-service + hourly pricing). */
 export function RequestCareTaskScreen({ navigation, route }: any) {
   const { user } = useAuth()
-  const { t } = useI18n()
   const isFamily = user?.role === 'FAMILY_MEMBER'
 
   const preselectedIds: number[] | undefined = route?.params?.serviceIds
@@ -388,7 +387,7 @@ export function RequestCareTaskScreen({ navigation, route }: any) {
           setErrorBanner('Hiện chưa có nhân viên chăm sóc nào đang hoạt động trong hệ thống.')
         }
       } else {
-        setErrorBanner(e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+        setErrorBanner(e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại')
       }
     } finally {
       setSubmitting(false)

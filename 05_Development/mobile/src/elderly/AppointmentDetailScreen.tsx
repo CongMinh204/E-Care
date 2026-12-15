@@ -1,3 +1,4 @@
+import { APPOINTMENT_STATUS_LABEL, weekdayLong } from '../i18n/labels'
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import { useLayoutEffect, useState, type ComponentProps } from "react";
@@ -7,7 +8,7 @@ import { ApiError } from "../api/client";
 import { Card } from "../components/Card";
 import { datePart, dayMonth, isoWeekday, nowLocal, timePart } from "../components/dates";
 import { colors, radius } from "../components/theme";
-import { errorKey, useI18n } from "../i18n/context";
+import { errorKey } from "../i18n/errors"
 import type { AppointmentRoutes } from "../navigation/routes";
 import type { Appointment } from "../types/appointment";
 import { VisitResultView } from "./VisitResultView";
@@ -26,7 +27,6 @@ function notify(title: string, message?: string) {
  * the visit (with cancelling), the result of a completed visit, or why it did not take place.
  */
 export function AppointmentDetailScreen() {
-  const { t } = useI18n();
   const navigation = useNavigation();
   const { params } = useRoute<RouteProp<AppointmentRoutes, "AppointmentDetail">>();
   const a = params.appointment;
@@ -35,8 +35,8 @@ export function AppointmentDetailScreen() {
 
   // A completed visit is shown as the health record.
   useLayoutEffect(() => {
-    navigation.setOptions({ title: completed ? t("record.title") : t("appointment.detailTitle") });
-  }, [navigation, completed, t]);
+    navigation.setOptions({ title: completed ? 'Hồ sơ sức khỏe' : 'Chi tiết lịch khám' });
+  }, [navigation, completed]);
 
   const date = datePart(a.start);
   const upcoming = a.status === "Booked" && a.end >= nowLocal();
@@ -49,11 +49,11 @@ export function AppointmentDetailScreen() {
     setCancelling(true);
     cancelAppointment(a.appointmentId)
       .then(() => {
-        notify(t("appointment.cancelDone"));
+        notify('Đã hủy lịch khám');
         navigation.goBack();
       })
       .catch((e: unknown) =>
-        notify(t("appointment.cancelFailed"), t(errorKey(e instanceof ApiError ? e.code : "UNKNOWN"))),
+        notify('Chưa hủy được', errorKey(e instanceof ApiError ? e.code : "UNKNOWN")),
       )
       .finally(() => setCancelling(false));
   };
@@ -61,12 +61,12 @@ export function AppointmentDetailScreen() {
   /** Asks first. Alert.alert with buttons does nothing on the web build, so the browser's confirm is used there. */
   const askCancel = () => {
     if (Platform.OS === "web") {
-      if (window.confirm(`${t("appointment.cancelTitle")}\n${t("appointment.cancelText")}`)) doCancel();
+      if (window.confirm(`Hủy lịch khám này?\nKhung giờ sẽ được mở lại cho người khác và bác sĩ sẽ nhận thông báo. Không thể hoàn tác.`)) doCancel();
       return;
     }
-    Alert.alert(t("appointment.cancelTitle"), t("appointment.cancelText"), [
-      { text: t("appointment.cancelKeep"), style: "cancel" },
-      { text: t("appointment.cancelConfirm"), style: "destructive", onPress: doCancel },
+    Alert.alert('Hủy lịch khám này?', 'Khung giờ sẽ được mở lại cho người khác và bác sĩ sẽ nhận thông báo. Không thể hoàn tác.', [
+      { text: 'Không', style: "cancel" },
+      { text: 'Hủy lịch', style: "destructive", onPress: doCancel },
     ]);
   };
 
@@ -112,7 +112,7 @@ export function AppointmentDetailScreen() {
           <View style={styles.timeChip}>
             <Ionicons name="calendar-outline" size={16} color={colors.primary} />
             <Text style={styles.timeText}>
-              {t(`weekday.long.${isoWeekday(date)}`)}, {dayMonth(date)}/{date.slice(0, 4)}
+              {weekdayLong(isoWeekday(date))}, {dayMonth(date)}/{date.slice(0, 4)}
             </Text>
           </View>
         </View>
@@ -120,26 +120,26 @@ export function AppointmentDetailScreen() {
 
       {checkedIn && a.queueNumber !== null && (
         <View style={styles.queue}>
-          <Text style={styles.queueLabel}>{t("appointment.queueNumber")}</Text>
+          <Text style={styles.queueLabel}>Số thứ tự của bạn</Text>
           <Text style={styles.queueNumber}>{a.queueNumber}</Text>
           <Text style={styles.queueHint}>
-            {t("appointment.checkedInAt").replace("{time}", timePart(a.checkInTime ?? ""))}
+            {`Đã check-in lúc ${timePart(a.checkInTime ?? "")}. Vui lòng chờ gọi tên trước phòng khám.`}
           </Text>
         </View>
       )}
 
       <Card>
-        <InfoLine icon="medkit-outline" label={t("appointment.doctor")} value={`BS. ${a.doctorName}`} />
-        <InfoLine icon="pulse-outline" label={t("appointment.specialty")} value={a.specialty} />
-        <InfoLine icon="business-outline" label={t("appointment.room")} value={a.room} />
-        {a.reason && <InfoLine icon="chatbubble-ellipses-outline" label={t("booking.reasonLabel")} value={a.reason} />}
+        <InfoLine icon="medkit-outline" label="Bác sĩ" value={`BS. ${a.doctorName}`} />
+        <InfoLine icon="pulse-outline" label="Chuyên khoa" value={a.specialty} />
+        <InfoLine icon="business-outline" label="Phòng" value={a.room} />
+        {a.reason && <InfoLine icon="chatbubble-ellipses-outline" label="Lý do khám" value={a.reason} />}
       </Card>
 
       {upcoming && !checkedIn && (
         <>
           <View style={styles.notice}>
             <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
-            <Text style={styles.noticeText}>{t("appointment.arriveNote")}</Text>
+            <Text style={styles.noticeText}>Vui lòng đến trước giờ hẹn 15–30 phút và mang giấy tờ tùy thân để nhân viên đối chiếu khi check-in. Bạn được gọi khám theo giờ hẹn: đến quá sớm vẫn check-in được nhưng sẽ chờ sau những người có lịch sớm hơn.</Text>
           </View>
           {canCancel ? (
             <Pressable
@@ -149,26 +149,25 @@ export function AppointmentDetailScreen() {
               style={[styles.cancelButton, cancelling && styles.cancelBusy]}
             >
               <Text style={styles.cancelText}>
-                {cancelling ? t("common.loading") : t("appointment.cancel")}
+                {cancelling ? 'Đang tải...' : 'Hủy lịch'}
               </Text>
             </Pressable>
           ) : (
-            <Text style={styles.muted}>{t("appointment.cancelLate")}</Text>
+            <Text style={styles.muted}>Chỉ hủy được lịch trước giờ khám ít nhất 2 tiếng.</Text>
           )}
         </>
       )}
 
       {a.status === "Booked" && !upcoming && !checkedIn && (
-        <Text style={styles.muted}>{t("appointment.pendingResult")}</Text>
+        <Text style={styles.muted}>Đã qua giờ hẹn, kết quả khám sẽ hiện ở đây khi bác sĩ hoàn tất.</Text>
       )}
-      {a.status === "Cancelled" && <Text style={styles.muted}>{t("appointment.cancelledNote")}</Text>}
-      {a.status === "NoShow" && <Text style={styles.muted}>{t("appointment.noShowNote")}</Text>}
+      {a.status === "Cancelled" && <Text style={styles.muted}>Lịch khám này đã hủy.</Text>}
+      {a.status === "NoShow" && <Text style={styles.muted}>Lịch khám này được ghi nhận là không đến khám.</Text>}
     </ScrollView>
   );
 }
 
 function StatusBadge({ appointment, waiting }: { appointment: Appointment; waiting: boolean }) {
-  const { t } = useI18n();
   const done = appointment.status === "Completed";
   const off = appointment.status === "Cancelled" || appointment.status === "NoShow";
   const pending = appointment.status === "Booked" && appointment.end < nowLocal();
@@ -176,10 +175,10 @@ function StatusBadge({ appointment, waiting }: { appointment: Appointment; waiti
     <View style={[styles.badge, done && styles.badgeDone, off && styles.badgeOff]}>
       <Text style={[styles.badgeText, done && styles.badgeTextDone, off && styles.badgeTextOff]}>
         {waiting
-          ? t("appointment.status.Waiting")
+          ? 'Đang chờ khám'
           : pending
-            ? t("appointment.status.Pending")
-            : t(`appointment.status.${appointment.status}`)}
+            ? 'Chờ kết quả'
+            : APPOINTMENT_STATUS_LABEL[appointment.status]}
       </Text>
     </View>
   );

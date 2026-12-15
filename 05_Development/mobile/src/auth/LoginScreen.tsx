@@ -17,13 +17,11 @@ import { ApiError } from '../api/client'
 import { ErrorBox } from '../components/ErrorBox'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
 import type { GuestRoutes } from '../navigation/routes'
 import { useAuth } from './auth-context'
 
 /** UC-01 Login (mock-up Chung_DangNhap). After login the navigator shows the screens of the user's role. */
 export function LoginScreen() {
-  const { t } = useI18n()
   const { login } = useAuth()
   const navigation = useNavigation<NativeStackNavigationProp<GuestRoutes>>()
   const params = useRoute<RouteProp<GuestRoutes, 'Login'>>().params
@@ -59,21 +57,21 @@ export function LoginScreen() {
             <View style={styles.logo}>
               <Ionicons name="heart-outline" size={34} color={colors.primary} />
             </View>
-            <Text style={styles.appName}>{t('app.name')}</Text>
-            <Text style={styles.tagline}>{t('app.tagline')}</Text>
+            <Text style={styles.appName}>E-Care</Text>
+            <Text style={styles.tagline}>Chăm sóc người cao tuổi, an tâm từ xa</Text>
           </View>
 
           <View style={styles.sheet}>
-            <Text style={styles.title}>{t('login.title')}</Text>
+            <Text style={styles.title}>Đăng nhập</Text>
 
-            <Text style={styles.label}>{t('login.identifier')}</Text>
+            <Text style={styles.label}>Email hoặc số điện thoại</Text>
             <View style={styles.inputRow}>
               <Ionicons name="person-outline" size={18} color={colors.textMuted} />
               <TextInput
                 style={styles.input}
                 value={identifier}
                 onChangeText={setIdentifier}
-                placeholder={t('login.identifierPlaceholder')}
+                placeholder="Nhập email hoặc số điện thoại"
                 placeholderTextColor={colors.disabledText}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -83,14 +81,14 @@ export function LoginScreen() {
               />
             </View>
 
-            <Text style={styles.label}>{t('login.password')}</Text>
+            <Text style={styles.label}>Mật khẩu</Text>
             <View style={styles.inputRow}>
               <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
               <TextInput
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
-                placeholder={t('login.passwordPlaceholder')}
+                placeholder="Nhập mật khẩu"
                 placeholderTextColor={colors.disabledText}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -108,21 +106,21 @@ export function LoginScreen() {
               onPress={() => navigation.navigate('ForgotPassword')}
               style={styles.forgotButton}
             >
-              <Text style={styles.forgot}>{t('login.forgot')}</Text>
+              <Text style={styles.forgot}>Quên mật khẩu?</Text>
             </Pressable>
 
-            {params?.registered && <Text style={styles.registered}>{t('register.done')}</Text>}
-            {missing && <Text style={styles.missing}>{t('login.required')}</Text>}
+            {params?.registered && <Text style={styles.registered}>Đăng ký thành công. Hãy đăng nhập bằng số điện thoại và mật khẩu vừa tạo.</Text>}
+            {missing && <Text style={styles.missing}>Vui lòng nhập email/số điện thoại và mật khẩu</Text>}
             {errorCode && <ErrorBox code={errorCode} />}
 
             <PrimaryButton
-              label={submitting ? t('login.submitting') : t('login.submit')}
+              label={submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
               onPress={submit}
               busy={submitting}
               style={styles.submit}
             />
             <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RegisterType')}>
-              <Text style={styles.register}>{t('login.register')}</Text>
+              <Text style={styles.register}>Chưa có tài khoản? Đăng ký</Text>
             </Pressable>
           </View>
         </ScrollView>

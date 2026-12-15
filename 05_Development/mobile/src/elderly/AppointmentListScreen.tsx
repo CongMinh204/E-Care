@@ -19,7 +19,6 @@ import { PatientSwitcher } from "../components/PatientSwitcher";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { colors, radius } from "../components/theme";
 import { useBookablePatients } from "../components/useBookablePatients";
-import { useI18n } from "../i18n/context";
 import type { AppointmentRoutes } from "../navigation/routes";
 import type { Appointment } from "../types/appointment";
 
@@ -37,7 +36,6 @@ type Tab = "upcoming" | "history";
  * linked patient to show.
  */
 export function AppointmentListScreen() {
-  const { t } = useI18n();
   const { user } = useAuth();
   const navigation = useNavigation<NavigationProp<AppointmentRoutes>>();
   const route = useRoute<RouteProp<AppointmentRoutes, "Appointments">>();
@@ -77,7 +75,7 @@ export function AppointmentListScreen() {
   if (!people.selected) {
     return (
       <View style={styles.padded}>
-        <Text style={styles.muted}>{t("appointment.noPatient")}</Text>
+        <Text style={styles.muted}>Chưa có người thân nào được liên kết. Hãy gửi yêu cầu liên kết trước khi đặt lịch.</Text>
       </View>
     );
   }
@@ -112,13 +110,13 @@ export function AppointmentListScreen() {
 
       <View style={styles.tabs} accessibilityRole="tablist">
         <TabButton
-          label={t("appointment.tabUpcoming")}
+          label="Lịch khám"
           count={current ? upcoming.length : undefined}
           active={tab === "upcoming"}
           onPress={() => setTab("upcoming")}
         />
         <TabButton
-          label={t("appointment.tabHistory")}
+          label="Lịch sử khám"
           count={current ? history.length : undefined}
           active={tab === "history"}
           onPress={() => setTab("history")}
@@ -127,14 +125,14 @@ export function AppointmentListScreen() {
 
       <ScrollView contentContainerStyle={styles.content}>
         {!current ? (
-          <Text style={styles.muted}>{t("common.loading")}</Text>
+          <Text style={styles.muted}>Đang tải...</Text>
         ) : current.error ? (
           <ErrorBox code={current.error} onRetry={() => setAttempt((n) => n + 1)} />
         ) : shown.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="calendar-clear-outline" size={40} color={colors.disabledText} />
             <Text style={styles.muted}>
-              {t(tab === "upcoming" ? "appointment.upcomingEmpty" : "appointment.historyEmpty")}
+              {tab === "upcoming" ? 'Chưa có lịch khám sắp tới' : 'Chưa có lần khám nào'}
             </Text>
           </View>
         ) : (
@@ -142,7 +140,7 @@ export function AppointmentListScreen() {
             <Pressable
               key={a.appointmentId}
               accessibilityRole="button"
-              accessibilityHint={t("appointment.viewDetail")}
+              accessibilityHint="Xem chi tiết"
               onPress={() => openDetail(a)}
               style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
             >
@@ -151,7 +149,7 @@ export function AppointmentListScreen() {
               </View>
               <View style={styles.itemFooter}>
                 <Text style={styles.itemLink}>
-                  {t(a.status === "Completed" ? "appointment.viewResult" : "appointment.viewDetail")}
+                  {a.status === "Completed" ? 'Xem kết quả' : 'Xem chi tiết'}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.primary} />
               </View>
@@ -161,7 +159,7 @@ export function AppointmentListScreen() {
 
         {tab === "upcoming" && (
           <PrimaryButton
-            label={`+  ${t("appointment.bookNew")}`}
+            label={`+  Đặt lịch khám mới`}
             onPress={() => navigation.navigate("BookAppointment", { patientId })}
             style={styles.bookButton}
           />

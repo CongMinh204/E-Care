@@ -1,3 +1,4 @@
+import { weekdayLong } from '../i18n/labels'
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -5,7 +6,7 @@ import { ApiError } from "../api/client";
 import { openVisitResultPdf } from "../api/common/visitResult";
 import { datePart, dayMonth, isoWeekday, timePart } from "../components/dates";
 import { colors, radius } from "../components/theme";
-import { errorKey, useI18n } from "../i18n/context";
+import { errorKey } from "../i18n/errors"
 import type { Appointment, PrescribedMedicine } from "../types/appointment";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -27,7 +28,6 @@ export function VisitResultView({
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
 }) {
-  const { t } = useI18n();
   const [open, setOpen] = useState<SectionKey | null>();
   const toggle = (key: SectionKey) => setOpen((current) => (current === key ? null : key));
   const date = datePart(a.start);
@@ -43,42 +43,42 @@ export function VisitResultView({
           <View style={styles.heroBody}>
             {patientName && <Text style={styles.heroName}>{patientName.toUpperCase()}</Text>}
             <View style={styles.chip}>
-              <Text style={styles.chipText}>{t("record.outpatient")}</Text>
+              <Text style={styles.chipText}>Ngoại trú</Text>
             </View>
-            <HeroLine label={t("record.visitDate")}>
-              {t(`weekday.long.${isoWeekday(date)}`)}, {dayMonth(date)}/{date.slice(0, 4)} · {timePart(a.start)}
+            <HeroLine label="Ngày khám">
+              {weekdayLong(isoWeekday(date))}, {dayMonth(date)}/{date.slice(0, 4)} · {timePart(a.start)}
             </HeroLine>
-            <HeroLine label={t("record.doctor")}>BS. {a.doctorName}</HeroLine>
+            <HeroLine label="Bác sĩ">BS. {a.doctorName}</HeroLine>
           </View>
         </View>
 
-        <Section icon="document-attach-outline" title={t("record.files")} open={open === "files"} onPress={() => toggle("files")}>
+        <Section icon="document-attach-outline" title="File kết quả" open={open === "files"} onPress={() => toggle("files")}>
           <PdfRow appointmentId={a.appointmentId} />
         </Section>
 
-        <Section icon="medkit-outline" title={t("record.result")} open={open === "result"} onPress={() => toggle("result")}>
-          <Text style={styles.examTitle}>{t("record.examOf").replace("{specialty}", a.specialty.toUpperCase())}</Text>
-          <KeyValue label={t("record.doctor")} value={a.doctorName} />
-          <KeyValue label={t("record.room")} value={a.room} />
-          {a.reason && <KeyValue label={t("record.symptoms")} value={a.reason} />}
+        <Section icon="medkit-outline" title="Kết quả khám" open={open === "result"} onPress={() => toggle("result")}>
+          <Text style={styles.examTitle}>{`KHÁM ${a.specialty.toUpperCase()}`}</Text>
+          <KeyValue label="Bác sĩ" value={a.doctorName} />
+          <KeyValue label="Phòng khám" value={a.room} />
+          {a.reason && <KeyValue label="Lý do khám" value={a.reason} />}
           <View style={styles.conclusionHead}>
-            <Text style={styles.conclusionHeadText}>{t("record.conclusionHead")}</Text>
+            <Text style={styles.conclusionHeadText}>KẾT LUẬN</Text>
             <View style={styles.rule} />
           </View>
-          <Fact label={t("appointment.diagnosis")} value={a.diagnosis} strong />
-          <Fact label={t("appointment.findings")} value={a.findings} />
-          <Fact label={t("appointment.conclusion")} value={a.conclusion} />
-          <Fact label={t("appointment.advice")} value={a.advice} />
+          <Fact label="Chẩn đoán" value={a.diagnosis} strong />
+          <Fact label="Kết quả" value={a.findings} />
+          <Fact label="Kết luận" value={a.conclusion} />
+          <Fact label="Lời dặn" value={a.advice} />
         </Section>
 
-        <Section icon="bandage-outline" title={t("record.medicines")} open={open === "medicines"} onPress={() => toggle("medicines")}>
+        <Section icon="bandage-outline" title="Thuốc" open={open === "medicines"} onPress={() => toggle("medicines")}>
           {a.medicines?.length ? (
             <>
-              <Text style={styles.rxTitle}>{t("record.prescriptionOf").replace("{name}", a.doctorName)}</Text>
+              <Text style={styles.rxTitle}>{`Đơn thuốc · BS. ${a.doctorName}`}</Text>
               <View style={styles.tableHead}>
-                <Text style={[styles.th, styles.colNo]}>{t("record.col.no")}</Text>
-                <Text style={[styles.th, styles.colName]}>{t("record.col.name")}</Text>
-                <Text style={[styles.th, styles.colQty]}>{t("record.col.qty")}</Text>
+                <Text style={[styles.th, styles.colNo]}>STT</Text>
+                <Text style={[styles.th, styles.colName]}>Tên thuốc</Text>
+                <Text style={[styles.th, styles.colQty]}>Số lượng</Text>
               </View>
               {a.medicines.map((m, i) => (
                 <View key={m.itemId} style={[styles.tr, i % 2 === 1 && styles.trAlt]}>
@@ -92,31 +92,31 @@ export function VisitResultView({
                   </Text>
                 </View>
               ))}
-              <Text style={styles.hint}>{t("appointment.medicineHint")}</Text>
+              <Text style={styles.hint}>Lịch uống thuốc đã được tạo theo đơn này.</Text>
             </>
           ) : (
-            <Text style={styles.muted}>{t("record.noMedicine")}</Text>
+            <Text style={styles.muted}>Không kê thuốc trong lần khám này.</Text>
           )}
         </Section>
 
         {hasNote && (
-          <Section icon="create-outline" title={t("record.note")} open={open === "note"} onPress={() => toggle("note")}>
+          <Section icon="create-outline" title="Ghi chú của bác sĩ" open={open === "note"} onPress={() => toggle("note")}>
             {a.frequencyNote && <Text style={styles.value}>{a.frequencyNote}</Text>}
             {a.suggestedReexamDate && (
               <KeyValue
-                label={t("appointment.reexam")}
+                label="Gợi ý tái khám"
                 value={`${a.suggestedReexamDate.slice(8, 10)}/${a.suggestedReexamDate.slice(5, 7)}/${a.suggestedReexamDate.slice(0, 4)}`}
               />
             )}
-            <Text style={styles.hint}>{t("appointment.noteHint")}</Text>
+            <Text style={styles.hint}>Đây chỉ là gợi ý của bác sĩ. Hệ thống không tự đặt lịch hay dịch vụ, bạn tự đặt khi cần.</Text>
           </Section>
         )}
       </ScrollView>
 
       <View style={styles.bottomBar}>
-        <NavButton icon="arrow-back" label={t("record.prev")} onPress={onPrev} />
+        <NavButton icon="arrow-back" label="Lần khám trước" onPress={onPrev} />
         <View style={styles.bottomDivider} />
-        <NavButton icon="arrow-forward" label={t("record.next")} onPress={onNext} iconAfter />
+        <NavButton icon="arrow-forward" label="Lần khám sau" onPress={onNext} iconAfter />
       </View>
     </View>
   );
@@ -183,16 +183,15 @@ function Section({
 }
 
 function PdfRow({ appointmentId }: { appointmentId: number }) {
-  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
   const open = () => {
     setBusy(true);
     openVisitResultPdf(appointmentId)
       .catch((e: unknown) => {
-        const message = t(errorKey(e instanceof ApiError ? e.code : "UNKNOWN"));
-        if (Platform.OS === "web") window.alert(`${t("record.pdfFailed")}\n${message}`);
-        else Alert.alert(t("record.pdfFailed"), message);
+        const message = errorKey(e instanceof ApiError ? e.code : "UNKNOWN");
+        if (Platform.OS === "web") window.alert(`Không mở được file kết quả\n${message}`);
+        else Alert.alert('Không mở được file kết quả', message);
       })
       .finally(() => setBusy(false));
   };
@@ -204,8 +203,8 @@ function PdfRow({ appointmentId }: { appointmentId: number }) {
         <Text style={styles.pdfBadge}>PDF</Text>
       </View>
       <View style={styles.pdfBody}>
-        <Text style={styles.pdfName}>{t("record.pdfName")}</Text>
-        <Text style={styles.pdfHint}>{busy ? t("record.pdfOpening") : t("record.pdfHint")}</Text>
+        <Text style={styles.pdfName}>Kết quả khám bệnh</Text>
+        <Text style={styles.pdfHint}>{busy ? 'Đang tải file…' : 'PDF · xem, in hoặc gửi cho người thân'}</Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
     </Pressable>

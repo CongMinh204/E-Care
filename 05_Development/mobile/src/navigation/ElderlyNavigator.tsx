@@ -17,7 +17,6 @@ import { EditProfileScreen } from '../common/EditProfileScreen'
 import { IncomingVideoCall } from '../elderly/IncomingVideoCall'
 import { NotificationsScreen } from '../common/NotificationsScreen'
 import { ProfileScreen } from '../common/ProfileScreen'
-import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
 
@@ -26,7 +25,6 @@ const Stack = createNativeStackNavigator()
 
 /** Tabs of the mock-up: Home, Medication, Appointments, Services. */
 function ElderlyTabs() {
-  const { t } = useI18n()
   return (
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
@@ -47,7 +45,7 @@ function ElderlyTabs() {
       <Tab.Screen
         name="Services"
         component={CareServicesScreen}
-        options={{ title: 'Dịch vụ chăm sóc', tabBarLabel: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
+        options={{ title: 'Dịch vụ chăm sóc', tabBarLabel: 'Dịch vụ', tabBarIcon: tabIcon('heart-outline') }}
       />
     </Tab.Navigator>
   )
@@ -55,21 +53,20 @@ function ElderlyTabs() {
 
 /** Screens of the elderly user (ND_ mock-ups). */
 export function ElderlyNavigator() {
-  const { t } = useI18n()
   return (
     <>
     <IncomingVideoCall />
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={ElderlyTabs} options={{ headerShown: false }} />
       <Stack.Screen name="Prescriptions" component={PrescriptionScreen} options={{ title: 'Đơn thuốc' }} />
-      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
-      <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile.title') }} />
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('profile.editTitle') }} />
-      <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Thông báo' }} />
+      <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Hồ sơ của tôi' }} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Chỉnh sửa hồ sơ' }} />
+      <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: 'Đặt lịch khám' }} />
       <Stack.Screen
         name="AppointmentDetail"
         component={AppointmentDetailScreen}
-        options={{ title: t('appointment.detailTitle') }}
+        options={{ title: 'Chi tiết lịch khám' }}
       />
       <Stack.Screen name="RequestCareTask" component={RequestCareTaskScreen} options={{ title: 'Đặt dịch vụ chăm sóc' }} />
       <Stack.Screen name="FamilyLinks" component={FamilyLinksScreen} options={{ title: 'Người thân' }} />

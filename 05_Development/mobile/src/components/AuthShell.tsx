@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons'
 import type { ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useI18n } from '../i18n/context'
 import { colors, radius } from './theme'
 
 interface AuthShellProps {
@@ -17,7 +16,6 @@ interface AuthShellProps {
 
 /** Blue header + white sheet shared by the registration screens (mock-up DK_*). */
 export function AuthShell({ title, onBack, footerLabel, onFooterPress, children }: AuthShellProps) {
-  const { t } = useI18n()
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -32,7 +30,7 @@ export function AuthShell({ title, onBack, footerLabel, onFooterPress, children 
             <View style={styles.logo}>
               <Ionicons name="heart-outline" size={30} color={colors.primary} />
             </View>
-            <Text style={styles.appName}>{t('app.name')}</Text>
+            <Text style={styles.appName}>E-Care</Text>
             <Text style={styles.title}>{title}</Text>
           </View>
 

@@ -17,8 +17,6 @@ import { requestPasswordReset, resetPassword } from '../api/common/auth'
 import { ErrorBox } from '../components/ErrorBox'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 
 // Same rule as the back end (BR-22): 8+ characters, an uppercase letter, a number, a special character.
 const PASSWORD_RULE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/
@@ -29,7 +27,6 @@ type Step = 'request' | 'reset' | 'done'
 
 /** UC-03 Reset Password: ask for a code (email or SMS), then enter the code and a new password. */
 export function ForgotPasswordScreen() {
-  const { t } = useI18n()
   const navigation = useNavigation()
 
   const [step, setStep] = useState<Step>('request')
@@ -38,7 +35,7 @@ export function ForgotPasswordScreen() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [formError, setFormError] = useState<MessageKey | null>(null) // checked on the phone
+  const [formError, setFormError] = useState<string | null>(null) // checked on the phone
   const [apiCode, setApiCode] = useState<string | null>(null) // returned by the back end
   const [submitting, setSubmitting] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0) // time before "send again" works
@@ -58,7 +55,7 @@ export function ForgotPasswordScreen() {
   // Ask for a code (first time, or "send again").
   const sendCode = async () => {
     if (!identifier.trim()) {
-      setFormError('forgot.emptyRequest')
+      setFormError('Vui lòng nhập email hoặc số điện thoại.')
       return
     }
     setSubmitting(true)
@@ -76,15 +73,15 @@ export function ForgotPasswordScreen() {
 
   const submitReset = async () => {
     if (!otp.trim() || !password) {
-      setFormError('forgot.emptyReset')
+      setFormError('Vui lòng nhập mã xác nhận và mật khẩu mới.')
       return
     }
     if (!PASSWORD_RULE.test(password)) {
-      setFormError('forgot.passwordRule')
+      setFormError('Mật khẩu ít nhất 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.')
       return
     }
     if (password !== confirm) {
-      setFormError('forgot.mismatch')
+      setFormError('Mật khẩu nhập lại không khớp.')
       return
     }
     setSubmitting(true)
@@ -109,22 +106,22 @@ export function ForgotPasswordScreen() {
             <View style={styles.logo}>
               <Ionicons name="key-outline" size={32} color={colors.primary} />
             </View>
-            <Text style={styles.appName}>{t('forgot.title')}</Text>
+            <Text style={styles.appName}>Quên mật khẩu</Text>
           </View>
 
           <View style={styles.sheet}>
-            <Text style={styles.hint}>{t(step === 'request' ? 'forgot.requestHint' : 'forgot.sentInfo')}</Text>
+            <Text style={styles.hint}>{step === 'request' ? 'Nhập email hoặc số điện thoại của tài khoản để nhận mã xác nhận.' : 'Nếu tài khoản hợp lệ, mã xác nhận 6 chữ số đã được gửi. Mã có hiệu lực 10 phút.'}</Text>
 
             {step === 'request' && (
               <>
-                <Text style={styles.label}>{t('login.identifier')}</Text>
+                <Text style={styles.label}>Email hoặc số điện thoại</Text>
                 <View style={styles.inputRow}>
                   <Ionicons name="person-outline" size={18} color={colors.textMuted} />
                   <TextInput
                     style={styles.input}
                     value={identifier}
                     onChangeText={setIdentifier}
-                    placeholder={t('login.identifierPlaceholder')}
+                    placeholder="Nhập email hoặc số điện thoại"
                     placeholderTextColor={colors.disabledText}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -135,10 +132,10 @@ export function ForgotPasswordScreen() {
                     onSubmitEditing={sendCode}
                   />
                 </View>
-                {formError && <Text style={styles.error}>{t(formError)}</Text>}
+                {formError && <Text style={styles.error}>{formError}</Text>}
                 {apiCode && <ErrorBox code={apiCode} />}
                 <PrimaryButton
-                  label={submitting ? t('forgot.sending') : t('forgot.send')}
+                  label={submitting ? 'Đang gửi...' : 'Gửi mã'}
                   onPress={sendCode}
                   busy={submitting}
                   style={styles.submit}
@@ -148,14 +145,14 @@ export function ForgotPasswordScreen() {
 
             {step === 'reset' && (
               <>
-                <Text style={styles.label}>{t('forgot.otp')}</Text>
+                <Text style={styles.label}>Mã xác nhận</Text>
                 <View style={styles.inputRow}>
                   <Ionicons name="shield-checkmark-outline" size={18} color={colors.textMuted} />
                   <TextInput
                     style={styles.input}
                     value={otp}
                     onChangeText={setOtp}
-                    placeholder={t('forgot.otpPlaceholder')}
+                    placeholder="Nhập mã 6 chữ số"
                     placeholderTextColor={colors.disabledText}
                     keyboardType="number-pad"
                     maxLength={6}
@@ -164,7 +161,7 @@ export function ForgotPasswordScreen() {
                   />
                 </View>
 
-                <Text style={styles.label}>{t('forgot.newPassword')}</Text>
+                <Text style={styles.label}>Mật khẩu mới</Text>
                 <View style={styles.inputRow}>
                   <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
                   <TextInput
@@ -186,7 +183,7 @@ export function ForgotPasswordScreen() {
                   </Pressable>
                 </View>
 
-                <Text style={styles.label}>{t('forgot.confirmPassword')}</Text>
+                <Text style={styles.label}>Nhập lại mật khẩu mới</Text>
                 <View style={styles.inputRow}>
                   <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
                   <TextInput
@@ -202,12 +199,12 @@ export function ForgotPasswordScreen() {
                     onSubmitEditing={submitReset}
                   />
                 </View>
-                <Text style={styles.rule}>{t('forgot.passwordRule')}</Text>
+                <Text style={styles.rule}>Mật khẩu ít nhất 8 ký tự, gồm chữ hoa, số và ký tự đặc biệt.</Text>
 
-                {formError && <Text style={styles.error}>{t(formError)}</Text>}
+                {formError && <Text style={styles.error}>{formError}</Text>}
                 {apiCode && <ErrorBox code={apiCode} />}
                 <PrimaryButton
-                  label={submitting ? t('forgot.submitting') : t('forgot.submit')}
+                  label={submitting ? 'Đang đổi...' : 'Đổi mật khẩu'}
                   onPress={submitReset}
                   busy={submitting}
                   style={styles.submit}
@@ -219,7 +216,7 @@ export function ForgotPasswordScreen() {
                   style={styles.resend}
                 >
                   <Text style={[styles.link, (submitting || secondsLeft > 0) && styles.linkOff]}>
-                    {secondsLeft > 0 ? `${t('forgot.resendIn')} ${secondsLeft}s` : t('forgot.resend')}
+                    {secondsLeft > 0 ? `Gửi lại mã sau ${secondsLeft}s` : 'Gửi lại mã'}
                   </Text>
                 </Pressable>
               </>
@@ -228,15 +225,15 @@ export function ForgotPasswordScreen() {
             {step === 'done' && (
               <>
                 <View style={styles.info}>
-                  <Text style={styles.infoText}>{t('forgot.done')}</Text>
+                  <Text style={styles.infoText}>Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</Text>
                 </View>
-                <PrimaryButton label={t('forgot.backToLogin')} onPress={backToLogin} style={styles.submit} />
+                <PrimaryButton label="Quay lại đăng nhập" onPress={backToLogin} style={styles.submit} />
               </>
             )}
 
             {step !== 'done' && (
               <Pressable accessibilityRole="button" onPress={backToLogin} style={styles.resend}>
-                <Text style={styles.link}>{t('forgot.backToLogin')}</Text>
+                <Text style={styles.link}>Quay lại đăng nhập</Text>
               </Pressable>
             )}
           </View>

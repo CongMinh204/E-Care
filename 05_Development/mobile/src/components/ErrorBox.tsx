@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 import { colors, radius } from './theme'
 
 interface ErrorBoxProps {
@@ -10,13 +10,12 @@ interface ErrorBoxProps {
 
 /** Red message for an API error code, with an optional retry link. */
 export function ErrorBox({ code, onRetry }: ErrorBoxProps) {
-  const { t } = useI18n()
   return (
     <View style={styles.box}>
-      <Text style={styles.text}>{t(errorKey(code))}</Text>
+      <Text style={styles.text}>{errorKey(code)}</Text>
       {onRetry && (
         <Pressable accessibilityRole="button" onPress={onRetry}>
-          <Text style={styles.retry}>{t('common.retry')}</Text>
+          <Text style={styles.retry}>Thử lại</Text>
         </Pressable>
       )}
     </View>

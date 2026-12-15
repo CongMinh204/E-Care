@@ -6,28 +6,25 @@ import { AuthShell } from '../components/AuthShell'
 import { FormField } from '../components/FormField'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors } from '../components/theme'
-import { useI18n } from '../i18n/context'
-import type { MessageKey } from '../i18n/vi'
 import type { GuestRoutes } from '../navigation/routes'
 import { isCccd, isEmail, isPhone } from './registerRules'
 
 /** UC-08 Register Account, family member, step 1/2 (mock-up DK_NguoiNha): personal information. */
 export function RegisterFamilyScreen() {
-  const { t } = useI18n()
   const navigation = useNavigation<NativeStackNavigationProp<GuestRoutes>>()
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [cccd, setCccd] = useState('')
   const [address, setAddress] = useState('')
-  const [error, setError] = useState<MessageKey | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const next = () => {
-    let problem: MessageKey | null = null
-    if (!fullName.trim() || !phone || !email.trim() || !cccd || !address.trim()) problem = 'register.err.required'
-    else if (!isPhone(phone)) problem = 'register.err.phone'
-    else if (!isEmail(email.trim())) problem = 'register.err.email'
-    else if (!isCccd(cccd)) problem = 'register.err.cccd'
+    let problem: string | null = null
+    if (!fullName.trim() || !phone || !email.trim() || !cccd || !address.trim()) problem = 'Vui lòng nhập đủ thông tin.'
+    else if (!isPhone(phone)) problem = 'Số điện thoại phải có đúng 10 chữ số.'
+    else if (!isEmail(email.trim())) problem = 'Email không hợp lệ.'
+    else if (!isCccd(cccd)) problem = 'Số CCCD phải có đúng 12 chữ số.'
     setError(problem)
     if (problem) return
 
@@ -45,15 +42,15 @@ export function RegisterFamilyScreen() {
 
   return (
     <AuthShell
-      title={t('register.title.family')}
+      title="ĐĂNG KÝ NGƯỜI NHÀ"
       onBack={() => navigation.goBack()}
-      footerLabel={t('register.haveAccount')}
+      footerLabel="Bạn đã có tài khoản? Đăng nhập ngay"
       onFooterPress={() => navigation.navigate('Login')}
     >
-      <Text style={styles.step}>{t('register.step').replace('{n}', '1')}</Text>
-      <FormField label={t('register.fullName')} value={fullName} onChangeText={setFullName} icon="person-outline" />
+      <Text style={styles.step}>{`Bước 1/2`}</Text>
+      <FormField label="Họ và tên" value={fullName} onChangeText={setFullName} icon="person-outline" />
       <FormField
-        label={t('register.phone')}
+        label="Số điện thoại"
         value={phone}
         onChangeText={(text) => setPhone(text.replace(/\D/g, ''))}
         icon="call-outline"
@@ -62,15 +59,15 @@ export function RegisterFamilyScreen() {
         showCounter
       />
       <FormField
-        label={t('register.email')}
+        label="Email"
         value={email}
         onChangeText={setEmail}
         icon="mail-outline"
         keyboardType="email-address"
       />
       <FormField
-        label={t('register.cccd')}
-        placeholder={t('register.cccdPlaceholder')}
+        label="Số CCCD"
+        placeholder="Số CCCD (12 chữ số)"
         value={cccd}
         onChangeText={(text) => setCccd(text.replace(/\D/g, ''))}
         icon="card-outline"
@@ -79,15 +76,15 @@ export function RegisterFamilyScreen() {
         showCounter
       />
       <FormField
-        label={t('register.address')}
-        placeholder={t('register.addressPlaceholder')}
+        label="Địa chỉ"
+        placeholder="Địa chỉ (số nhà, đường, quận)"
         value={address}
         onChangeText={setAddress}
         icon="location-outline"
       />
 
-      {error && <Text style={styles.error}>{t(error)}</Text>}
-      <PrimaryButton label={t('register.next')} onPress={next} style={styles.submit} />
+      {error && <Text style={styles.error}>{error}</Text>}
+      <PrimaryButton label="Tiếp tục" onPress={next} style={styles.submit} />
     </AuthShell>
   )
 }

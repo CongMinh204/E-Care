@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fetchCatalogSymptoms, sendSymptomReport, type SymptomSeverity } from '../api/elderly/symptomReports';
 import { ApiError } from '../api/client';
 import { C } from '../components/vitalsTheme';
-import { errorKey, useI18n } from '../i18n/context';
+import { errorKey } from '../i18n/errors'
 import { Card } from '../components/Card';
 
 const LEVELS: { key: SymptomSeverity; label: string }[] = [
@@ -28,7 +28,6 @@ function Choice({ text, on, onPress, flex }:
 }
 
 export default function SymptomReportScreen({ navigation }: any) {
-  const { t } = useI18n();
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
@@ -56,7 +55,7 @@ export default function SymptomReportScreen({ navigation }: any) {
       await sendSymptomReport({ symptoms: sel, severity, dangerous, note: note.trim() });
       navigation.goBack();
     } catch (e) {
-      Alert.alert('Chưa gửi được', t(errorKey(e instanceof ApiError ? e.code : 'UNKNOWN_ERROR')));
+      Alert.alert('Chưa gửi được', errorKey(e instanceof ApiError ? e.code : 'UNKNOWN_ERROR'));
     } finally {
       setSending(false);
     }

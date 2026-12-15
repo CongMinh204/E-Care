@@ -14,7 +14,6 @@ import VitalsScreen from '../family/VitalsScreen'
 import { EditProfileScreen } from '../common/EditProfileScreen'
 import { NotificationsScreen } from '../common/NotificationsScreen'
 import { ProfileScreen } from '../common/ProfileScreen'
-import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
 
@@ -26,34 +25,33 @@ const Stack = createNativeStackNavigator()
  * finds it without scrolling the home screen (the home card opens the same tab).
  */
 function FamilyTabs({ people }: { people: ReturnType<typeof useBookablePatients> }) {
-  const { t } = useI18n()
   return (
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
         name="Home"
-        options={{ title: t('tab.home'), headerShown: false, tabBarIcon: tabIcon('home-outline') }}
+        options={{ title: 'Trang chủ', headerShown: false, tabBarIcon: tabIcon('home-outline') }}
       >
         {({ navigation }) => <HomeScreen navigation={navigation} people={people} />}
       </Tab.Screen>
       <Tab.Screen
         name="Vitals"
         component={VitalsScreen}
-        options={{ title: t('tab.vitals'), headerShown: false, tabBarIcon: tabIcon('pulse-outline') }}
+        options={{ title: 'Chỉ số', headerShown: false, tabBarIcon: tabIcon('pulse-outline') }}
       />
       <Tab.Screen
         name="Appointments"
         component={AppointmentListScreen}
-        options={{ title: t('appointment.listTitle'), tabBarLabel: t('tab.appointments'), tabBarIcon: tabIcon('calendar-outline') }}
+        options={{ title: 'Lịch khám', tabBarLabel: 'Lịch khám', tabBarIcon: tabIcon('calendar-outline') }}
       />
       <Tab.Screen
         name="Alerts"
         component={AlertsScreen}
-        options={{ title: t('tab.alerts'), headerShown: false, tabBarIcon: tabIcon('warning-outline') }}
+        options={{ title: 'Cảnh báo', headerShown: false, tabBarIcon: tabIcon('warning-outline') }}
       />
       <Tab.Screen
         name="Services"
         component={CareServicesScreen}
-        options={{ title: 'Dịch vụ chăm sóc', tabBarLabel: t('tab.services'), tabBarIcon: tabIcon('heart-outline') }}
+        options={{ title: 'Dịch vụ chăm sóc', tabBarLabel: 'Dịch vụ', tabBarIcon: tabIcon('heart-outline') }}
       />
     </Tab.Navigator>
   )
@@ -62,7 +60,6 @@ function FamilyTabs({ people }: { people: ReturnType<typeof useBookablePatients>
 /** Screens of a family member (NN_ mock-ups). */
 export function FamilyNavigator() {
   const people = useBookablePatients()
-  const { t } = useI18n()
   return (
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" options={{ headerShown: false }}>
@@ -71,14 +68,14 @@ export function FamilyNavigator() {
       <Stack.Screen name="FamilyPrescriptions" options={{ title: 'Đơn thuốc' }}>
         {() => <FamilyPrescriptionScreen people={people} />}
       </Stack.Screen>
-      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t('notif.title') }} />
-      <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile.title') }} />
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('profile.editTitle') }} />
-      <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: t('appointment.bookTitle') }} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Thông báo' }} />
+      <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Hồ sơ của tôi' }} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Chỉnh sửa hồ sơ' }} />
+      <Stack.Screen name="BookAppointment" component={BookAppointmentScreen} options={{ title: 'Đặt lịch khám' }} />
       <Stack.Screen
         name="AppointmentDetail"
         component={AppointmentDetailScreen}
-        options={{ title: t('appointment.detailTitle') }}
+        options={{ title: 'Chi tiết lịch khám' }}
       />
       <Stack.Screen name="RequestCareTask" component={RequestCareTaskScreen} options={{ title: 'Đặt dịch vụ chăm sóc' }} />
       <Stack.Screen name="FamilyLinks" component={FamilyLinksScreen} options={{ title: 'Liên kết người cao tuổi' }} />

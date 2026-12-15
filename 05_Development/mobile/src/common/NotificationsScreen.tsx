@@ -7,7 +7,6 @@ import { fetchNotifications, markAllNotificationsRead, markNotificationRead } fr
 import { ErrorBox } from "../components/ErrorBox";
 import { LoadingView } from "../components/LoadingView";
 import { colors, radius } from "../components/theme";
-import { useI18n } from "../i18n/context";
 import type { NotificationItem, NotificationList } from "../types/notification";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -27,7 +26,6 @@ function kindOf(type: string): { icon: IconName; color: string; soft: string } {
  * Tapping an unread one marks it read; "Đọc tất cả" marks them all. The list reloads each time the screen opens.
  */
 export function NotificationsScreen() {
-  const { t } = useI18n();
   const navigation = useNavigation();
   const [data, setData] = useState<NotificationList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +77,11 @@ export function NotificationsScreen() {
               markAllNotificationsRead().catch(() => void load());
             }}
           >
-            <Text style={styles.markAll}>{t("notif.markAll")}</Text>
+            <Text style={styles.markAll}>Đọc tất cả</Text>
           </Pressable>
         ) : null,
     });
-  }, [navigation, unread, t, load]);
+  }, [navigation, unread, load]);
 
   if (!data && error) return <ErrorBox code={error} onRetry={() => void load()} />;
   if (!data) return <LoadingView />;
@@ -98,15 +96,15 @@ export function NotificationsScreen() {
       ListHeaderComponent={
         data.items.length > 0 ? (
           <Text style={styles.summary}>
-            {unread > 0 ? t("notif.unread").replace("{n}", String(unread)) : t("notif.allRead")}
+            {unread > 0 ? `${String(unread)} thông báo chưa đọc` : 'Bạn đã đọc hết thông báo'}
           </Text>
         ) : undefined
       }
       ListEmptyComponent={
         <View style={styles.empty}>
           <Ionicons name="notifications-off-outline" size={44} color={colors.disabledText} />
-          <Text style={styles.emptyTitle}>{t("notif.empty")}</Text>
-          <Text style={styles.emptyHint}>{t("notif.emptyHint")}</Text>
+          <Text style={styles.emptyTitle}>Chưa có thông báo nào</Text>
+          <Text style={styles.emptyHint}>Thông báo về lịch khám, dịch vụ chăm sóc, y lệnh và liên kết người thân sẽ hiện ở đây.</Text>
         </View>
       }
       renderItem={({ item }) => {

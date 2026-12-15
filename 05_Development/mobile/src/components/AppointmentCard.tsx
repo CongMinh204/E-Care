@@ -1,13 +1,12 @@
+import { APPOINTMENT_STATUS_LABEL, weekdayLong } from '../i18n/labels'
 import { Ionicons } from '@expo/vector-icons'
 import { StyleSheet, Text, View } from 'react-native'
 import { datePart, dayOfMonth, isoWeekday, monthOf, nowLocal, timePart } from './dates'
 import { colors, radius } from './theme'
-import { useI18n } from '../i18n/context'
 import type { Appointment } from '../types/appointment'
 
 /** One appointment: date block, doctor, room, time and status badge (mock-up ND_LichKham). */
 export function AppointmentCard({ appointment }: { appointment: Appointment }) {
-  const { t } = useI18n()
   const date = datePart(appointment.start)
   const completed = appointment.status === 'Completed'
   // A visit the patient did not come to is shown like a cancelled one.
@@ -22,15 +21,15 @@ export function AppointmentCard({ appointment }: { appointment: Appointment }) {
     <View style={styles.row}>
       <View style={styles.dateBlock}>
         <Text style={styles.month}>
-          {t('month.short')} {monthOf(date)}
+          THG {monthOf(date)}
         </Text>
         <Text style={styles.day}>{dayOfMonth(date)}</Text>
-        <Text style={styles.weekday}>{t(`weekday.long.${isoWeekday(date)}`)}</Text>
+        <Text style={styles.weekday}>{weekdayLong(isoWeekday(date))}</Text>
       </View>
       <View style={styles.info}>
         <Text style={styles.doctor}>BS. {appointment.doctorName}</Text>
         <Text style={styles.meta}>
-          {appointment.specialty} · {t('appointment.room')} {appointment.room}
+          {appointment.specialty} · Phòng {appointment.room}
         </Text>
         <View style={styles.timeRow}>
           <Ionicons name="time-outline" size={15} color={colors.text} />
@@ -41,16 +40,16 @@ export function AppointmentCard({ appointment }: { appointment: Appointment }) {
             <Text style={[styles.badgeText, completed && styles.badgeTextDone, cancelled && styles.badgeTextCancelled]}>
               ●{' '}
               {queued
-                ? t('appointment.queueShort').replace('{n}', String(appointment.queueNumber))
+                ? `Số thứ tự ${String(appointment.queueNumber)}`
                 : pending
-                  ? t('appointment.status.Pending')
-                  : t(`appointment.status.${appointment.status}`)}
+                  ? 'Chờ kết quả'
+                  : APPOINTMENT_STATUS_LABEL[appointment.status]}
             </Text>
           </View>
         </View>
         {appointment.reason && (
           <Text style={styles.reason} numberOfLines={2}>
-            {t('booking.reasonLabel')}: {appointment.reason}
+            Lý do khám: {appointment.reason}
           </Text>
         )}
       </View>

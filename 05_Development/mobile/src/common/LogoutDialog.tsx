@@ -1,6 +1,5 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { colors, radius } from '../components/theme'
-import { useI18n } from '../i18n/context'
 
 interface LogoutDialogProps {
   visible: boolean
@@ -11,23 +10,22 @@ interface LogoutDialogProps {
 
 /** Confirmation before logging out (mock-up Chung_DangXuat). Works on the phone and on the web. */
 export function LogoutDialog({ visible, busy, onConfirm, onCancel }: LogoutDialogProps) {
-  const { t } = useI18n()
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
         <View style={styles.dialog}>
-          <Text style={styles.title}>{t('logout.title')}</Text>
-          <Text style={styles.message}>{t('logout.message')}</Text>
+          <Text style={styles.title}>Đăng xuất khỏi E-Care?</Text>
+          <Text style={styles.message}>Bạn sẽ cần đăng nhập lại để xem thuốc, lịch khám và thông báo. Cảnh báo từ đồng hồ vẫn được gửi cho người thân và bác sĩ.</Text>
           <Pressable
             accessibilityRole="button"
             onPress={onConfirm}
             disabled={busy}
             style={[styles.confirm, busy && styles.busy]}
           >
-            <Text style={styles.confirmText}>{t('logout.confirm')}</Text>
+            <Text style={styles.confirmText}>Đăng xuất</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onCancel} style={styles.stay}>
-            <Text style={styles.stayText}>{t('logout.stay')}</Text>
+            <Text style={styles.stayText}>Ở lại</Text>
           </Pressable>
         </View>
       </View>

@@ -3,7 +3,6 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { useCallback, useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { fetchNotifications } from '../api/common/notifications'
-import { useI18n } from '../i18n/context'
 import { colors, radius } from './theme'
 
 /** How often the unread count is refreshed while the screen with the bell is open. */
@@ -14,7 +13,6 @@ const REFRESH_MS = 20_000
  * navigator registers. "onPrimary" sits on the blue header of the home screens, "onLight" in a white header.
  */
 export function NotificationBell({ variant = 'onPrimary' }: { variant?: 'onPrimary' | 'onLight' }) {
-  const { t } = useI18n()
   const navigation = useNavigation()
   const [unread, setUnread] = useState(0)
   const [focused, setFocused] = useState(false)
@@ -44,7 +42,7 @@ export function NotificationBell({ variant = 'onPrimary' }: { variant?: 'onPrima
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={unread > 0 ? `${t('notif.open')} (${unread})` : t('notif.open')}
+      accessibilityLabel={unread > 0 ? `Mở thông báo (${unread})` : 'Mở thông báo'}
       hitSlop={8}
       onPress={() => navigation.navigate('Notifications' as never)}
       style={light ? styles.light : styles.button}

@@ -4,7 +4,6 @@ import { CaregiverTaskDetailScreen } from '../caregiver/CaregiverTaskDetailScree
 import { CaregiverTasksScreen } from '../caregiver/CaregiverTasksScreen'
 import { EditProfileScreen } from '../common/EditProfileScreen'
 import { ProfileScreen } from '../common/ProfileScreen'
-import { useI18n } from '../i18n/context'
 import { stackOptions, tabOptions } from './screenOptions'
 import { tabIcon } from './tabIcon'
 
@@ -12,7 +11,6 @@ const Tab = createBottomTabNavigator()
 const Stack = createNativeStackNavigator()
 
 function CareStaffTabs() {
-  const { t } = useI18n()
   return (
     <Tab.Navigator screenOptions={tabOptions}>
       <Tab.Screen
@@ -20,14 +18,14 @@ function CareStaffTabs() {
         component={CaregiverTasksScreen}
         options={{
           title: 'Công việc của tôi',
-          tabBarLabel: t('tab.tasks'),
+          tabBarLabel: 'Công việc',
           tabBarIcon: tabIcon('clipboard-outline'),
         }}
       />
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ title: t('tab.profile'), tabBarIcon: tabIcon('person-outline') }}
+        options={{ title: 'Cá nhân', tabBarIcon: tabIcon('person-outline') }}
       />
     </Tab.Navigator>
   )
@@ -35,11 +33,10 @@ function CareStaffTabs() {
 
 /** Screens of caregivers (caregiver tasks), built by module M5. */
 export function CareStaffNavigator() {
-  const { t } = useI18n()
   return (
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Main" component={CareStaffTabs} options={{ headerShown: false }} />
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: t('profile.editTitle') }} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Chỉnh sửa hồ sơ' }} />
       <Stack.Screen
         name="CaregiverTaskDetail"
         component={CaregiverTaskDetailScreen}

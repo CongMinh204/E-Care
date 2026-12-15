@@ -18,7 +18,7 @@ import { PatientSwitcher } from '../components/PatientSwitcher'
 import { PrimaryButton } from '../components/PrimaryButton'
 import { colors, radius } from '../components/theme'
 import { useBookablePatients } from '../components/useBookablePatients'
-import { errorKey, useI18n } from '../i18n/context'
+import { errorKey } from '../i18n/errors'
 
 const STATUS_META: Record<
   CareTaskItem['status'],
@@ -90,7 +90,6 @@ function feedbackLabel(type?: string | null): string {
 /** ND_TrangThaiDichVu (Elderly) & NN_DichVu (Family Member) — UC-29, UC-34. */
 export function CareServicesScreen({ navigation }: any) {
   const { user } = useAuth()
-  const { t } = useI18n()
   const isFamily = user?.role === 'FAMILY_MEMBER'
 
   const patientState = useBookablePatients()
@@ -163,7 +162,7 @@ export function CareServicesScreen({ navigation }: any) {
             await cancelCareTask(task.id)
             await loadTasks()
           } catch (e) {
-            showNotice('Không thể hủy', e instanceof ApiError ? t(errorKey(e.code)) : t('error.UNKNOWN'))
+            showNotice('Không thể hủy', e instanceof ApiError ? errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại')
           } finally {
             setCancellingId(null)
           }
@@ -209,7 +208,7 @@ export function CareServicesScreen({ navigation }: any) {
     } catch (e) {
       showNotice(
         'Không thể gửi phản hồi',
-        e instanceof ApiError ? e.message || t(errorKey(e.code)) : t('error.UNKNOWN'),
+        e instanceof ApiError ? e.message || errorKey(e.code) : 'Có lỗi xảy ra, vui lòng thử lại',
       )
     } finally {
       setSubmittingFeedback(false)
