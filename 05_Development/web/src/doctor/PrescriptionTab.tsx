@@ -41,6 +41,9 @@ export default function PrescriptionTab({ patientId, profile }: Props) {
 
 function PrescriptionContent({ patientId, profile }: Props) {
   const listVersion = useRef(0)
+  const requestsPending = useRef(0)
+  const mutationPending = useRef(false)
+  const unavailablePrescription = useRef<number | null>(null)
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState<unknown>(null)
@@ -52,24 +55,53 @@ function PrescriptionContent({ patientId, profile }: Props) {
   const [period, setPeriod] = useState<AdherencePeriod>('30d')
   const [statsRetry, setStatsRetry] = useState(0)
   const [stats, setStats] = useState<{ key: string; data?: MedicationAdherence; error?: unknown } | null>(null)
-  const [mutationBusy, setMutationBusy] = useState(false)
+  const [mutationBusy, setMutationBusyState] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [viewing, setViewing] = useState<number | null>(null)
   const [stopping, setStopping] = useState<Prescription | null>(null)
   const [success, setSuccess] = useState('')
-  const statsKey = `${period}:${statsRetry}`
+  // Keep the last report visible during a background refresh of the same period.
+  const statsKey = period
+
+  function setMutationBusy(value: boolean) {
+    mutationPending.current = value
+    setMutationBusyState(value)
+  }
+
+  useEffect(() => {
+    function refresh() {
+      if (document.visibilityState !== 'visible' || mutationPending.current || requestsPending.current > 0) return
+      setListRetry(value => value + 1)
+      setStatsRetry(value => value + 1)
+    }
+    const timer = window.setInterval(refresh, 30000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
     const version = ++listVersion.current
+    requestsPending.current++
     fetchPrescriptions(patientId).then(data => {
       if (!active || version !== listVersion.current) return
       setPrescriptions(data)
       setListError(null)
+      if (unavailablePrescription.current !== null) {
+        const order = data.find(row => row.prescriptionId === unavailablePrescription.current)
+        setSuccess(order?.status === 'Cancelled' ? 'Đơn thuốc này đã được dừng.' : 'Đơn thuốc này không còn đang dùng.')
+        unavailablePrescription.current = null
+      }
       setExpanded(previous => previous ?? new Set(splitPrescriptions(data).active.slice(0, 1).map(row => row.prescriptionId)))
     }).catch(err => {
       if (active && version === listVersion.current) setListError(err)
     }).finally(() => {
+      requestsPending.current--
       if (active && version === listVersion.current) setListLoading(false)
     })
     return () => { active = false }
@@ -77,12 +109,14 @@ function PrescriptionContent({ patientId, profile }: Props) {
 
   useEffect(() => {
     let active = true
+    requestsPending.current++
     const range = getAdherenceRange(period, new Date())
     fetchMedicationAdherence(patientId, range.from, range.to, range.allTime)
       .then(data => { if (active) setStats({ key: statsKey, data }) })
       .catch(error => { if (active) setStats({ key: statsKey, error }) })
+      .finally(() => { requestsPending.current-- })
     return () => { active = false }
-  }, [patientId, period, statsKey])
+  }, [patientId, period, statsKey, statsRetry])
 
   useEffect(() => {
     let active = true
@@ -220,6 +254,14 @@ function PrescriptionContent({ patientId, profile }: Props) {
     {stopping && <StopPrescriptionDialog key={stopping.prescriptionId} prescription={stopping}
       onStart={() => { listVersion.current++; setMutationBusy(true) }} onClose={() => { setStopping(null); setMutationBusy(false) }}
       onFinish={() => setMutationBusy(false)}
+      onUnavailable={() => {
+        unavailablePrescription.current = stopping.prescriptionId
+        listVersion.current++
+        setStopping(null); setMutationBusy(false); setHistoryOpen(true)
+        setSuccess('Trạng thái đơn thuốc đã thay đổi. Đang cập nhật danh sách.')
+        setListRetry(value => value + 1)
+        setStatsRetry(value => value + 1)
+      }}
       onStopped={updated => {
         applyPrescription(updated); setStopping(null); setMutationBusy(false); setHistoryOpen(true)
         setSuccess('Đã dừng đơn thuốc và hủy các cữ chờ uống trong tương lai.')
@@ -227,12 +269,13 @@ function PrescriptionContent({ patientId, profile }: Props) {
   </div>
 }
 
-function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped, onFinish }: {
+function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped, onFinish, onUnavailable }: {
   prescription: Prescription
   onStart: () => void
   onFinish: () => void
   onClose: () => void
   onStopped: (prescription: Prescription) => void
+  onUnavailable: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const alive = useRef(true)
@@ -262,7 +305,10 @@ function StopPrescriptionDialog({ prescription, onStart, onClose, onStopped, onF
       const updated = await stopPrescription(prescription.prescriptionId)
       if (alive.current) onStopped(updated)
     } catch (err) {
-      if (alive.current) setError(getPrescriptionErrorMessage(err) ?? errorMessage(err))
+      if (alive.current) {
+        if (err instanceof ApiError && err.code === 'PRESCRIPTION_NOT_ACTIVE') onUnavailable()
+        else setError(getPrescriptionErrorMessage(err) ?? errorMessage(err))
+      }
     } finally {
       pending.current = false
       if (alive.current) { setBusy(false); onFinish() }
