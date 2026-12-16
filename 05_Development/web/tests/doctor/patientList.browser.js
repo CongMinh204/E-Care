@@ -186,7 +186,7 @@ async (browserPage) => {
   }
   async function showAll() {
     await page.locator('.layout-header .ag-tools button').click();
-    await page.waitForFunction(() => document.querySelectorAll('.ag-rows button').length === 5);
+    await page.waitForFunction(count => document.querySelectorAll('.ag-rows button').length === count, patients.length);
   }
   try {
     await openList();
@@ -237,7 +237,7 @@ async (browserPage) => {
       && reminders[0].date === date && reminders[0].bookedAt === null && reminders[0].note === 'Test reminder',
       'Suggested date and note are sent to the patient without SMS');
     await action('Đóng').last().click();
-    check(await rows.count() === 5, 'Five real patients on the first page');
+    check(await rows.count() === patients.length, 'All matching patients are rendered in the scrollable list');
     check(watchCalls === 0, 'No single-watch fallback');
     await page.getByText('Chưa có số đo khi khám', { exact: true }).waitFor();
     check(!requests.some(r => r.path.endsWith('/medical-record') && !r.path.includes('/1/')), 'Only selected patient loaded');
@@ -301,7 +301,7 @@ async (browserPage) => {
     patients = patients.map(p => p.patientId > 3 ? { ...p, hasCriticalAlert: true } : p);
     await poll();
     await rows.filter({ hasText: 'Test patient' }).first().waitFor();
-    check(await page.getByText('Allergy 2').isVisible(), 'Poll keeps selected ID across pages');
+    check(await page.getByText('Allergy 2').isVisible(), 'Poll keeps the selected patient in the scrollable list');
     patients = beforeReorder;
     await poll();
     await rows.filter({ hasText: 'Trần Thị Bình' }).waitFor();
@@ -339,15 +339,17 @@ async (browserPage) => {
     await rows.first().waitFor();
     await page.reload();
     await rows.first().waitFor();
-    check(await rows.count() === 5, 'Legacy query and reload use live layout');
+    check(await rows.count() === patients.length, 'Reload retains the full scrollable list');
     const search = page.getByRole('searchbox', { name: 'Tìm bệnh nhân' });
-    await page.getByRole('button', { name: 'Sau', exact: true }).click();
-    await page.waitForFunction(() => document.querySelector('.dr-pagination').textContent.includes('6–10'));
-    check(await page.locator('.ag-rows button').count() === 5, 'Page two contains five patients');
+    check(await page.locator('.dr-pagination').count() === 0, 'Pagination controls are removed');
+    check(await page.locator('.ag-rows').evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollHeight > el.clientHeight && el.scrollTop > 0;
+    }), 'The complete list scrolls within its own panel');
     await search.fill('do thi');
     await rows.getByText('Đỗ Thị Mai', { exact: true }).waitFor();
     check(await page.locator('.ag-rows button').count() === 1 && !new URL(page.url()).searchParams.has('page'),
-      'Unaccented search resets the second page before filtering');
+      'Unaccented search filters the full list without a page parameter');
     await search.fill('9001');
     await rows.getByText('Nguyễn Văn An', { exact: true }).waitFor();
     check(await page.locator('.ag-rows button').count() === 1, 'Search matches phone numbers');
@@ -425,8 +427,7 @@ async (browserPage) => {
     check(true, 'List retry recovers the real assigned summaries');
     await search.fill('no such patient');
     await page.getByText('Không có bệnh nhân phù hợp.', { exact: true }).waitFor();
-    check((await page.locator('.dr-pagination').innerText()).includes('0–0 / 0'),
-      'An empty filter result has a truthful zero range');
+    check(await rows.count() === 0, 'An empty filter result has no patient rows');
     await showAll();
     const originalPatients = patients;
     patients = [...patients, ...Array.from({ length: 100 }, (_, index) => ({
@@ -434,20 +435,16 @@ async (browserPage) => {
     }))];
     await page.setViewportSize({ width: 360, height: 900 });
     await openList();
-    await page.getByRole('button', { name: 'Sau', exact: true }).waitFor();
-    check(await page.locator('.dr-pagination__pages').evaluate(el => {
-      const card = el.closest('.dr-patient-list').getBoundingClientRect();
-      return [...el.querySelectorAll('button')].every(button => {
-        const bounds = button.getBoundingClientRect();
-        return bounds.left >= card.left && bounds.right <= card.right;
-      });
-    }), 'All pagination controls remain reachable at 360px with many pages');
+    await rows.last().waitFor({ state: 'attached' });
+    check(await rows.count() === patients.length && await page.locator('.ag-rows').evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollHeight > el.clientHeight && el.scrollTop > 0 && el.clientHeight <= 300;
+    }), 'The full list stays scrollable within the narrow-screen height limit');
     await page.setViewportSize({ width: 1400, height: 1000 });
     patients = [];
     await openList();
     await page.getByText('Chưa có bệnh nhân được phân công.', { exact: true }).waitFor();
-    check((await page.locator('.dr-pagination').innerText()).includes('0–0 / 0'),
-      'An empty assigned list is different from a failed request');
+    check(await rows.count() === 0, 'An empty assigned list is different from a failed request');
     patients = originalPatients;
 
     async function openAlert(patientId, alertId) {
