@@ -146,11 +146,14 @@ without conversion to the browser's timezone. Active condition names have a
 stable name/ID order; the first displayed name does not mean the primary disease.
 
 The header supports accent-insensitive name/code/phone search and resets the
-list to all assigned patients. Each page shows up to five patients.
+list to all assigned patients. The list displays all matching patients in a
+scrollable panel, with no pagination. Its heading retains the filtered count.
 The default order prioritizes bookings today; the patient list has no alert filters or badges. The
 waiting group sorts by scheduled start. The examined group shows patients with
-completed visits outside the waiting queue, latest visit first. Group and
-page use URL parameters. Search and selected ID use navigation state.
+completed visits outside the waiting queue, latest visit first. The group
+uses a URL parameter. Search and selected ID use navigation state.
+Changing the group/search resets the scroll; selecting a patient or refreshing
+the priority order keeps the selected row in view.
 Only the selected patient loads a medical record and latest completed-exam vitals.
 Summaries and readings refresh every 10 seconds while visible. Only examination and daily-review groups are shown; the alert popup has been removed.
 
