@@ -795,3 +795,21 @@
 .dr-rx-workspace .dr-rx-card-actions { flex-wrap:wrap; }
 @media(max-width:1150px) { .dr-rx-workspace { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:600px) { .dr-rx-page .dr-rx-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .dr-rx-create { padding:14px; } }
+
+/* Alert thresholds of the watch (DR_CauHinhNguong). */
+.dr-th-card { max-width: 1100px; }
+.dr-th-pad { padding: 16px; }
+.dr-th-back { align-self: flex-start; }
+.dr-th-name { font-weight: 600; }
+.dr-th-code { font-size: 12px; }
+.dr-th-watch { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+.dr-th-used { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.dr-th-detail { max-width: 760px; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+.dr-th-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.dr-th-head h3 { margin: 0 0 4px; }
+.dr-th-note { padding: 10px 12px; border-radius: 10px; background: var(--dr-amber-bg); color: var(--dr-amber); font-size: 13px; }
+.dr-th-fields { display: grid; gap: 16px; }
+.dr-th-input { display: flex; align-items: center; gap: 8px; max-width: 220px; }
+.dr-th-input .dr-input { width: 100%; }
+.dr-th-input .dr-input[aria-invalid='true'] { border-color: var(--dr-red); }
+.dr-th-unit { color: var(--dr-sub); font-size: 13px; min-width: 32px; }

@@ -10,6 +10,7 @@ import { AppointmentListPage } from '../doctor/AppointmentListPage'
 import PatientDetailPage from '../doctor/PatientDetailPage'
 import { PatientListPage } from '../doctor/PatientListPage'
 import SymptomReportsPage from '../doctor/SymptomReportsPage'
+import { ThresholdDetailPage, ThresholdListPage } from '../doctor/ThresholdPages'
 import { WorkSchedulePage } from '../doctor/WorkSchedulePage'
 import { ForgotPasswordPage } from '../guest/ForgotPasswordPage'
 import { GuestHomePage } from '../guest/GuestHomePage'
@@ -37,6 +38,7 @@ const SUB_PAGES: Partial<Record<WebRole, RouteObject[]>> = {
   DOCTOR: [
     { path: '/doctor/appointments/:appointmentId', element: <AppointmentDetailPage /> },
     { path: '/doctor/patients/:id', element: <PatientDetailPage /> },
+    { path: '/doctor/thresholds/:patientId', element: <ThresholdDetailPage /> },
   ],
   STAFF: [
     { path: '/staff/patients/:id', element: <StaffPatientProfilePage /> },
@@ -52,6 +54,7 @@ const PAGES: Record<string, ReactNode> = {
   '/doctor/alerts': <AlertListPage />,
   '/doctor/symptom-reports': <SymptomReportsPage />,
   '/doctor/work-schedule': <WorkSchedulePage />,
+  '/doctor/thresholds': <ThresholdListPage />,
   [HOME_PATH.STAFF]: <CheckInPage />,
   '/staff/patients': <StaffPatientListPage />,
   '/staff/alerts': <AlertsPage />,
