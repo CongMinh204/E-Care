@@ -15,6 +15,7 @@ public record MedicalRecordResponse(
         Integer updatedBy,
         List<ChronicConditionResponse> chronicConditions,
         List<AppointmentSummaryDto> appointments,
-        @JsonInclude(JsonInclude.Include.NON_NULL) LatestCompletedVisitResponse latestCompletedVisit
+        @JsonInclude(JsonInclude.Include.NON_NULL) LatestCompletedVisitResponse latestCompletedVisit,
+        @JsonInclude(JsonInclude.Include.NON_NULL) PrimaryFamilyContactResponse primaryFamilyContact
 ) {
 }

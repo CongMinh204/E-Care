@@ -59,6 +59,19 @@ public class MedicalRecordController {
         );
     }
 
+    @GetMapping("/patients/{patientId}/vitals/latest-exam")
+    public ResponseEntity<ApiResponse<LatestVitalsResponse>> getLatestExamVitals(
+            @PathVariable Integer patientId, HttpServletRequest httpRequest) {
+        var reading = medicalRecordService.getLatestExamVitals(CurrentActor.fromRequest(httpRequest), patientId);
+        return ResponseEntity.ok(
+                ApiResponse.<LatestVitalsResponse>builder()
+                        .success(true)
+                        .message("Request successful")
+                        .payload(reading)
+                        .build()
+        );
+    }
+
     /**
      *  Lấy bệnh án của bệnh nhân gồm bệnh mãn tính và lịch sử khám 
      * @param patientId

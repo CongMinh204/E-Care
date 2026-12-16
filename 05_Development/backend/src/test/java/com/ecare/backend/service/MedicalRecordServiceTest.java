@@ -8,6 +8,8 @@ import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.ChronicCondition;
 import com.ecare.backend.entity.Doctor;
+import com.ecare.backend.entity.FamilyLink;
+import com.ecare.backend.entity.FamilyMember;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.entity.User;
@@ -70,7 +72,7 @@ class MedicalRecordServiceTest {
                 patientRepository, doctorRepository, familyLinkRepository, appointmentRepository);
         medicalRecordService = new MedicalRecordService(
                 medicalRecordRepository, chronicConditionRepository, accessService,
-                appointmentRepository, auditLogService, vitalReadingRepository);
+                appointmentRepository, auditLogService, vitalReadingRepository, familyLinkRepository);
     }
 
     @Test
@@ -224,6 +226,62 @@ class MedicalRecordServiceTest {
     }
 
     @Test
+    void selectedVisitVitalsStayPatientScopedAndPartial() {
+        Patient patient = samplePatient(1, 10);
+        prepareVisit(patient);
+        VitalReading reading = new VitalReading();
+        reading.setPatient(patient);
+        reading.setAppointmentId(44);
+        reading.setSystolicBp(125);
+        reading.setDiastolicBp(80);
+        reading.setTemperature(new BigDecimal("36.5"));
+        reading.setMeasuredAt(LocalDateTime.of(2026, 12, 16, 9, 25));
+        when(vitalReadingRepository.findFirstByAppointmentIdOrderByIdDesc(44)).thenReturn(Optional.of(reading));
+
+        var response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
+
+        assertThat(response.latestCompletedVisit()).extracting("vitals")
+                .extracting("heartRate", "systolicBp", "diastolicBp", "temperature", "spo2")
+                .containsExactly(null, 125, 80, new BigDecimal("36.5"), null);
+    }
+
+    @Test
+    void selectedVisitRejectsAnotherPatientsReading() {
+        prepareVisit(samplePatient(1, 10));
+        VitalReading reading = new VitalReading();
+        reading.setPatient(samplePatient(2, 10));
+        reading.setAppointmentId(44);
+        reading.setHeartRate(155);
+        when(vitalReadingRepository.findFirstByAppointmentIdOrderByIdDesc(44)).thenReturn(Optional.of(reading));
+
+        var response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
+
+        assertThat(response.latestCompletedVisit()).extracting("vitals").isNull();
+    }
+
+    @Test
+    void missingVisitReadingDoesNotBorrowWatchMeasurements() {
+        prepareVisit(samplePatient(1, 10));
+
+        var response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
+
+        assertThat(response.latestCompletedVisit()).extracting("vitals").isNull();
+        verify(vitalReadingRepository, org.mockito.Mockito.never()).findLatestWatchForPatient(any(), any());
+    }
+
+    private void prepareVisit(Patient patient) {
+        User doctorUser = new User(); doctorUser.setFullName("Test Doctor");
+        Doctor examiner = new Doctor(); examiner.setDoctorId(10); examiner.setUser(doctorUser);
+        Appointment visit = new Appointment(); visit.setAppointmentId(44); visit.setDoctor(examiner);
+        visit.setScheduledStart(LocalDateTime.of(2026, 12, 16, 9, 0));
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(medicalRecordRepository.findByPatientPatientId(1)).thenReturn(Optional.empty());
+        when(appointmentRepository.findRecentAppointments(1)).thenReturn(List.of());
+        when(appointmentRepository.findLatestCompletedForPatient(1)).thenReturn(Optional.of(visit));
+    }
+
+    @Test
     void theDoctorWhoExaminesThePatientCanViewTheRecord() {
         Patient patient = samplePatient(1, 10);
         MedicalRecord record = MedicalRecord.builder().medicalRecordId(50).patient(patient).allergies("Penicillin").build();
@@ -321,17 +379,18 @@ class MedicalRecordServiceTest {
     }
 
     @Test
-    void responsibleDoctorAndAcceptedFamilyReadSavedVitalsWithoutAMedicalRecordOrDevice() {
+    void responsibleDoctorAndAcceptedFamilyReadWatchVitalsWithoutAMedicalRecord() {
         Patient patient = samplePatient(1, 10);
         VitalReading reading = new VitalReading();
         reading.setPatient(patient);
+        reading.setDevice(new com.ecare.backend.entity.Device());
         reading.setHeartRate(78);
         reading.setSpo2(new BigDecimal("96.50"));
         reading.setMeasuredAt(LocalDateTime.of(2026, 12, 3, 8, 25));
         when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
         when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
         when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
-        when(vitalReadingRepository.findLatestForPatient(eq(1), any())).thenReturn(List.of(reading));
+        when(vitalReadingRepository.findLatestWatchForPatient(eq(1), any())).thenReturn(List.of(reading));
 
         for (CurrentActor actor : List.of(
                 new CurrentActor(300, "Doctor", "127.0.0.1"),
@@ -359,6 +418,9 @@ class MedicalRecordServiceTest {
             assertThatThrownBy(() -> medicalRecordService.getLatestVitals(actor, 1))
                     .isInstanceOf(ApiException.class)
                     .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+            assertThatThrownBy(() -> medicalRecordService.getLatestExamVitals(actor, 1))
+                    .isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         }
         verifyNoInteractions(vitalReadingRepository, auditLogService);
     }
@@ -384,5 +446,76 @@ class MedicalRecordServiceTest {
                 .gender("Male")
                 .status("Active")
                 .build();
+    }
+
+    @Test
+    void primaryContactUsesAcceptedPrimaryRelativeWithoutLegacyFallback() {
+        Patient patient = samplePatient(1, 10);
+        patient.setEmergencyContact("Legacy contact. Điện thoại: 0900000000");
+        prepareVisit(patient);
+        FamilyLink link = contact("Nguyễn Thị Hà", "Hà Nội", "0900000102");
+        when(familyLinkRepository.findAcceptedPrimaryContactsByPatientId(1)).thenReturn(List.of(link));
+        var response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
+        assertThat(response.primaryFamilyContact()).extracting("fullName", "address", "phone")
+                .containsExactly("Nguyễn Thị Hà", "Hà Nội", "0900000102");
+        link.getFamilyMember().setAddress("  ");
+        link.getFamilyMember().getUser().setPhone(null);
+        response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
+        assertThat(response.primaryFamilyContact()).extracting("fullName", "address", "phone")
+                .containsExactly("Nguyễn Thị Hà", null, null);
+    }
+
+    @Test
+    void ambiguousOrMissingPrimaryLeavesContactEmpty() {
+        prepareVisit(samplePatient(1, 10));
+        when(familyLinkRepository.findAcceptedPrimaryContactsByPatientId(1)).thenReturn(List.of(),
+                List.of(contact("One", "One address", "One phone"), contact("Two", "Two address", "Two phone")));
+        var doctor = new CurrentActor(300, "Doctor", "127.0.0.1");
+        assertThat(medicalRecordService.getMedicalRecord(doctor, 1).primaryFamilyContact()).isNull();
+        assertThat(medicalRecordService.getMedicalRecord(doctor, 1).primaryFamilyContact()).isNull();
+    }
+
+    @Test
+    void familyReaderDoesNotLoadPrimaryContact() {
+        when(patientRepository.findById(1)).thenReturn(Optional.of(samplePatient(1, 10)));
+        when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
+        var response = medicalRecordService.getMedicalRecord(new CurrentActor(201, "Family Member", "127.0.0.1"), 1);
+        assertThat(response.primaryFamilyContact()).isNull();
+        verify(familyLinkRepository, org.mockito.Mockito.never()).findAcceptedPrimaryContactsByPatientId(any());
+    }
+
+    @Test
+    void contactLookupFailureIsNotAnEmptySuccess() {
+        when(patientRepository.findById(1)).thenReturn(Optional.of(samplePatient(1, 10)));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(familyLinkRepository.findAcceptedPrimaryContactsByPatientId(1))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("Test unavailable"));
+        assertThatThrownBy(() -> medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1))
+                .isInstanceOf(org.springframework.dao.DataAccessResourceFailureException.class);
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void contactLookupFailureDoesNotSaveOrAuditHistoryUpdate() {
+        Patient patient = samplePatient(1, 10);
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        MedicalRecord saved = MedicalRecord.builder().medicalRecordId(50).patient(patient).build();
+        org.mockito.Mockito.lenient().when(medicalRecordRepository.findByPatientPatientId(1)).thenReturn(Optional.of(saved));
+        org.mockito.Mockito.lenient().when(medicalRecordRepository.save(any(MedicalRecord.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(familyLinkRepository.findAcceptedPrimaryContactsByPatientId(1))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("Test unavailable"));
+        assertThatThrownBy(() -> medicalRecordService.updateMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1,
+                new UpdateMedicalRecordRequest(null, "New allergy", null, null, null)))
+                .isInstanceOf(org.springframework.dao.DataAccessResourceFailureException.class);
+        verifyNoInteractions(auditLogService);
+        verify(medicalRecordRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    private FamilyLink contact(String name, String address, String phone) {
+        User user = new User(); user.setFullName(name); user.setPhone(phone);
+        FamilyMember family = new FamilyMember(); family.setUser(user); family.setAddress(address);
+        FamilyLink link = new FamilyLink(); link.setFamilyMember(family); link.setStatus("Accepted"); link.setPrimaryContact(true);
+        return link;
     }
 }

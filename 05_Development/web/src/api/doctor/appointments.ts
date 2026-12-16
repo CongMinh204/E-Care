@@ -49,10 +49,10 @@ export function fetchPrescribingContext(appointmentId: number) {
   return apiRequest<PrescribingContext>(`/api/v1/doctor/appointments/${appointmentId}/prescribing-context`)
 }
 
-/** The doctor's care note (DR_GhiChu). `suggestedReexamDate` is yyyy-MM-dd or null. */
-export function saveCareNote(appointmentId: number, frequencyNote: string, suggestedReexamDate: string | null) {
+/** The doctor's care note (DR_GhiChu): text only; the re-examination date is kept as it is. */
+export function saveCareNote(appointmentId: number, frequencyNote: string) {
   return apiRequest<DoctorAppointmentDetail>(`/api/v1/doctor/appointments/${appointmentId}/care-note`, {
     method: 'PUT',
-    body: { frequencyNote, suggestedReexamDate },
+    body: { frequencyNote },
   })
 }

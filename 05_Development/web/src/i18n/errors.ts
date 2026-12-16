@@ -22,6 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   CHECK_IN_NOT_TODAY: 'Chỉ check-in được lịch khám của hôm nay.',
   REEXAM_DATE_NOT_AFTER_VISIT: 'Ngày tái khám phải sau ngày khám này.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  THRESHOLD_INVALID: 'Ngưỡng cảnh báo nằm ngoài giới hạn cho phép hoặc ngưỡng thấp không nhỏ hơn ngưỡng cao.',
   DEVICE_NOT_ASSIGNED: 'Đồng hồ chưa được đăng ký hoặc chưa gán cho bệnh nhân nào.',
   ALERT_NOT_FOUND: 'Không tìm thấy cảnh báo, hoặc cảnh báo đã được xử lý.',
   SYMPTOM_REPORT_NOT_FOUND: 'Không tìm thấy báo cáo triệu chứng.',

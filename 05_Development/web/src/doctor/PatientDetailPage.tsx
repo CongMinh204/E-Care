@@ -6,6 +6,7 @@ import type { PatientProfile } from '../types/clinical'
 import { Avatar, PatientTabs } from './DoctorUi'
 import { PATIENT_TABS, type PatientTabKey } from './doctorFormat'
 import ExamResultsTab from './ExamResultsTab'
+import ChronicConditionsTab from './ChronicConditionsTab'
 import MedicalRecordTab from './MedicalRecordTab'
 import PatientOverviewTab from './PatientOverviewTab'
 import { patientAge } from './patientOverview'
@@ -83,6 +84,14 @@ export default function PatientDetailPage() {
       {tab === 'overview' && <PatientOverviewTab key={id} patientId={id} onTabChange={setTab} />}
       {tab === 'record' && (
         <MedicalRecordTab key={id} patientId={id} profile={currentProfile}
+          profileLoading={profileLoading} profileError={profileError}
+          onRetryProfile={() => {
+            setLoadedProfileId('')
+            setProfileRetry((retry) => retry + 1)
+          }} />
+      )}
+      {tab === 'conditions' && (
+        <ChronicConditionsTab key={id} patientId={id} profile={currentProfile}
           profileLoading={profileLoading} profileError={profileError}
           onRetryProfile={() => {
             setLoadedProfileId('')

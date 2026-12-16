@@ -1,0 +1,138 @@
+/* Full source form, using the existing Doctor colors and typography. */
+.dr-record-page { display: flex; flex-direction: column; gap: 24px; overflow: visible; }
+.dr-record-toolbar { width: 100%; max-width: 900px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+.dr-record-toolbar-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.dr-record-visit { flex: 1 1 240px; min-width: 0; }
+.dr-record-visit-label { color: var(--dr-sub); font-size: 12px; }
+.dr-record-visit p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.dr-record-visit strong { font-weight: 650; }
+.dr-record-toolbar .dr-record-actions { flex: none; flex-wrap: nowrap; margin-left: auto; }
+.dr-record-toolbar .dr-btn { min-height: 44px; height: auto; padding-block: 10px; white-space: nowrap; }
+.dr-record-toolbar .dr-btn:focus-visible { outline: 2px solid var(--dr-blue); outline-offset: 3px; }
+.dr-record-toolbar > p { margin: 0; }
+.dr-record.mrf-form {
+  --mrf-label-color: #334155;
+  --mrf-line-color: #64748b;
+  width: 100%;
+  max-width: 900px;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.mrf-form * { box-sizing: border-box; }
+.mrf-header { padding: 22px 20px; }
+.mrf-original-header { display: grid; grid-template-columns: 1.1fr 1.5fr 1fr; gap: 20px; font-size: .75rem; }
+.mrf-original-header .mrf-field { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+.mrf-original-header .mrf-answer { flex: 1; min-width: 30px; }
+.mrf-original-header .mrf-label { flex: none; margin-bottom: 0; }
+.mrf-template-code { margin-bottom: 8px; }
+.mrf-title { text-align: center; }
+.mrf-title h1 { margin: 5px 0 0; font-size: 1.06rem; font-weight: 750; letter-spacing: .02em; }
+.mrf-title .mrf-field { justify-content: center; margin: 15px auto 0; }
+.mrf-title .mrf-answer { flex: 0 1 120px; }
+.mrf-section-title { padding: 10px 20px; background: #f1f5fa; border-block: 1px solid var(--dr-line); }
+.mrf-section-title h2 { margin: 0; color: #27415f; font-size: .82rem; font-weight: 750; letter-spacing: .025em; }
+.mrf-body { padding: 20px; }
+.mrf-field { min-width: 0; }
+.mrf-label { display: block; margin-bottom: 5px; font-size: .75rem; font-weight: 600; color: var(--mrf-label-color); }
+.mrf-answer { display: block; min-height: 23px; border-bottom: 1px dotted var(--mrf-line-color);
+  color: var(--dr-text); font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mrf-answer.mrf-empty { min-height: 20px; color: var(--mrf-line-color); }
+.mrf-boxes { display: inline-flex; flex: none; vertical-align: middle; white-space: nowrap; }
+.mrf-box { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 19px; height: 24px;
+  margin-right: -1px; border: 1px solid var(--mrf-line-color); color: var(--dr-text); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.mrf-box:last-child { margin-right: 0; }
+.mrf-choices { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; min-height: 25px; font-size: .75rem; }
+.mrf-choice { display: inline-flex; align-items: center; white-space: nowrap; }
+.mrf-tick { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 15px; height: 15px;
+  margin-right: 6px; border: 1px solid var(--mrf-line-color); color: var(--dr-text); line-height: 1; }
+.mrf-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mrf-inline > .mrf-answer { flex: 1; min-width: 35px; }
+.mrf-date-boxes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mrf-administrative { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+.mrf-full { grid-column: 1 / -1; }
+.mrf-address-line { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 14px; }
+.mrf-address-line .mrf-label { font-size: .7rem; }
+.mrf-address-two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+.mrf-admin-codes { margin-top: 8px; font-size: .75rem; }
+.mrf-saved-address { margin-top: 9px; }
+.mrf-insurance-date, .mrf-insurance-number { font-size: .75rem; }
+.mrf-insurance-number { margin-top: 9px; }
+.mrf-patient-identifiers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.mrf-blank-arrival { color: var(--mrf-label-color); }
+.mrf-administrative > .mrf-referral { display: flex; align-items: baseline; gap: 8px; flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; }
+.mrf-referral > .mrf-label { display: inline; flex: none; margin: 0; }
+.mrf-referral > .mrf-answer { display: inline; flex: 1 0 auto; min-width: max-content; white-space: nowrap; overflow-wrap: normal; }
+.mrf-referral > .mrf-choices { display: inline-flex; flex: none; flex-wrap: nowrap; }
+.mrf-note { margin-bottom: 13px; }
+.mrf-note > b { display: block; margin-bottom: 7px; font-size: .82rem; }
+.mrf-write-line { height: 17px; border-bottom: 1px dotted var(--mrf-line-color); }
+.mrf-history-group { margin-bottom: 16px; }
+.mrf-history-group > b { font-size: .82rem; }
+.mrf-history-heading { display: flex; align-items: center; gap: 10px; }
+.mrf-history-heading > b { font-size: .82rem; }
+.mrf-history-edit { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px;
+  padding: 0; border: 1px solid var(--dr-line); border-radius: 8px; background: #fff; color: var(--dr-blue); cursor: pointer; }
+.mrf-history-edit:hover:not(:disabled) { background: var(--dr-blue-bg); border-color: var(--dr-blue); }
+.mrf-history-edit:focus-visible { outline: 2px solid var(--dr-blue); outline-offset: 3px; }
+.mrf-history-edit:disabled { opacity: .5; cursor: not-allowed; }
+.mrf-history-group > .mrf-note { margin: 10px 0 0 14px; }
+.mrf-personal-entry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  padding: 7px 0; }
+.mrf-personal-label { font-weight: 600; }
+.mrf-personal-entry > .mrf-answer { flex: 1; min-width: 0; }
+.mrf-exam-top { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; }
+.mrf-exam-vitals { align-self: start; padding: 12px; border: 1px solid var(--mrf-line-color); border-radius: 7px; background: #f8fafc; font-size: .75rem; }
+.mrf-exam-vitals > div { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.mrf-exam-vitals > div:last-child { margin-bottom: 0; }
+.mrf-exam-vitals > div > span:first-child { font-weight: 600; }
+.mrf-exam-vitals b { flex: 1; min-width: 25px; text-align: center; border-bottom: 1px dotted var(--mrf-line-color); font-weight: 650; }
+.mrf-diagnosis-line { display: flex; align-items: center; gap: 10px; }
+.mrf-diagnosis-line > .mrf-note { flex: 1; min-width: 0; }
+.mrf-treatment-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .82rem; }
+.mrf-signature-date { margin-top: 20px; text-align: right; font-size: .75rem; font-style: italic; }
+.mrf-signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; margin-top: 8px; text-align: center; font-size: .82rem; break-inside: avoid; }
+.mrf-signatures em { display: block; font-size: .85em; }
+.mrf-signatures .mrf-field { max-width: 220px; margin: auto; }
+.mrf-sign-space { display: block; height: 48px; }
+.mrf-handover { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; margin-top: 20px; font-size: .75rem; break-inside: avoid; }
+.mrf-handover table { width: 100%; border-collapse: collapse; }
+.mrf-handover caption { margin-bottom: 7px; text-align: left; font-weight: 650; }
+.mrf-handover th, .mrf-handover td { padding: 7px 10px; border: 1px solid var(--mrf-line-color); text-align: left; }
+.mrf-handover th:last-child { width: 65px; }
+.mrf-handover-signatures > .mrf-field { margin-bottom: 20px; }
+.mrf-handover-signatures .mrf-sign-space { height: 20px; }
+.mrf-supplement { background: #fcfdff; }
+.mrf-supplement > .mrf-field + .mrf-field, .mrf-conditions { margin-top: 12px; }
+.mrf-condition { padding: 10px 0; border-bottom: 1px solid var(--dr-line); overflow-wrap: anywhere; }
+.mrf-condition:last-child { border-bottom: 0; }
+.mrf-condition-details { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; font-size: .75rem; color: var(--dr-sub); }
+.mrf-condition p { margin: 6px 0 0; white-space: pre-wrap; }
+.mrf-prescriptions { margin-top: 16px; }
+.mrf-medications { width: 100%; border-collapse: collapse; font-size: .75rem; table-layout: fixed; }
+.mrf-medications caption { margin-bottom: 7px; text-align: left; font-weight: 650; }
+.mrf-medications th, .mrf-medications td { padding: 8px; border: 1px solid var(--mrf-line-color); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mrf-medications th { background: #f3f6fb; color: var(--dr-sub); }
+.mrf-medications p { margin: 5px 0 0; white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .mrf-original-header { grid-template-columns: 1fr; gap: 14px; }
+  .mrf-original-header > div:first-child, .mrf-original-header > div:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .mrf-original-header .mrf-title { grid-row: 1; }
+  .mrf-administrative, .mrf-address-line, .mrf-address-two, .mrf-exam-top, .mrf-handover { grid-template-columns: 1fr; }
+  .mrf-header { padding: 20px 16px; }
+  .mrf-body { padding: 16px; }
+  .mrf-section-title { padding: 10px 16px; }
+  .mrf-date-boxes { gap: 4px; }
+  .mrf-patient-identifiers { gap: 16px; }
+  .mrf-signatures { gap: 16px; }
+}
+@media (max-width: 600px) {
+  .dr-record-toolbar .dr-record-actions { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .mrf-history-edit { width: 44px; height: 44px; }
+}
+@media print {
+  .mrf-history-edit { display: none; }
+  .dr-record.mrf-form { max-width: none; border: 0; box-shadow: none; overflow: visible; }
+  .mrf-form .mrf-section-title { break-after: avoid; }
+  .mrf-form .mrf-referral { overflow: visible; }
+  .mrf-form tr { break-inside: avoid; }
+}

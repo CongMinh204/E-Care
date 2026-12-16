@@ -44,6 +44,13 @@ export const MENUS: Record<WebRole, MenuItem[]> = {
     { path: '/doctor/alerts', label: 'Cảnh báo', icon: 'alert' },
     { path: '/doctor/symptom-reports', label: 'Báo cáo triệu chứng', icon: 'message' },
     {
+      path: '/doctor/thresholds',
+      label: 'Cấu hình ngưỡng',
+      icon: 'sliders',
+      title: 'Cấu hình ngưỡng cảnh báo',
+      subtitle: 'Ngưỡng nhịp tim và SpO₂ của đồng hồ cho từng bệnh nhân',
+    },
+    {
       path: '/doctor/work-schedule',
       label: 'Lịch làm việc',
       icon: 'calendar',

@@ -70,6 +70,7 @@ public enum ErrorCode {
     REEXAM_DATE_NOT_AFTER_VISIT(HttpStatus.BAD_REQUEST, "The re-examination date must be after the visit"),
     REEXAM_CHOICE_REQUIRED(HttpStatus.BAD_REQUEST, "Choose whether a re-examination is needed"),
     REEXAM_DATE_REQUIRED(HttpStatus.BAD_REQUEST, "A re-examination date is needed"),
+    THRESHOLD_INVALID(HttpStatus.BAD_REQUEST, "The alert thresholds are out of range or in the wrong order"),
     DEVICE_NOT_ASSIGNED(HttpStatus.NOT_FOUND, "The watch is not registered or not assigned to a patient"),
     ALERT_NOT_FOUND(HttpStatus.NOT_FOUND, "Alert not found or already handled"),
     SYMPTOM_NOT_FOUND(HttpStatus.NOT_FOUND, "Symptom not found"),
