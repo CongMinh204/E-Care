@@ -49,25 +49,38 @@ public class MedicalRecordService {
         Patient patient = patientAccessService.findPatientOrThrow(patientId);
         patientAccessService.requireCanViewMedicalRecord(actor, patient);
 
-        List<VitalReading> readings = vitalReadingRepository.findLatestForPatient(
+        List<VitalReading> readings = vitalReadingRepository.findLatestWatchForPatient(
                 patientId, PageRequest.of(0, 1));
         auditLogService.record(
                 actor.userId(), "VIEW_VITAL_READING", "Patient", patientId.longValue(),
-                "Viewed latest saved vital reading for patient " + patientId, actor.ipAddress());
+                "Viewed latest saved watch vital reading for patient " + patientId, actor.ipAddress());
 
+        return toLatestVitals(patientId, readings);
+    }
+
+    @Transactional(readOnly = true)
+    public LatestVitalsResponse getLatestExamVitals(CurrentActor actor, Integer patientId) {
+        Patient patient = patientAccessService.findPatientOrThrow(patientId);
+        patientAccessService.requireCanViewMedicalRecord(actor, patient);
+
+        var vitals = appointmentRepository.findLatestCompletedForPatient(patientId)
+                .map(appointment -> completedVisitVitals(patientId, appointment.getAppointmentId()))
+                .orElse(null);
+        auditLogService.record(
+                actor.userId(), "VIEW_VITAL_READING", "Patient", patientId.longValue(),
+                "Viewed latest completed examination vital reading for patient " + patientId, actor.ipAddress());
+
+        return vitals == null ? null : new LatestVitalsResponse(
+                patientId, vitals.heartRate(), vitals.spo2(), vitals.measuredAt());
+    }
+
+    private LatestVitalsResponse toLatestVitals(Integer patientId, List<VitalReading> readings) {
         if (readings.isEmpty()) {
             return null;
         }
         VitalReading reading = readings.getFirst();
-        Integer heartRate = reading.getHeartRate();
-        if (heartRate != null && heartRate <= 0) {
-            heartRate = null;
-        }
-        BigDecimal spo2 = reading.getSpo2();
-        if (spo2 != null && spo2.signum() <= 0) {
-            spo2 = null;
-        }
-        return new LatestVitalsResponse(patientId, heartRate, spo2, reading.getMeasuredAt());
+        return new LatestVitalsResponse(patientId, positive(reading.getHeartRate()),
+                positive(reading.getSpo2()), reading.getMeasuredAt());
     }
 
     @Transactional(readOnly = true)

@@ -79,7 +79,7 @@ async (browserPage) => {
       } else if (path.endsWith('/prescriptions')) payload = [];
       else if (path.endsWith('/medical-record')) payload = { medicalRecordId: 1, patientId: 7,
         chronicConditions: [], appointments: [], allergies: null, pastDiagnoses: null };
-      else if (path.endsWith('/vitals/latest')) {
+      else if (path.endsWith('/vitals/latest-exam')) {
         status = state.vitalsStatus;
         const patientId = Number(path.split('/')[4]);
         payload = state.emptyVitals ? null : { patientId, heartRate: 78, spo2: 97,
@@ -137,7 +137,9 @@ async (browserPage) => {
     check(document.querySelectorAll('.dr-overview > section').length === 3, 'three overview cards');
     check(!document.querySelector('.dr-overview').textContent.match(/Huyết áp|Nhiệt độ|Thông tin cá nhân|Bình thường/), 'no duplicate profile, unsupported vitals or invented classification');
     check(card('vitals').textContent.includes('78') && card('vitals').textContent.includes('97'), 'saved readings from the medical-record API');
-    check(card('vitals').textContent.includes('10/12/2026') && card('vitals').textContent.includes('07:05'), 'original clinic-local measurement timestamp');
+    check(!card('vitals').textContent.includes('Đo lúc'), 'omits the measurement timestamp in overview');
+    check(card('vitals').textContent.includes('Chỉ số lần khám gần nhất'), 'labels examination readings explicitly');
+    check(!card('adherence').textContent.includes('30 ngày ·'), 'omits the adherence date range line');
     check(card('adherence').textContent.includes('79') && card('adherence').textContent.includes('11'), 'backend adherence counts');
     check(state.requests.some(r => r.query.includes('from=2026-11-13T00%3A00%3A00') && r.query.includes('to=2026-12-12T23%3A59%3A59')), 'exact inclusive thirty-day range');
     check(card('appointment').textContent.includes('10:30') && !card('appointment').textContent.includes('Tái khám định kỳ'), 'upcoming clinic appointment without invented reason');
@@ -169,7 +171,7 @@ async (browserPage) => {
     state.watchPatient = 7; state.vitalsStatus = 500; state.refresh();
     await wait(() => card('vitals').querySelector('[role="alert"]'));
     state.vitalsStatus = 200; state.emptyVitals = true; click('Thử lại chỉ số');
-    await wait(() => card('vitals').textContent.includes('Chưa có chỉ số đã lưu'));
+    await wait(() => card('vitals').textContent.includes('Chưa có số đo khi khám'));
     state.vitalsStatus = 403; state.refresh();
     await wait(() => card('vitals').querySelector('[role="alert"]'));
     check(true, 'forbidden saved readings are an error instead of an empty reading');
@@ -211,8 +213,8 @@ async (browserPage) => {
       else delete document.hidden;
     } else skipped.push('Preview fixes document.hidden; visibility simulation is unavailable in this harness.');
     state.clock = Date.parse('2026-12-12T17:30:00Z'); state.refresh();
-    await wait(() => card('adherence').textContent.includes('14/11/2026'));
-    check(card('adherence').textContent.includes('13/12/2026'), 'polling refreshes the inclusive range across clinic midnight');
+    await wait(() => state.requests.some(r => r.query.includes('from=2026-11-14T00%3A00%3A00') && r.query.includes('to=2026-12-13T23%3A59%3A59')));
+    check(!card('adherence').textContent.includes('30 ngày ·'), 'date range stays hidden across clinic midnight');
     await wait(() => card('appointment').textContent.includes('08:00'));
     check(card('appointment').textContent.includes('Hôm nay'), 'appointment label follows the refreshed clinic date');
     state.clock = Date.parse('2026-12-12T00:30:00Z'); state.refresh();
@@ -225,8 +227,8 @@ async (browserPage) => {
     click('Mở buổi khám'); await wait(() => location.pathname === '/doctor/appointments/71');
     check(true, 'opens the displayed appointment');
     navigate('/doctor/patients/7'); await wait(() => card('vitals')?.textContent.includes('78'));
-    click('Xem chỉ số'); await wait(() => document.querySelector('.dr-tab--on')?.textContent === 'Chỉ số sinh tồn');
-    check(true, 'vital shortcut selects real vital-sign tab');
+    click('Xem kết quả khám'); await wait(() => document.querySelector('.dr-tab--on')?.textContent === 'Kết quả khám');
+    check(true, 'examination vital shortcut selects exam results');
     click('Tổng quan'); await wait(() => card('adherence')?.textContent.includes('88'));
     check(state.unexpected.length === 0, 'all application API calls intercepted without unexpected requests');
     check(state.errors.length === 0, 'no browser runtime errors');

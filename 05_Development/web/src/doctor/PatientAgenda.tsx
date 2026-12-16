@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
-import { fetchLatestVitals, fetchMedicalRecord } from '../api/doctor/medicalRecord'
+import { fetchLatestExamVitals, fetchMedicalRecord } from '../api/doctor/medicalRecord'
 import { errorMessage } from '../i18n/errors'
 import { getReviewErrorMessage } from './clinicalErrors'
 import type { DoctorPatientSummary, ReviewAction } from '../api/doctor/patients'
@@ -78,7 +78,7 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall }: Pro
       if (document.hidden || pending) return
       pending = true
       try {
-        const data = await fetchLatestVitals(String(patientId))
+        const data = await fetchLatestExamVitals(String(patientId))
         if (!active) return
         if (data && data.patientId !== patientId) throw Error('Unexpected patient reading')
         setReading(data)
@@ -125,11 +125,11 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall }: Pro
       <div className="ag-body">
         <section className="ag-observations">
           <div className="ag-flex">
-            <h3>Sinh hiệu gần nhất</h3>
+            <h3>Chỉ số lần khám gần nhất</h3>
             {reading && <small><Icon name="clock" size={15} /> {formatClinicDate(reading.measuredAt, true)}</small>}
           </div>
           {vitalsError ? (
-            <p>Không tải được sinh hiệu. <button className="link" onClick={() => setVitalsRetry(n => n + 1)}>Thử lại</button></p>
+            <p>Không tải được chỉ số lần khám. <button className="link" onClick={() => setVitalsRetry(n => n + 1)}>Thử lại</button></p>
           ) : reading ? (
             <div className="ag-vitals">
               <div>
@@ -147,7 +147,7 @@ export function PatientAgenda({ patient, now, onReview, onProfile, onCall }: Pro
                 </div>
               </div>
             </div>
-          ) : <small>{reading === undefined ? 'Đang tải sinh hiệu…' : 'Chưa có số đo'}</small>}
+          ) : <small>{reading === undefined ? 'Đang tải chỉ số lần khám…' : 'Chưa có số đo khi khám'}</small>}
         </section>
         <div className="ag-flex">
           <h3>Hồ sơ y tế</h3>

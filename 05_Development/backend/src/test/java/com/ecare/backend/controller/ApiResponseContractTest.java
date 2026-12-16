@@ -243,6 +243,25 @@ class ApiResponseContractTest {
     }
 
     @Test
+    void latestExamVitalsUsesTheSharedEnvelopeForValuesAndEmptyMeasurements() throws Exception {
+        when(medicalRecordService.getLatestExamVitals(ACTOR, 1)).thenReturn(
+                new LatestVitalsResponse(1, 78, null, LocalDateTime.of(2026, 12, 3, 8, 25)));
+        mvc.perform(get("/api/v1/patients/1/vitals/latest-exam"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Request successful"))
+                .andExpect(jsonPath("$.payload.patientId").value(1))
+                .andExpect(jsonPath("$.payload.heartRate").value(78))
+                .andExpect(jsonPath("$.payload.spo2").doesNotExist())
+                .andExpect(jsonPath("$.payload.measuredAt").value("2026-12-03T08:25:00"))
+                .andExpect(jsonPath("$.code").doesNotExist());
+        mvc.perform(get("/api/v1/patients/2/vitals/latest-exam"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").doesNotExist());
+    }
+
+    @Test
     void latestSavedVitalsReturnSuccessfulEmptyResultWhenNoMeasurementExists() throws Exception {
         mvc.perform(get("/api/v1/patients/1/vitals/latest"))
                 .andExpect(status().isOk())
