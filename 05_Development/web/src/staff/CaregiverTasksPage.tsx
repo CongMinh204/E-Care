@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  cancelStaffCaregiverTask,
   getStaffCaregiverTaskDetail,
+  listAvailableCaregiversForTask,
   listStaffCaregiverTasks,
   notifyStaffCaregiverLate,
+  reassignStaffCaregiverTask,
+  type AvailableCaregiverOption,
   type CareTaskStatus,
   type StaffCareTaskDetail,
   type StaffCareTaskItem,
@@ -96,6 +100,18 @@ export default function CaregiverTasksPage() {
   const [notifyingLate, setNotifyingLate] = useState(false)
   const [lateMsg, setLateMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
+  const [availableCaregivers, setAvailableCaregivers] = useState<AvailableCaregiverOption[]>([])
+  const [loadingCandidates, setLoadingCandidates] = useState(false)
+  const [selectedCaregiverId, setSelectedCaregiverId] = useState('')
+  const [reassignReason, setReassignReason] = useState('')
+  const [reassigning, setReassigning] = useState(false)
+  const [reassignMsg, setReassignMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelErr, setCancelErr] = useState<string | null>(null)
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300)
     return () => clearTimeout(timer)
@@ -169,18 +185,94 @@ export default function CaregiverTasksPage() {
   const safePage = Math.min(page, pageCount - 1)
   const pagedItems = shownItems.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
+  const loadAvailableCaregivers = async (taskId: number) => {
+    setLoadingCandidates(true)
+    try {
+      const list = await listAvailableCaregiversForTask(taskId)
+      setAvailableCaregivers(list)
+      setSelectedCaregiverId(list.length > 0 ? String(list[0].caregiverId) : '')
+    } catch {
+      setAvailableCaregivers([])
+      setSelectedCaregiverId('')
+    } finally {
+      setLoadingCandidates(false)
+    }
+  }
+
   const openDetail = async (item: StaffCareTaskItem) => {
     setDetailLoading(true)
     setLateMsg(null)
     setLateEta('15')
     setLateNote('')
+    setReassignMsg(null)
+    setReassignReason('')
+    setAvailableCaregivers([])
+    setSelectedCaregiverId('')
+    setCancelModalOpen(false)
+    setCancelReason('')
+    setCancelErr(null)
     try {
       const detail = await getStaffCaregiverTaskDetail(item.id)
       setSelected(detail)
+      if (detail.status === 'Assigned' && !detail.checkInTime) {
+        void loadAvailableCaregivers(detail.id)
+      }
     } catch (err) {
       setErrMsg(errorMessage(err))
     } finally {
       setDetailLoading(false)
+    }
+  }
+
+  const handleReassign = async () => {
+    if (!selected) return
+    const cgId = Number.parseInt(selectedCaregiverId, 10)
+    if (!Number.isFinite(cgId)) {
+      setReassignMsg({ ok: false, text: 'Vui lòng chọn người chăm sóc thay thế.' })
+      return
+    }
+    setReassigning(true)
+    setReassignMsg(null)
+    try {
+      const updated = await reassignStaffCaregiverTask(selected.id, {
+        caregiverId: cgId,
+        reason: reassignReason.trim() || undefined,
+      })
+      setSelected(updated)
+      setReassignReason('')
+      setReassignMsg({
+        ok: true,
+        text: `Đã đổi người chăm sóc sang ${updated.assignedCaregiverName ?? 'nhân viên mới'} và gửi thông báo cho gia đình.`,
+      })
+      void loadList()
+      void loadAvailableCaregivers(updated.id)
+    } catch (err) {
+      setReassignMsg({ ok: false, text: errorMessage(err) })
+    } finally {
+      setReassigning(false)
+    }
+  }
+
+  const handleConfirmStaffCancel = async () => {
+    if (!selected) return
+    const trimmed = cancelReason.trim()
+    if (!trimmed) {
+      setCancelErr('Vui lòng nhập lý do hủy ca để thông báo cho gia đình.')
+      return
+    }
+    setCancelling(true)
+    setCancelErr(null)
+    try {
+      const updated = await cancelStaffCaregiverTask(selected.id, { reason: trimmed })
+      setSelected(updated)
+      setCancelModalOpen(false)
+      setCancelReason('')
+      setReassignMsg({ ok: true, text: 'Đã hủy ca chăm sóc và gửi thông báo xin lỗi đến gia đình.' })
+      void loadList()
+    } catch (err) {
+      setCancelErr(errorMessage(err))
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -643,6 +735,104 @@ export default function CaregiverTasksPage() {
                     </button>
                   </div>
                 )}
+
+                {selected.status === 'Assigned' && !selected.checkInTime && (
+                  <div
+                    style={{
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 10,
+                      padding: 12,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                      Xử lý khi nhân viên không thể đến
+                    </div>
+
+                    <div className="st-field">
+                      <label htmlFor="reassign-cg" style={{ fontSize: 12 }}>
+                        Đổi sang người chăm sóc rảnh khác
+                      </label>
+                      {loadingCandidates ? (
+                        <div style={{ fontSize: 13, color: '#64748b' }}>Đang tìm nhân viên rảnh...</div>
+                      ) : availableCaregivers.length === 0 ? (
+                        <div style={{ fontSize: 13, color: '#b45309', fontWeight: 600 }}>
+                          Hiện không còn người chăm sóc nào rảnh trong khung giờ này.
+                        </div>
+                      ) : (
+                        <select
+                          id="reassign-cg"
+                          className="st-input"
+                          value={selectedCaregiverId}
+                          onChange={(e) => setSelectedCaregiverId(e.target.value)}
+                        >
+                          {availableCaregivers.map((cg) => (
+                            <option key={cg.caregiverId} value={cg.caregiverId}>
+                              {cg.fullName}
+                              {cg.phone ? ` (${cg.phone})` : ''} · {cg.openTasksOnDate} ca trong ngày
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    {availableCaregivers.length > 0 && (
+                      <>
+                        <div className="st-field">
+                          <label htmlFor="reassign-reason" style={{ fontSize: 12 }}>
+                            Lý do đổi người (tùy chọn)
+                          </label>
+                          <input
+                            id="reassign-reason"
+                            className="st-input"
+                            value={reassignReason}
+                            onChange={(e) => setReassignReason(e.target.value)}
+                            placeholder="Ví dụ: Nhân viên cũ có việc đột xuất..."
+                            maxLength={500}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          className="st-btn st-btn--block"
+                          disabled={reassigning || !selectedCaregiverId}
+                          onClick={() => void handleReassign()}
+                        >
+                          {reassigning ? 'Đang điều phối...' : 'Đổi người chăm sóc'}
+                        </button>
+                      </>
+                    )}
+
+                    {reassignMsg && (
+                      <div className={`st-msg ${reassignMsg.ok ? 'st-msg--ok' : 'st-msg--err'}`}>
+                        {reassignMsg.text}
+                      </div>
+                    )}
+
+                    <hr style={{ border: 0, borderTop: '1px solid #e2e8f0', width: '100%', margin: '2px 0' }} />
+
+                    <button
+                      type="button"
+                      className="st-btn st-btn--ghost st-btn--block"
+                      style={{ color: '#dc2626', borderColor: '#fecaca' }}
+                      onClick={() => {
+                        setCancelReason('Người chăm sóc không thể đến theo lịch hẹn')
+                        setCancelErr(null)
+                        setCancelModalOpen(true)
+                      }}
+                    >
+                      Hủy ca sự cố (Không đến)
+                    </button>
+                  </div>
+                )}
+
+                {selected.status === 'Cancelled' && reassignMsg && (
+                  <div className={`st-msg ${reassignMsg.ok ? 'st-msg--ok' : 'st-msg--err'}`}>
+                    {reassignMsg.text}
+                  </div>
+                )}
                 <div>
                   <strong>Khung giờ:</strong> {formatRange(selected.preferredStart, selected.preferredEnd)}
                 </div>
@@ -670,6 +860,84 @@ export default function CaregiverTasksPage() {
           </div>
         )}
       </div>
+
+      {/* Centered Staff Cancel Confirmation Modal */}
+      {cancelModalOpen && selected && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!cancelling) setCancelModalOpen(false)
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.48)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            zIndex: 1000,
+          }}
+        >
+          <div
+            className="st-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 440,
+              padding: 22,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)',
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: 18, color: '#991b1b' }}>
+              Xác nhận hủy ca chăm sóc #{selected.id}
+            </h3>
+            <p style={{ margin: 0, fontSize: 14, color: '#475569', lineHeight: 1.5 }}>
+              Hệ thống sẽ hủy ca <strong>{selected.taskName}</strong> của{' '}
+              <strong>{selected.patientName}</strong> và tự động gửi thông báo xin lỗi đến Người cao
+              tuổi & Người thân.
+            </p>
+            <div className="st-field">
+              <label htmlFor="staff-cancel-reason">
+                Lý do hủy ca <span style={{ color: '#dc2626' }}>*</span>
+              </label>
+              <textarea
+                id="staff-cancel-reason"
+                className="st-input st-textarea"
+                rows={3}
+                maxLength={500}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Nhập lý do hủy ca để gửi cho gia đình..."
+              />
+            </div>
+            {cancelErr && <div className="st-msg st-msg--err">{cancelErr}</div>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+              <button
+                type="button"
+                className="st-btn st-btn--ghost"
+                disabled={cancelling}
+                onClick={() => setCancelModalOpen(false)}
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                className="st-btn"
+                disabled={cancelling}
+                style={{ backgroundColor: '#dc2626', borderColor: '#dc2626' }}
+                onClick={() => void handleConfirmStaffCancel()}
+              >
+                {cancelling ? 'Đang hủy ca...' : 'Xác nhận hủy ca'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

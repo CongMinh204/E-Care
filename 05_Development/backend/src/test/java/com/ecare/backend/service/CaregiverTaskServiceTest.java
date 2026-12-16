@@ -10,6 +10,8 @@ import com.ecare.backend.dto.caretask.CareTaskResponse;
 import com.ecare.backend.dto.caretask.CreateCareTaskRequest;
 import com.ecare.backend.dto.caretask.NextAvailableResponse;
 import com.ecare.backend.dto.caretask.NotifyLateArrivalRequest;
+import com.ecare.backend.dto.caretask.ReassignCaregiverRequest;
+import com.ecare.backend.dto.caretask.StaffCancelCareTaskRequest;
 import com.ecare.backend.dto.caretask.SubmitCareTaskFeedbackRequest;
 import com.ecare.backend.entity.Caregiver;
 import com.ecare.backend.entity.CaregiverTask;
@@ -339,6 +341,50 @@ class CaregiverTaskServiceTest {
         assertThat(detail.isLate()).isTrue();
         assertThat(detail.lateMinutes()).isGreaterThanOrEqualTo(25L);
         assertThat(detail.lateNotifiedAt()).isNotNull();
+    }
+
+    @Test
+    void staffCanReassignToFreeCaregiver_andCancelNoShowTask() {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        CaregiverTask task = new CaregiverTask();
+        task.setId(705);
+        task.setPatient(patient);
+        task.setCaregiverTaskType(taskType);
+        task.setRequestedBy(elderlyUser);
+        task.setAssignedCaregiver(cg1);
+        task.setPreferredStart(now.minusMinutes(20));
+        task.setPreferredEnd(now.plusMinutes(40));
+        task.setStatus(CaregiverTaskService.STATUS_ASSIGNED);
+        task.setRequestNote(CareTaskMetadataHelper.encodeTaskRequestNote(
+                List.of(1), 100_000L, 100_000L, null, null, now.minusMinutes(5), now.minusMinutes(2), "Can nuoc am"));
+
+        when(caregiverTaskRepository.findDetailedById(705)).thenReturn(Optional.of(task));
+        when(caregiverRepository.findAllByUserStatus(UserStatus.Active)).thenReturn(List.of(cg1, cg2));
+        when(caregiverRepository.findById(2)).thenReturn(Optional.of(cg2));
+        when(caregiverTaskRepository.findByAssignedCaregiverIdInAndStatusIn(anyCollection(), anyCollection()))
+                .thenReturn(List.of(task));
+        when(caregiverTaskRepository.save(any(CaregiverTask.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.findById(10)).thenReturn(Optional.of(elderlyUser));
+        when(familyLinkRepository.findAcceptedByPatientIdOrderByIdAsc(100)).thenReturn(List.of());
+        when(medicalRecordRepository.findByPatientPatientId(100)).thenReturn(Optional.empty());
+
+        // 1. Available caregivers excludes current cg1 and lists free cg2
+        var candidates = service.listAvailableCaregiversForTask(705);
+        assertThat(candidates).hasSize(1);
+        assertThat(candidates.get(0).caregiverId()).isEqualTo(2);
+
+        // 2. Staff reassigns to cg2 -> caregiver updated, lateNotifiedAt reset, note preserved
+        CurrentActor staffActor = new CurrentActor(2, "Staff", "127.0.0.1");
+        var reassigned = service.reassignCaregiver(
+                705, new ReassignCaregiverRequest(2, "Nhan vien cu bi hong xe"), staffActor);
+        assertThat(reassigned.assignedCaregiverId()).isEqualTo(2);
+        assertThat(reassigned.lateNotifiedAt()).isNull();
+        assertThat(reassigned.requestNote()).isEqualTo("Can nuoc am");
+
+        // 3. Staff cancels no-show task -> status becomes Cancelled
+        var cancelled = service.cancelTaskByStaff(
+                705, new StaffCancelCareTaskRequest("Khong co nguoi thay the"), staffActor);
+        assertThat(cancelled.status()).isEqualTo(CaregiverTaskService.STATUS_CANCELLED);
     }
 
     private static Caregiver makeCaregiver(int id, int userId, String name) {
