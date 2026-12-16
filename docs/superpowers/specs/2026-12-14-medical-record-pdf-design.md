@@ -1,3 +1,5 @@
+> Superseded on 2026-12-16: omission/shortened numbering/default-value layout is replaced by `2026-12-16-outpatient-full-form-design.md`. Follow the complete form, I.13/I.14 exception and separate chronic-condition management tab there; original access/export safeguards still apply.
+
 # Doctor Medical Record and PDF Design
 
 ## Approved outcome

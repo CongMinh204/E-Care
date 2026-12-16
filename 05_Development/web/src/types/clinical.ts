@@ -54,6 +54,15 @@ export interface AppointmentSummary {
   checkInTime?: string | null
 }
 
+export interface CompletedVisitVitals {
+  heartRate?: number | null
+  systolicBp?: number | null
+  diastolicBp?: number | null
+  temperature?: number | null
+  spo2?: number | null
+  measuredAt?: string | null
+}
+
 export interface LatestCompletedVisit {
   appointmentId: number
   doctorId: number
@@ -68,6 +77,13 @@ export interface LatestCompletedVisit {
   conclusion?: string | null
   advice?: string | null
   suggestedReexamDate?: string | null
+  vitals?: CompletedVisitVitals | null
+}
+
+export interface PrimaryFamilyContact {
+  fullName?: string | null
+  address?: string | null
+  phone?: string | null
 }
 
 export interface MedicalRecord {
@@ -83,6 +99,7 @@ export interface MedicalRecord {
   chronicConditions: ChronicCondition[]
   appointments: AppointmentSummary[]
   latestCompletedVisit?: LatestCompletedVisit | null
+  primaryFamilyContact?: PrimaryFamilyContact | null
 }
 
 export interface LatestVitals {

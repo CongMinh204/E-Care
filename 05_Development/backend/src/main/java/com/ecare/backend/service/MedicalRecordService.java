@@ -2,10 +2,12 @@ package com.ecare.backend.service;
 
 import com.ecare.backend.dto.medicalrecord.AppointmentSummaryDto;
 import com.ecare.backend.dto.medicalrecord.ChronicConditionResponse;
+import com.ecare.backend.dto.medicalrecord.CompletedVisitVitalsResponse;
 import com.ecare.backend.dto.medicalrecord.CreateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.LatestVitalsResponse;
 import com.ecare.backend.dto.medicalrecord.LatestCompletedVisitResponse;
 import com.ecare.backend.dto.medicalrecord.MedicalRecordResponse;
+import com.ecare.backend.dto.medicalrecord.PrimaryFamilyContactResponse;
 import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
 import com.ecare.backend.entity.ChronicCondition;
@@ -17,6 +19,7 @@ import com.ecare.backend.exception.ErrorCode;
 import com.ecare.backend.repository.AppointmentRepository;
 import com.ecare.backend.repository.ChronicConditionRepository;
 import com.ecare.backend.repository.MedicalRecordRepository;
+import com.ecare.backend.repository.FamilyLinkRepository;
 import com.ecare.backend.repository.VitalReadingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -39,6 +42,7 @@ public class MedicalRecordService {
     private final AppointmentRepository appointmentRepository;
     private final AuditLogService auditLogService;
     private final VitalReadingRepository vitalReadingRepository;
+    private final FamilyLinkRepository familyLinkRepository;
 
     @Transactional(readOnly = true)
     public LatestVitalsResponse getLatestVitals(CurrentActor actor, Integer patientId) {
@@ -72,6 +76,7 @@ public class MedicalRecordService {
 
         // Enforce UC-14 whitelist: only the responsible doctor or an accepted family member.
         patientAccessService.requireCanViewMedicalRecord(actor, patient);
+        var primaryContact = primaryFamilyContact(actor, patientId);
 
         MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId).orElse(null);
         if (record == null) {
@@ -80,7 +85,7 @@ public class MedicalRecordService {
             auditLogService.record(actor.userId(), "VIEW_MEDICAL_RECORD", "Patient", patientId.longValue(),
                     "Viewed medical record for patient " + patientId + " (no record saved yet)", actor.ipAddress());
             return new MedicalRecordResponse(null, patientId, null, null, null, null, null, null,
-                    List.of(), appointments, latestCompletedVisit(actor, patientId));
+                    List.of(), appointments, latestCompletedVisit(actor, patientId), primaryContact);
         }
 
         List<ChronicConditionResponse> conditions = chronicConditionRepository
@@ -100,7 +105,7 @@ public class MedicalRecordService {
                 actor.ipAddress()
         );
 
-        return toRecordResponse(record, conditions, appointments, latestCompletedVisit(actor, patientId));
+        return toRecordResponse(record, conditions, appointments, latestCompletedVisit(actor, patientId), primaryContact);
     }
 
     @Transactional
@@ -111,6 +116,7 @@ public class MedicalRecordService {
 
         // Kiểm tra người thực hiện có phải bác sĩ phụ trách bệnh nhân này không; ném ngoại lệ nếu không đúng
         patientAccessService.requireResponsibleDoctor(actor, patient);
+        var primaryContact = primaryFamilyContact(actor, patientId);
 
         MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
                 .orElseGet(() -> MedicalRecord.builder().patient(patient).build());
@@ -150,7 +156,7 @@ public class MedicalRecordService {
 
         List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
 
-        return toRecordResponse(saved, conditions, appointments, latestCompletedVisit(actor, patientId));
+        return toRecordResponse(saved, conditions, appointments, latestCompletedVisit(actor, patientId), primaryContact);
     }
 
     @Transactional
@@ -269,14 +275,51 @@ public class MedicalRecordService {
                     doctor.getSpecialty(), appointment.getScheduledStart(), appointment.getCheckInTime(),
                     appointment.getReason(), appointment.getSymptoms(), appointment.getFindings(),
                     appointment.getDiagnosis(), appointment.getConclusion(), appointment.getAdvice(),
-                    appointment.getSuggestedReexamDate());
+                    appointment.getSuggestedReexamDate(),
+                    completedVisitVitals(patientId, appointment.getAppointmentId()));
         }).orElse(null);
+    }
+
+    private PrimaryFamilyContactResponse primaryFamilyContact(CurrentActor actor, Integer patientId) {
+        if (!actor.isDoctor()) return null;
+        var contacts = familyLinkRepository.findAcceptedPrimaryContactsByPatientId(patientId);
+        if (contacts.size() != 1) return null;
+        var family = contacts.getFirst().getFamilyMember();
+        var user = family.getUser();
+        return new PrimaryFamilyContactResponse(
+                contactValue(user.getFullName()), contactValue(family.getAddress()), contactValue(user.getPhone()));
+    }
+
+    private static String contactValue(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private CompletedVisitVitalsResponse completedVisitVitals(Integer patientId, Integer appointmentId) {
+        return vitalReadingRepository.findFirstByAppointmentIdOrderByIdDesc(appointmentId)
+                .filter(reading -> reading.getPatient() != null
+                        && patientId.equals(reading.getPatient().getPatientId())
+                        && appointmentId.equals(reading.getAppointmentId())
+                        && reading.getDevice() == null)
+                .map(reading -> new CompletedVisitVitalsResponse(
+                        positive(reading.getHeartRate()), positive(reading.getSystolicBp()),
+                        positive(reading.getDiastolicBp()), positive(reading.getTemperature()),
+                        positive(reading.getSpo2()), reading.getMeasuredAt()))
+                .orElse(null);
+    }
+
+    private static Integer positive(Integer value) {
+        return value != null && value > 0 ? value : null;
+    }
+
+    private static BigDecimal positive(BigDecimal value) {
+        return value != null && value.signum() > 0 ? value : null;
     }
 
     private MedicalRecordResponse toRecordResponse(MedicalRecord record,
                                                    List<ChronicConditionResponse> conditions,
                                                    List<AppointmentSummaryDto> appointments,
-                                                   LatestCompletedVisitResponse latestCompletedVisit) {
+                                                   LatestCompletedVisitResponse latestCompletedVisit,
+                                                   PrimaryFamilyContactResponse primaryFamilyContact) {
         return new MedicalRecordResponse(
                 record.getMedicalRecordId(),
                 record.getPatient().getPatientId(),
@@ -288,7 +331,8 @@ public class MedicalRecordService {
                 record.getUpdatedBy(),
                 conditions,
                 appointments,
-                latestCompletedVisit
+                latestCompletedVisit,
+                primaryFamilyContact
         );
     }
 
