@@ -132,7 +132,8 @@ public class WatchService {
     }
 
     /**
-     * UC-40: the responsible doctor or a family member with an accepted link acknowledges
+     * UC-40: the responsible doctor or a family member with an accepted link
+     * acknowledges
      * an open alert of the watch's patient (BR-14).
      */
     @Transactional
@@ -151,13 +152,17 @@ public class WatchService {
         int updated = alertRepository.acknowledgeForFamily(
                 patient.getPatientId(), alertId, userRepository.getReferenceById(actor.userId()));
         if (updated == 0) {
-            throw new ApiException(ErrorCode.CONFLICT, "Only an open alert with an accepted family link can be acknowledged");
+            throw new ApiException(ErrorCode.CONFLICT,
+                    "Only an open alert with an accepted family link can be acknowledged");
         }
         auditLogService.recordInTransaction(actor.userId(), "ACKNOWLEDGE_ALERT", "Alert", alertId,
                 "Family member acknowledged patient alert", actor.ipAddress());
     }
 
-    /** UC-41: only the responsible doctor resolves an alert of the watch's patient (BR-14). */
+    /**
+     * UC-41: only the responsible doctor resolves an alert of the watch's patient
+     * (BR-14).
+     */
     @Transactional
     public void resolve(CurrentActor actor, long alertId, String note) {
         Patient patient = watchPatient(actor);
@@ -185,7 +190,9 @@ public class WatchService {
         return patient;
     }
 
-    /** BR-21: reading a patient's vital signs or alerts is written to the audit log. */
+    /**
+     * BR-21: reading a patient's vital signs or alerts is written to the audit log.
+     */
     private void logView(CurrentActor actor, Patient patient, String action, String details) {
         auditLogService.record(actor.userId(), action, "Patient", patient.getPatientId().longValue(), details,
                 actor.ipAddress());
@@ -234,7 +241,7 @@ public class WatchService {
         if (v <= 0)
             return "NONE";
         if ("hr".equals(metric))
-            return (v > 120 || v < 50) ? "CRITICAL" : (v > 100 || v < 60) ? "WARNING" : "NORMAL";
-        return v < 90 ? "CRITICAL" : v < 94 ? "WARNING" : "NORMAL";
+            return (v > 100 || v < 60) ? "WARNING" : "NORMAL";
+        return v < 90 ? "WARNING" : "NORMAL";
     }
 }
