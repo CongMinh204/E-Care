@@ -342,29 +342,20 @@ class DoctorAppointmentServiceTest {
     @Test
     void careNoteOnlyAfterTheResult() {
         assertThatThrownBy(() -> service.saveCareNote(doctorUser, APPOINTMENT_ID,
-                new SaveCareNoteRequest("3 tháng một lần", null), null))
+                new SaveCareNoteRequest("3 tháng một lần"), null))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.APPOINTMENT_NOT_COMPLETED);
     }
 
     @Test
-    void careNoteSavesTextAndDate() {
+    void careNoteSavesTextAndKeepsTheReexamDate() {
         appointment.setStatus("Completed");
+        appointment.setSuggestedReexamDate(LocalDate.of(2027, 3, 1));
 
         DoctorAppointmentDetailResponse result = service.saveCareNote(doctorUser, APPOINTMENT_ID,
-                new SaveCareNoteRequest("3 tháng một lần", LocalDate.of(2027, 3, 1)), null);
+                new SaveCareNoteRequest("  Ghi chú thêm: uống nhiều nước  "), null);
 
-        assertThat(result.frequencyNote()).isEqualTo("3 tháng một lần");
+        assertThat(result.frequencyNote()).isEqualTo("Ghi chú thêm: uống nhiều nước");
         assertThat(result.suggestedReexamDate()).isEqualTo(LocalDate.of(2027, 3, 1));
-    }
-
-    @Test
-    void careNoteRejectsAReexamDateBeforeTheVisit() {
-        appointment.setStatus("Completed");
-
-        assertThatThrownBy(() -> service.saveCareNote(doctorUser, APPOINTMENT_ID,
-                new SaveCareNoteRequest("note", LocalDate.of(2026, 12, 1)), null))
-                .isInstanceOf(ApiException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.REEXAM_DATE_NOT_AFTER_VISIT);
     }
 }
