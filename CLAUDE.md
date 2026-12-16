@@ -133,7 +133,7 @@ Team Google Drive root folder id `1z0-CiD-rK_jsCdlqkQ_hdcSJUSLe6AcC`: `01_Projec
 - The elderly user labels severity (normal / abnormal / dangerous); the system does not classify. "Dangerous" raises a Critical alert. Every report goes to the responsible doctor; the doctor's reply goes only to the elderly user (BR-18, BR-19).
 - UC-62 Propose Medical Care Service is kept: the doctor's note; the patient then requests it as a caregiver task.
 - Family link by unique phone number; the other side accepts; either side can remove the link (`FamilyLink`, BR-02).
-- Self-registered profile = basic info + basic health indicators (`Patient.status` **Inactive**; there is no "Registered" status). Booking only a caregiver service = Standard Service Account. Fully **Active** only after the medical appointment and completed profile.
+- Self-registered profile = basic info + basic health indicators (`Patient.status` **Inactive**; there is no "Registered" status). Booking only a caregiver service = Standard Service Account. Fully **Active** only after the medical appointment and completed profile: the system sets `Patient.status` to **Active** when the doctor completes the patient's first medical appointment (`DoctorAppointmentService.saveExam`, audit `PATIENT_ACTIVATED`); one way, nothing sets it back to Inactive. `V20__activate_patients_with_completed_visit.sql` activates patients who already had a completed visit (not yet run on the shared database: announce V20 to the team first).
 - A device is assigned to at most one patient; data from unassigned devices is rejected (BR-20). Every access to medical data is logged (BR-21).
 
 ## 7. Use cases (SRS Report 3, section 1.3.2)
