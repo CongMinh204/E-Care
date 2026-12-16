@@ -1,0 +1,25 @@
+#weekly-heart {font-family:'Be Vietnam Pro',system-ui,sans-serif;background:white;color:#152842;-webkit-font-smoothing:antialiased}
+#weekly-heart .patient-agenda {background:white}
+#weekly-heart .dr-avatar {width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:18px;font-weight:700;background:#e8f1ff;color:#1556c4}
+#weekly-heart button {cursor:pointer}
+#weekly-heart button:focus-visible {outline:2px solid #2563eb;outline-offset:2px}
+#weekly-heart .week-nav {display:flex;align-items:center;gap:10px;font-size:13px;color:#596b85;white-space:nowrap}
+#weekly-heart .week-nav button {width:26px;height:28px;border:1px solid #d1dce9;border-radius:7px;font-size:18px;background:white}
+#weekly-heart button:disabled {opacity:.4;cursor:default}
+#weekly-heart .metric-arrow {color:#2563eb;font-size:19px}
+#weekly-heart .weekly-chart {margin-top:22px}
+#weekly-heart .plot-wrap {display:grid;grid-template-columns:27px minmax(0,1fr);gap:8px}
+#weekly-heart .scale {height:152px;position:relative;color:#596b85;font-size:11px;font-variant-numeric:tabular-nums}
+#weekly-heart .scale span {position:absolute;right:0;transform:translateY(-50%)}
+#weekly-heart .plot {position:relative;height:152px;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0}
+#weekly-heart .gridline {position:absolute;left:0;right:0;border-top:1px solid #e2e8f0;pointer-events:none}
+#weekly-heart .columns {position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#weekly-heart .columns .day {position:relative;display:block;border:0;padding:0;background:transparent;border-radius:7px;min-width:0}
+#weekly-heart .columns .day[aria-pressed=true] {background:#edf4ff}
+#weekly-heart .range {position:absolute;left:50%;width:8px;transform:translateX(-50%);background:#9fbcec;border-radius:10px;min-height:5px}
+#weekly-heart .day[aria-pressed=true] .range {background:#2563eb;width:9px}
+#weekly-heart .empty-mark {position:absolute;bottom:3px;left:50%;transform:translateX(-50%);color:#596b85;font-size:12px}
+#weekly-heart .ticks {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding-top:7px;margin-left:35px;color:#596b85;font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+#weekly-heart .ticks small {display:block;font-size:11px;margin-top:2px}
+#weekly-heart .selected-detail {font-size:12px;color:#596b85;margin-top:12px;font-variant-numeric:tabular-nums;min-height:36px}
+@media(max-width:570px){#weekly-heart .patient-agenda .ag-vitals {grid-template-columns:1fr 1fr;gap:0}#weekly-heart .patient-agenda .ag-vitals>div+div {border-top:0;border-left:1px solid #e2e8f0;padding:0 0 0 12px}#weekly-heart .ag-vitals b {font-size:12px}#weekly-heart .ag-vitals small {font-size:11px}#weekly-heart .weekly-heading {align-items:flex-start;gap:9px}#weekly-heart .week-nav {font-size:12px}#weekly-heart .patient-agenda dl {grid-template-columns:min(40%,11em) minmax(0,1fr);gap:8px 12px}#weekly-heart .ag-actions {margin-top:4px} }

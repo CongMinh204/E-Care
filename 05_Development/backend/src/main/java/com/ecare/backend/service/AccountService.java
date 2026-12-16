@@ -1,5 +1,6 @@
 package com.ecare.backend.service;
 
+import com.ecare.backend.config.AccountProperties;
 import com.ecare.backend.dto.account.AccountDetail;
 import com.ecare.backend.dto.account.AccountRequest;
 import com.ecare.backend.dto.account.AccountSummary;
@@ -42,6 +43,11 @@ public class AccountService {
     private static final Map<UserRole, Set<UserRole>> MANAGED_ROLES = Map.of(
             UserRole.ADMINISTRATOR, Set.of(UserRole.STAFF),
             UserRole.STAFF, Set.of(UserRole.DOCTOR, UserRole.CAREGIVER));
+    /** Roles a manager may see and lock or unlock. The Administrator sees every account except Administrators. */
+    private static final Map<UserRole, Set<UserRole>> VIEWED_ROLES = Map.of(
+            UserRole.ADMINISTRATOR, Set.of(UserRole.STAFF, UserRole.DOCTOR, UserRole.CAREGIVER,
+                    UserRole.ELDERLY, UserRole.FAMILY_MEMBER),
+            UserRole.STAFF, Set.of(UserRole.DOCTOR, UserRole.CAREGIVER));
 
     private static final String UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final String LOWER = "abcdefghijkmnopqrstuvwxyz";
@@ -55,16 +61,17 @@ public class AccountService {
     private final CaregiverRepository caregiverRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogService auditLogService;
+    private final AccountProperties accountProperties;
 
     /** Accounts the manager may see, filtered by role, status and a search text (name, phone or email). */
     @Transactional(readOnly = true)
     public List<AccountSummary> list(UserRole managerRole, UserRole role, UserStatus status, String query) {
-        Set<UserRole> managed = managedRoles(managerRole);
-        if (role != null && !managed.contains(role)) {
+        Set<UserRole> viewed = viewedRoles(managerRole);
+        if (role != null && !viewed.contains(role)) {
             return List.of();
         }
         String text = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        return userRepository.findByRoleInOrderByFullNameAsc(role != null ? Set.of(role) : managed).stream()
+        return userRepository.findByRoleInOrderByFullNameAsc(role != null ? Set.of(role) : viewed).stream()
                 .filter(u -> status == null || u.getStatus() == status)
                 .filter(u -> text.isEmpty() || contains(u.getFullName(), text) || contains(u.getPhone(), text)
                         || contains(u.getEmail(), text))
@@ -74,7 +81,7 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public AccountDetail get(UserRole managerRole, Integer userId) {
-        return detailOf(findManaged(managerRole, userId));
+        return detailOf(findViewed(managerRole, userId));
     }
 
     /** Creates the account with a random temporary password, returned once. */
@@ -139,13 +146,30 @@ public class AccountService {
     /** Locks or unlocks an account. A locked account loses access at once (the token filter reloads it). */
     @Transactional
     public AccountDetail setStatus(AuthenticatedUser manager, Integer userId, UserStatus status, String ipAddress) {
-        User user = findManaged(manager.role(), userId);
+        User user = findViewed(manager.role(), userId);
         user.setStatus(status);
         userRepository.save(user);
         String action = status == UserStatus.Active ? AuditLogService.ACCOUNT_UNLOCK : AuditLogService.ACCOUNT_LOCK;
         auditLogService.record(manager.userId(), action, TARGET_USER, user.getUserId().longValue(),
                 (status == UserStatus.Active ? "Unlocked account " : "Locked account ")
                         + user.getFullName() + " (" + user.getRole().getDbValue() + ", " + user.getPhone() + ")",
+                ipAddress);
+        return detailOf(user);
+    }
+
+    /**
+     * Sets the password of an account to the configured default (for testing). Only the accounts the manager
+     * manages: the Administrator resets Staff, Staff reset Doctor and Caregiver. The password is never logged.
+     */
+    @Transactional
+    public AccountDetail resetPassword(AuthenticatedUser manager, Integer userId, String ipAddress) {
+        User user = findManaged(manager.role(), userId);
+        user.setPasswordHash(passwordEncoder.encode(accountProperties.resetPassword()));
+        userRepository.save(user);
+        auditLogService.record(manager.userId(), AuditLogService.ACCOUNT_PASSWORD_RESET, TARGET_USER,
+                user.getUserId().longValue(),
+                "Reset password of account " + user.getFullName() + " (" + user.getRole().getDbValue() + ", "
+                        + user.getPhone() + ")",
                 ipAddress);
         return detailOf(user);
     }
@@ -158,6 +182,22 @@ public class AccountService {
             throw new ApiException(ErrorCode.FORBIDDEN);
         }
         return roles;
+    }
+
+    private Set<UserRole> viewedRoles(UserRole managerRole) {
+        Set<UserRole> roles = VIEWED_ROLES.get(managerRole);
+        if (roles == null) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        return roles;
+    }
+
+    /** An account of a role the manager may not see is treated as not found. */
+    private User findViewed(UserRole managerRole, Integer userId) {
+        Set<UserRole> viewed = viewedRoles(managerRole);
+        return userRepository.findById(userId)
+                .filter(u -> viewed.contains(u.getRole()))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     }
 
     /** An account of a role the manager does not manage is treated as not found. */

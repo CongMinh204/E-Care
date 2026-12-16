@@ -54,7 +54,7 @@ class ApiResponseContractTest {
     private final ChronicConditionResponse condition =
             new ChronicConditionResponse(3, 2, "Test condition", null, "Normal", null, "Active", 4);
     private final MedicalRecordResponse medicalRecord =
-            new MedicalRecordResponse(2, 1, "O", null, null, null, null, 4, List.of(condition), List.of(), null);
+            new MedicalRecordResponse(2, 1, "O", null, null, null, null, 4, List.of(condition), List.of(), null, null);
     private final CarePlanResponse carePlan = new CarePlanResponse(
             5, 1, 9, "Test Doctor", "Test goals", null, LocalDate.of(2026, 12, 8), null, "Active");
     private MockMvc mvc;
@@ -225,11 +225,13 @@ class ApiResponseContractTest {
     @Test
     void patientProfileWrapsProfile() throws Exception {
         var profile = new PatientProfileResponse(1, 6, "TEST001", "Test Patient",
-                "0900000001", null, null, null, null, null, null, 9, "Test Doctor", "Active", 2);
+                "0900000001", null, "012345678901", null, null, null, null, null, 9, "Test Doctor", "Active", 2);
         when(patientService.getPatientProfile(ACTOR, 1)).thenReturn(profile);
 
         assertSuccess(get("/api/v1/patients/1"), 200, "Request successful", profile);
-        verify(patientService).getPatientProfile(ACTOR, 1);
+        mvc.perform(get("/api/v1/patients/1"))
+                .andExpect(jsonPath("$.payload.cccd").value("012345678901"));
+        verify(patientService, times(2)).getPatientProfile(ACTOR, 1);
     }
 
     @Test
@@ -238,6 +240,25 @@ class ApiResponseContractTest {
 
         assertSuccess(get("/api/v1/patients/1/medical-record"), 200, "Request successful", medicalRecord);
         verify(medicalRecordService).getMedicalRecord(ACTOR, 1);
+    }
+
+    @Test
+    void latestExamVitalsUsesTheSharedEnvelopeForValuesAndEmptyMeasurements() throws Exception {
+        when(medicalRecordService.getLatestExamVitals(ACTOR, 1)).thenReturn(
+                new LatestVitalsResponse(1, 78, null, LocalDateTime.of(2026, 12, 3, 8, 25)));
+        mvc.perform(get("/api/v1/patients/1/vitals/latest-exam"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Request successful"))
+                .andExpect(jsonPath("$.payload.patientId").value(1))
+                .andExpect(jsonPath("$.payload.heartRate").value(78))
+                .andExpect(jsonPath("$.payload.spo2").doesNotExist())
+                .andExpect(jsonPath("$.payload.measuredAt").value("2026-12-03T08:25:00"))
+                .andExpect(jsonPath("$.code").doesNotExist());
+        mvc.perform(get("/api/v1/patients/2/vitals/latest-exam"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").doesNotExist());
     }
 
     @Test
@@ -290,7 +311,7 @@ class ApiResponseContractTest {
                 LocalDateTime.of(2026, 12, 3, 9, 0), LocalDateTime.of(2026, 12, 3, 9, 30),
                 "Completed", null, null, null, LocalDateTime.of(2026, 12, 3, 8, 25));
         var response = new MedicalRecordResponse(2, 1, null, null, null, null, null, 4,
-                List.of(), List.of(appointment), null);
+                List.of(), List.of(appointment), null, null);
         when(medicalRecordService.getMedicalRecord(ACTOR, 1)).thenReturn(response);
 
         mvc.perform(get("/api/v1/patients/1/medical-record"))

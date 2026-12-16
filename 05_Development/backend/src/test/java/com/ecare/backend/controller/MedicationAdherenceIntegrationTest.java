@@ -17,6 +17,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 
@@ -41,6 +42,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @DirtiesContext
 class MedicationAdherenceIntegrationTest {
+    /** Same clinic time zone the services use (Asia/Ho_Chi_Minh), so the test does not depend on the machine time zone. */
+    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     @Autowired private WebApplicationContext context;
     @Autowired private EntityManager entities;
     private MockMvc mvc;
@@ -159,14 +163,14 @@ class MedicationAdherenceIntegrationTest {
         Medicine medicine = Medicine.builder().innName("Test medicine").strength("5mg")
                 .defaultUnit("Viên").route("Uống").isActive(true).build();
         entities.persist(medicine);
-        LocalDate start = LocalDate.now().minusDays(2);
+        LocalDate start = LocalDate.now(CLINIC_ZONE).minusDays(2);
         Appointment visit = new Appointment();
         visit.setPatient(patient);
         visit.setDoctor(doctor);
-        visit.setScheduledStart(LocalDate.now().atTime(8, 0));
-        visit.setScheduledEnd(LocalDate.now().atTime(8, 30));
+        visit.setScheduledStart(LocalDate.now(CLINIC_ZONE).atTime(8, 0));
+        visit.setScheduledEnd(LocalDate.now(CLINIC_ZONE).atTime(8, 30));
         visit.setStatus("Booked");
-        visit.setCheckInTime(LocalDateTime.now());
+        visit.setCheckInTime(LocalDateTime.now(CLINIC_ZONE));
         entities.persist(visit);
         entities.flush();
         String items = """
@@ -192,7 +196,7 @@ class MedicationAdherenceIntegrationTest {
         original.get(0).setStatus("Taken");
         original.get(1).setStatus("Missed");
         var historical = new HashMap<Long, String>();
-        LocalDateTime cutoff = LocalDateTime.now();
+        LocalDateTime cutoff = LocalDateTime.now(CLINIC_ZONE);
         for (MedicationDose dose : original) {
             if (!dose.getScheduledAt().isAfter(cutoff)) historical.put(dose.getDoseId(), dose.getStatus());
         }

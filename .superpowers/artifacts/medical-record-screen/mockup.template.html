@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hồ sơ y tế - E-Care</title>
+<style>
+:root{color-scheme:light;--foreground:#14213d;--muted-foreground:#5b6b84;--card:#fff;--secondary:#f1f5fa;--border:#e3e8f0;--primary:#1f5fd6;--primary-foreground:#fff;--accent:#e4ecfb;--destructive:#a53028;--destructive-surface:#fff3f1;--warning:#b45f06;--warning-surface:#fdebcf;--success:#16875a;--success-surface:#ddf3e8;--radius:10px;--font-sans:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0;background:transparent;color:var(--foreground);font-family:var(--font-sans);font-size:14px;line-height:1.55}
+button,input,textarea,select{font:inherit}
+button,a,input,textarea,select{outline-offset:3px}
+button{cursor:pointer}
+main{padding:0;background:transparent}
+.tabs{display:flex;gap:22px;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:16px;scrollbar-width:thin}
+.tab{flex:none;white-space:nowrap;padding:10px 0;color:var(--muted-foreground);font-weight:600;font-size:13px;border-bottom:2px solid transparent}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.paper{max-width:900px;margin:0 auto;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--card)}
+.paper-header{padding:18px 20px 20px}
+.paper-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.facility{font-size:13px;font-weight:700;max-width:340px}
+.header-right{display:flex;align-items:center;gap:14px;flex:none}
+.patient-code{font-size:11px;color:var(--muted-foreground);text-align:right;line-height:1.5}
+.patient-code strong{display:block;color:var(--primary);font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border:0;border-radius:8px;background:var(--primary);color:var(--primary-foreground);font-size:12px;font-weight:650;padding:7px 13px;white-space:nowrap;text-decoration:none}
+.btn:hover{filter:brightness(1.06)}
+.btn.soft{background:var(--accent);color:var(--primary)}
+.btn.quiet{border:1px solid var(--border);background:var(--card);color:var(--foreground)}
+.btn.small{min-height:30px;padding:4px 10px;font-size:11px}
+h1{text-align:center;font-size:21px;line-height:1.4;letter-spacing:.02em;margin:20px 0 4px;font-weight:750}
+.specialty{text-align:center;margin:0;font-size:13px}
+.muted{color:var(--muted-foreground)}
+.section-head{min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 20px;background:var(--secondary);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.section-head h2{margin:0;font-size:13px;line-height:1.5;font-weight:750;letter-spacing:.02em;text-transform:uppercase}
+.section-head .btn{margin:-3px 0}
+.meta{font-size:11px;color:var(--muted-foreground);text-align:right;line-height:1.5}
+.section-body{padding:15px 20px}
+p{margin:0}
+.admin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 20px;margin:0}
+dt,.label{font-size:12px;color:var(--muted-foreground);margin:0 0 4px;font-weight:450}
+dd{font-size:14px;font-weight:550;margin:0;overflow-wrap:anywhere}
+.name{font-weight:750}
+.span2{grid-column:span 2}
+.arrival{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 8px;margin-top:17px}
+.arrival .label{margin:0}
+.arrival strong{font-size:13px;font-weight:650}
+.referral{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:15px}
+.referral p{font-size:13px}
+.referral .label{display:inline;margin-right:7px}
+.referral-options{display:flex;gap:15px;white-space:nowrap;font-size:13px}
+.referral-options label{display:inline-flex;align-items:center;gap:5px}
+.referral input{margin:0;width:15px;height:15px;accent-color:var(--primary);pointer-events:none}
+.text-block+.text-block{margin-top:13px}
+.clinical-history{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.25fr);gap:13px;margin-top:15px}
+.clinical-value{min-height:68px;padding:10px 12px;border:1px solid var(--border);background:var(--secondary);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.allergy{background:var(--destructive-surface);border-color:color-mix(in srgb,var(--destructive) 22%,var(--card));color:var(--destructive);font-weight:600}
+.danger-label{color:var(--destructive)}
+.exam-facts{display:grid;grid-template-columns:175px minmax(0,1fr);gap:11px 15px;margin:0}
+.exam-facts dt{margin:0;font-size:12px}
+.exam-facts dd{font-size:14px;font-weight:450}
+.exam-facts dd.strong{font-weight:650}
+.vitals{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);border-radius:7px;background:var(--secondary)}
+.vital{padding:12px 16px}
+.vital+.vital{border-left:1px solid var(--border)}
+.vital .label{margin-bottom:3px}
+.vital strong{font-size:27px;line-height:1.25;font-weight:750}
+.unit{font-size:12px;color:var(--muted-foreground);margin-left:7px}
+.vital-note{font-size:11px;color:var(--muted-foreground);margin-top:7px}
+.condition-list{padding:0 20px}
+.condition{padding:15px 0}
+.condition+.condition{border-top:1px solid var(--border)}
+.condition-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.condition-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.condition h3{margin:0;font-size:14px;font-weight:750}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border-radius:999px;font-size:10px;font-weight:700;padding:3px 8px;white-space:nowrap}
+.chip.blue{background:var(--accent);color:var(--primary)}
+.chip.amber{background:var(--warning-surface);color:var(--warning)}
+.chip.green{background:var(--success-surface);color:var(--success)}
+.condition-date{margin-top:6px;color:var(--muted-foreground);font-size:11px}
+.condition-note{margin-top:5px;font-size:13px}
+dialog{color:var(--foreground);background:var(--card);border:1px solid var(--border);border-radius:12px;width:min(520px,calc(100% - 24px));padding:0;max-height:780px;overflow:auto}
+dialog::backdrop{background:color-mix(in srgb,var(--foreground) 42%,transparent)}
+.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--border);background:var(--card);position:sticky;top:0;z-index:1}
+.dialog-head h2{font-size:16px;margin:0}
+.close{font-size:12px;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:5px 9px;color:var(--muted-foreground)}
+.form-body{padding:18px;display:grid;gap:14px}
+.field{display:grid;gap:6px;font-size:13px}
+.field textarea,.field input,.field select{width:100%;color:var(--foreground);background:var(--card);border:1px solid var(--border);border-radius:7px;padding:9px 10px}
+.field textarea{min-height:84px;resize:vertical}
+.form-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dialog-actions{display:flex;justify-content:flex-end;gap:9px;padding:0 18px 18px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--foreground);color:var(--card);padding:9px 16px;border-radius:8px;font-size:13px;z-index:10;white-space:nowrap}
+.toast[hidden]{display:none}
+@media(max-width:620px){.paper-top{flex-wrap:wrap;gap:12px}.facility{max-width:none}.header-right{width:100%;justify-content:space-between}.patient-code{text-align:left}.admin{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}.admin .span2{grid-column:span 2}.referral{align-items:flex-start;flex-wrap:wrap}.section-head{padding:9px 16px}.section-body,.paper-header{padding-left:16px;padding-right:16px}.condition-list{padding:0 16px}.clinical-history{grid-template-columns:1fr}.exam-facts{grid-template-columns:1fr;gap:4px}.exam-facts dd{margin-bottom:9px}.meta{font-size:10px;max-width:190px}.condition-title{gap:6px}.condition-title h3{width:100%}.tab{font-size:12px}.tabs{gap:19px}}
+</style>
+</head>
+<body>
+<main>
+  <nav class="tabs" aria-label="Các tab hồ sơ bệnh nhân">
+    <span class="tab">Tổng quan</span><span class="tab active" aria-current="page">Hồ sơ y tế</span><span class="tab">Đơn thuốc</span><span class="tab">Lịch sử khám</span><span class="tab">Kết quả khám</span><span class="tab">Ghi chú bác sĩ</span><span class="tab">Ngưỡng cảnh báo</span><span class="tab">Chỉ số sinh tồn</span>
+  </nav>
+
+  <article class="paper" aria-label="Bệnh án ngoại trú">
+    <header class="paper-header">
+      <div class="paper-top">
+        <strong class="facility">Trung Tâm Y Tế: Chăm Sóc Người Cao Tuổi</strong>
+        <div class="header-right"><div class="patient-code">Mã bệnh nhân:<strong>BN0001</strong></div><a class="btn" id="pdf-open" target="_blank" rel="noopener noreferrer">Xem / In PDF</a></div>
+      </div>
+      <h1>BỆNH ÁN NGOẠI TRÚ</h1>
+      <p class="specialty"><span class="muted">Chuyên khoa:</span> Nội tổng quát</p>
+    </header>
+
+    <section>
+      <div class="section-head"><h2>Hành chính</h2></div>
+      <div class="section-body">
+        <dl class="admin">
+          <div><dt>Họ và tên</dt><dd class="name">Nguyễn Văn An</dd></div>
+          <div><dt>Ngày sinh / Tuổi</dt><dd>12/03/1952 · 74 tuổi</dd></div>
+          <div><dt>Giới tính</dt><dd>Nam</dd></div>
+          <div><dt>Số điện thoại</dt><dd>0900000101</dd></div>
+          <div class="span2"><dt>Địa chỉ</dt><dd>Thành phố Hồ Chí Minh</dd></div>
+          <div class="span2"><dt>Liên hệ khẩn cấp</dt><dd>Nguyễn Thị Hà · 0900000102</dd></div>
+          <div><dt>Bác sĩ phụ trách</dt><dd>Trần Minh Quân</dd></div>
+        </dl>
+        <div class="arrival"><span class="label">Đến khám bệnh lúc:</span><strong>09 giờ 15 phút, ngày 14 tháng 12 năm 2026</strong></div>
+        <div class="referral">
+          <p><span class="label">Chẩn đoán của nơi giới thiệu:</span> Không có</p>
+          <div class="referral-options" role="img" aria-label="Tự đến, không có nơi giới thiệu"><label><input type="radio" name="referral" tabindex="-1"> Y tế</label><label><input type="radio" name="referral" checked tabindex="-1"> Tự đến</label></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Lý do đi khám</h2><span class="meta">Lần khám hoàn tất gần nhất: 14/12/2026 · 09:30</span></div>
+      <div class="section-body"><p>Tái khám tăng huyết áp; đôi lúc đau đầu vào buổi sáng.</p></div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Hỏi bệnh</h2><button class="btn soft" id="history-open" type="button">Cập nhật hồ sơ</button></div>
+      <div class="section-body">
+        <div class="text-block"><div class="label">Quá trình bệnh lý</div><p>Đau đầu nhẹ vào buổi sáng trong ba ngày gần đây. Không đau ngực, không khó thở.</p></div>
+        <div class="text-block"><div class="label">Tiền sử bệnh</div><p>Tăng huyết áp 5 năm; rối loạn lipid máu 2 năm.</p></div>
+        <div class="clinical-history">
+          <div><div class="label danger-label">Dị ứng cần lưu ý</div><p class="clinical-value allergy" id="allergies-view">Penicillin</p></div>
+          <div><div class="label">Các chẩn đoán trước đây</div><p class="clinical-value" id="diagnoses-view">Tăng huyết áp nguyên phát; rối loạn lipid máu.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Khám bệnh</h2><span class="meta">Bác sĩ khám: BS. Trần Minh Quân</span></div>
+      <div class="section-body"><dl class="exam-facts">
+        <dt>Khám lâm sàng</dt><dd>Người bệnh tỉnh, tiếp xúc tốt. Tim đều, phổi không ran. Không phù.</dd>
+        <dt>Chẩn đoán</dt><dd class="strong">Tăng huyết áp nguyên phát; rối loạn lipid máu.</dd>
+      </dl></div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Chỉ số sinh tồn</h2><span class="meta">Đo lúc: 09:25 · 14/12/2026</span></div>
+      <div class="section-body">
+        <div class="vitals"><div class="vital"><div class="label">Nhịp tim - HR</div><strong>78</strong><span class="unit">lần/phút</span></div><div class="vital"><div class="label">SpO₂</div><strong>97</strong><span class="unit">%</span></div></div>
+        <p class="vital-note">Số đo đã lưu gần nhất</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Hướng điều trị và các chế độ tiếp theo</h2></div>
+      <div class="section-body"><dl class="exam-facts">
+        <dt>Kết luận và hướng điều trị</dt><dd>Tiếp tục điều trị ngoại trú, dùng thuốc theo đơn. Theo dõi huyết áp tại nhà và ghi lại kết quả.</dd>
+        <dt>Lời dặn bệnh nhân</dt><dd>Ăn giảm muối, hạn chế chất béo; vận động nhẹ phù hợp sức khỏe. Quay lại khám nếu đau đầu hoặc chóng mặt tăng.</dd>
+        <dt>Ngày tái khám đề nghị</dt><dd class="strong">28/12/2026</dd>
+      </dl></div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Bệnh mạn tính <span class="muted" id="condition-count">(2)</span></h2><button class="btn soft" id="condition-add" type="button">+ Thêm bệnh</button></div>
+      <div class="condition-list" id="conditions"></div>
+    </section>
+  </article>
+</main>
+
+<dialog id="history-dialog" aria-labelledby="history-title">
+  <form id="history-form">
+    <div class="dialog-head"><h2 id="history-title">Cập nhật hồ sơ</h2><button class="close" type="button" data-close="history-dialog">Đóng</button></div>
+    <div class="form-body"><label class="field">Dị ứng<textarea id="allergies-input" maxlength="2000"></textarea></label><label class="field">Các chẩn đoán trước đây<textarea id="diagnoses-input" maxlength="2000"></textarea></label></div>
+    <div class="dialog-actions"><button class="btn quiet" type="button" data-close="history-dialog">Hủy</button><button class="btn" type="submit">Lưu hồ sơ</button></div>
+  </form>
+</dialog>
+
+<dialog id="condition-dialog" aria-labelledby="condition-title">
+  <form id="condition-form">
+    <div class="dialog-head"><h2 id="condition-title">Thêm bệnh mạn tính</h2><button class="close" type="button" data-close="condition-dialog">Đóng</button></div>
+    <div class="form-body">
+      <label class="field">Tên bệnh mạn tính *<input id="condition-name" required maxlength="200"></label>
+      <div class="form-two"><label class="field">Ngày chẩn đoán *<input id="condition-date" type="date" max="2026-12-14" required></label><label class="field">Mức độ<select id="condition-severity"><option>Nhẹ</option><option selected>Vừa</option><option>Nặng</option></select></label></div>
+      <label class="field" id="status-field">Trạng thái<select id="condition-status"><option value="Active">Đang theo dõi</option><option value="Resolved">Đã ổn định</option></select></label>
+      <label class="field">Ghi chú<textarea id="condition-notes" maxlength="2000"></textarea></label>
+    </div>
+    <div class="dialog-actions"><button class="btn quiet" type="button" data-close="condition-dialog">Hủy</button><button class="btn" type="submit">Lưu bệnh mạn tính</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+const $=id=>document.getElementById(id);
+let toastTimer;
+function notify(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2200)}
+document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>$(button.dataset.close).close()));
+document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close()}}));
+$('history-open').addEventListener('click',()=>{$('allergies-input').value=$('allergies-view').textContent;$('diagnoses-input').value=$('diagnoses-view').textContent;$('history-dialog').showModal()});
+$('history-form').addEventListener('submit',event=>{event.preventDefault();$('allergies-view').textContent=$('allergies-input').value.trim()||'Chưa ghi nhận';$('diagnoses-view').textContent=$('diagnoses-input').value.trim()||'Chưa ghi nhận';$('history-dialog').close();notify('Đã cập nhật hồ sơ')});
+
+let editingCondition=null;
+const conditions=[{name:'Tăng huyết áp',date:'2021-12-14',severity:'Vừa',status:'Active',notes:'Theo dõi trong các lần tái khám.'},{name:'Rối loạn lipid máu',date:'2024-12-14',severity:'Nhẹ',status:'Active',notes:'Duy trì điều trị và tái khám theo hướng dẫn của bác sĩ.'}];
+function textElement(tag,cls,text){const element=document.createElement(tag);element.className=cls;element.textContent=text;return element}
+function renderConditions(){
+  $('conditions').replaceChildren();$('condition-count').textContent='('+conditions.length+')';
+  conditions.forEach((item,index)=>{
+    const article=textElement('article','condition',''),top=textElement('div','condition-top',''),title=textElement('div','condition-title',''),chips=textElement('div','chips','');
+    title.append(textElement('h3','',item.name));chips.append(textElement('span','chip '+(item.status==='Resolved'?'green':'blue'),item.status==='Resolved'?'Đã ổn định':'Đang theo dõi'));chips.append(textElement('span','chip amber','Mức độ '+item.severity.toLowerCase()));title.append(chips);
+    const edit=textElement('button','btn soft small','Sửa');edit.type='button';edit.setAttribute('aria-label','Sửa bệnh '+item.name);edit.addEventListener('click',()=>openCondition(index));top.append(title,edit);article.append(top);
+    const date=item.date?item.date.split('-').reverse().join('/'):'Chưa rõ';article.append(textElement('p','condition-date','Chẩn đoán: '+date),textElement('p','condition-note',item.notes||'Chưa có ghi chú'));$('conditions').append(article);
+  });
+}
+function openCondition(index){editingCondition=index;const item=index===null?{name:'',date:'2026-12-14',severity:'Vừa',status:'Active',notes:''}:conditions[index];$('condition-title').textContent=index===null?'Thêm bệnh mạn tính':'Cập nhật bệnh mạn tính';$('condition-name').value=item.name;$('condition-date').value=item.date;$('condition-severity').value=item.severity;$('condition-status').value=item.status;$('status-field').hidden=index===null;$('condition-notes').value=item.notes;$('condition-dialog').showModal()}
+$('condition-add').addEventListener('click',()=>openCondition(null));
+$('condition-form').addEventListener('submit',event=>{event.preventDefault();const item={name:$('condition-name').value.trim(),date:$('condition-date').value,severity:$('condition-severity').value,status:$('condition-status').value,notes:$('condition-notes').value.trim()};if(!item.name)return;if(editingCondition===null)conditions.push(item);else conditions[editingCondition]=item;renderConditions();$('condition-dialog').close();notify('Đã lưu bệnh mạn tính')});
+renderConditions();
+
+const pdfBytes=Uint8Array.from(atob('__PDF_BASE64__'),character=>character.charCodeAt(0));
+$('pdf-open').href=URL.createObjectURL(new Blob([pdfBytes],{type:'application/pdf'}));
+</script>
+</body>
+</html>

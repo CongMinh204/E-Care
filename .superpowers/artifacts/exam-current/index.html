@@ -1,0 +1,11 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Màn khám hiện tại — E-Care</title><style>
+:root{--primary:#1f5fd6;--primary-foreground:#fff;--foreground:#14213d;--card:#fff;--border:#e3e8f0;--secondary:#f3f6fb;--radius:10px;--font-sans:system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:transparent;color:var(--foreground);font-family:var(--font-sans)}
+nav{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}button{border:1px solid var(--border);border-radius:7px;padding:8px 13px;background:var(--card);color:var(--foreground);font:600 12px var(--font-sans);cursor:pointer}button.on{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+[hidden]{display:none!important}.view{overflow:hidden;margin:0;border-radius:var(--radius)}img{display:block;width:100%;height:auto}.crop img{width:152.38%;max-width:none;margin-left:-52.38%}
+</style></head><body>
+<nav aria-label="Vùng giao diện"><button type="button" class="on" onclick="showView(false)">Phần kê đơn</button><button type="button" onclick="showView(true)">Toàn màn khám</button></nav>
+<figure class="view crop" id="rx"><img src="/mnt/DataLinux/Documents/Semester 7/swp392/E-Care/.superpowers/artifacts/exam-current/prescription.png" alt="Phần kê đơn trong phiếu khám hiện tại, gồm danh sách thuốc, liều, giờ uống, số ngày và nút Hoàn tất khám."></figure>
+<figure class="view" id="full" hidden><img src="/mnt/DataLinux/Documents/Semester 7/swp392/E-Care/.superpowers/artifacts/exam-current/full.png" alt="Toàn bộ màn Kết quả khám hiện tại từ code E-Care với dữ liệu minh họa."></figure>
+<script>function showView(full){document.getElementById('full').hidden=!full;document.getElementById('rx').hidden=full;document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',full?i===1:i===0));}</script>
+</body></html>

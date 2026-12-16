@@ -22,6 +22,7 @@ public class AuditLogService {
     public static final String ACCOUNT_UPDATE = "ACCOUNT_UPDATE";
     public static final String ACCOUNT_LOCK = "ACCOUNT_LOCK";
     public static final String ACCOUNT_UNLOCK = "ACCOUNT_UNLOCK";
+    public static final String ACCOUNT_PASSWORD_RESET = "ACCOUNT_PASSWORD_RESET";
     public static final String PASSWORD_RESET_REQUEST = "PASSWORD_RESET_REQUEST";
     public static final String PASSWORD_RESET = "PASSWORD_RESET";
     public static final String PASSWORD_RESET_FAILED = "PASSWORD_RESET_FAILED";

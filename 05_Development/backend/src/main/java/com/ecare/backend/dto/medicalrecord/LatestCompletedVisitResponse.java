@@ -18,6 +18,7 @@ public record LatestCompletedVisitResponse(
         String diagnosis,
         String conclusion,
         String advice,
-        LocalDate suggestedReexamDate
+        LocalDate suggestedReexamDate,
+        CompletedVisitVitalsResponse vitals
 ) {
 }

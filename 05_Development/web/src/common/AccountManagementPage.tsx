@@ -1,15 +1,20 @@
 import { ROLE_LABEL, ACCOUNT_STATUS_LABEL } from '../i18n/labels'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { fetchAccount, listAccounts, createAccount, setAccountLocked, updateAccount } from '../api/common/accounts'
+import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  fetchAccount, listAccounts, createAccount, resetAccountPassword, setAccountLocked, updateAccount,
+} from '../api/common/accounts'
 import { normalizeSearch } from '../app/header-search'
 import { useAuth } from '../app/auth-context'
 import { Modal } from '../components/Modal'
+import { SearchSelect } from '../components/SearchSelect'
 import { errorMessage } from '../i18n/errors'
 import { Avatar, Chip, IconPlus, IconSearch } from '../staff/StaffUi'
 import type { AccountInput, AccountStatus, AccountSummary, CreatedAccount } from '../types/account'
 import type { Role } from '../types/auth'
 import { AccountForm } from './AccountForm'
-import { EMPTY_FORM, MANAGED_ROLES, formFromDetail, type FormState } from './accountFields'
+import { EMPTY_FORM, MANAGED_ROLES, VIEWED_ROLES, formFromDetail, type FormState } from './accountFields'
 import '../css/staff.css'
 
 type Panel =
@@ -25,13 +30,19 @@ type Panel =
 export function AccountManagementPage() {
   const { user } = useAuth()
   // The web header has no search box on this branch, so the page has its own.
-  const [query, setQuery] = useState('')
+  const [searchParams] = useSearchParams()
+  // What is typed or picked in the filter (draft) is applied when "Lọc" is pressed, like the audit log screen.
+  const [draftQuery, setDraftQuery] = useState(() => searchParams.get('q') ?? '')
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const managerRole = user?.role ?? 'STAFF'
   const roles = MANAGED_ROLES[managerRole] ?? []
+  const viewedRoles = VIEWED_ROLES[managerRole] ?? []
 
   const [accounts, setAccounts] = useState<AccountSummary[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [draftRole, setDraftRole] = useState<Role | 'ALL'>('ALL')
   const [roleFilter, setRoleFilter] = useState<Role | 'ALL'>('ALL')
+  const [draftStatus, setDraftStatus] = useState<AccountStatus | 'ALL'>('ALL')
   const [statusFilter, setStatusFilter] = useState<AccountStatus | 'ALL'>('ALL')
   const [panel, setPanel] = useState<Panel>({ kind: 'none' })
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
@@ -59,6 +70,22 @@ export function AccountManagementPage() {
         (!text || normalizeSearch(`${a.fullName} ${a.phone} ${a.email ?? ''}`).includes(text)),
     )
   }, [accounts, roleFilter, statusFilter, query])
+
+  const applyFilter = (e: FormEvent) => {
+    e.preventDefault()
+    setQuery(draftQuery)
+    setRoleFilter(draftRole)
+    setStatusFilter(draftStatus)
+  }
+
+  const clearFilter = () => {
+    setDraftQuery('')
+    setDraftRole('ALL')
+    setDraftStatus('ALL')
+    setQuery('')
+    setRoleFilter('ALL')
+    setStatusFilter('ALL')
+  }
 
   const startEdit = async (account: AccountSummary) => {
     setMessage(null)
@@ -95,6 +122,16 @@ export function AccountManagementPage() {
     }
   }
 
+  const resetPassword = async (account: AccountSummary) => {
+    if (!window.confirm(`Đặt lại mật khẩu của ${account.fullName} về mật khẩu mặc định?`)) return
+    try {
+      await resetAccountPassword(managerRole, account.userId)
+      setMessage({ ok: true, text: `Đã đặt lại mật khẩu của ${account.fullName} về mật khẩu mặc định.` })
+    } catch (err) {
+      setMessage({ ok: false, text: errorMessage(err) })
+    }
+  }
+
   const copyPassword = async (password: string) => {
     try {
       await navigator.clipboard.writeText(password)
@@ -106,35 +143,37 @@ export function AccountManagementPage() {
 
   return (
     <div className="st-page">
-      <div className="st-toolbar">
-        <div className="st-search">
-          <IconSearch size={16} />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo tên, số điện thoại, email" />
+      <form className="st-card" onSubmit={applyFilter}
+        style={{ padding: 16, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
+        <div className="st-field" style={{ flex: '1 1 260px' }}>
+          <label htmlFor="ac-q">Tìm kiếm</label>
+          <div className="st-input-icon">
+            <IconSearch />
+            <input id="ac-q" className="st-input" placeholder="Tên, số điện thoại hoặc email" value={draftQuery}
+              onChange={(e) => setDraftQuery(e.target.value)} />
+          </div>
         </div>
-        {roles.length > 1 && (
-          <div className="st-filters">
-            <button type="button" className={roleFilter === 'ALL' ? 'st-pill st-pill--on' : 'st-pill'}
-              onClick={() => setRoleFilter('ALL')}>Tất cả vai trò</button>
-            {roles.map((r) => (
-              <button key={r} type="button" className={roleFilter === r ? 'st-pill st-pill--on' : 'st-pill'}
-                onClick={() => setRoleFilter(r)}>{ROLE_LABEL[r]}</button>
-            ))}
+        {viewedRoles.length > 1 && (
+          <div className="st-field">
+            <label htmlFor="ac-role">Vai trò</label>
+            <SearchSelect id="ac-role" value={draftRole === 'ALL' ? '' : draftRole}
+              options={viewedRoles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+              onChange={(v) => setDraftRole(v === '' ? 'ALL' : (v as Role))} searchPlaceholder="Tìm vai trò..." />
           </div>
         )}
-        <div className="st-filters">
-          {(['ALL', 'Active', 'Locked'] as const).map((s) => (
-            <button key={s} type="button" className={statusFilter === s ? 'st-pill st-pill--on' : 'st-pill'}
-              onClick={() => setStatusFilter(s)}>
-              {s === 'ALL' ? 'Tất cả trạng thái' : ACCOUNT_STATUS_LABEL[s]}
-            </button>
-          ))}
+        <div className="st-field">
+          <label htmlFor="ac-status">Trạng thái</label>
+          <SearchSelect id="ac-status" value={draftStatus === 'ALL' ? '' : draftStatus}
+            options={(['Active', 'Locked'] as const).map((s) => ({ value: s, label: ACCOUNT_STATUS_LABEL[s] }))}
+            onChange={(v) => setDraftStatus(v === '' ? 'ALL' : (v as AccountStatus))} searchPlaceholder="Tìm trạng thái..." />
         </div>
+        <button type="submit" className="st-btn">Lọc</button>
+        <button type="button" className="st-btn st-btn--ghost" onClick={clearFilter}>Xóa lọc</button>
         <span style={{ flex: 1 }} />
         <button type="button" className="st-btn" onClick={() => { setMessage(null); setPanel({ kind: 'create' }) }}>
           <IconPlus /> Tạo tài khoản
         </button>
-      </div>
+      </form>
 
       {message && <div className={message.ok ? 'st-msg st-msg--ok' : 'st-msg st-msg--err'}>{message.text}</div>}
       {loadError && <div className="st-msg st-msg--err">Không tải được danh sách tài khoản. {loadError}</div>}
@@ -167,11 +206,23 @@ export function AccountManagementPage() {
                   <Chip tone={a.status === 'Active' ? 'green' : 'grey'}>{ACCOUNT_STATUS_LABEL[a.status]}</Chip>
                 </td>
                 <td>
-                  <button type="button" className="st-link" onClick={() => void startEdit(a)}>Sửa</button>
-                  {' · '}
+                  {roles.includes(a.role) && (
+                    <>
+                      <button type="button" className="st-link" onClick={() => void startEdit(a)}>Sửa</button>
+                      {' · '}
+                    </>
+                  )}
                   <button type="button" className="st-link" onClick={() => void toggleLock(a)}>
                     {a.status === 'Active' ? 'Khóa' : 'Mở khóa'}
                   </button>
+                  {roles.includes(a.role) && (
+                    <>
+                      {' · '}
+                      <button type="button" className="st-link" onClick={() => void resetPassword(a)}>
+                        Đặt lại mật khẩu
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

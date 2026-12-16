@@ -82,6 +82,12 @@ public class AccountController {
         return ok(accountService.setStatus(user, userId, UserStatus.Active, ClientIp.of(http)), "Account unlocked");
     }
 
+    @PostMapping("/{userId}/reset-password")
+    public ResponseEntity<ApiResponse<AccountDetail>> resetPassword(
+            @AuthenticationPrincipal AuthenticatedUser user, @PathVariable Integer userId, HttpServletRequest http) {
+        return ok(accountService.resetPassword(user, userId, ClientIp.of(http)), "Password reset");
+    }
+
     private static <T> ResponseEntity<ApiResponse<T>> ok(T payload, String message) {
         return ResponseEntity.ok(ApiResponse.<T>builder().success(true).message(message).payload(payload).build());
     }

@@ -21,6 +21,7 @@ import org.springframework.web.context.WebApplicationContext;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +53,8 @@ class PrescriptionImmutabilityIntegrationTest {
     private PrescriptionItem original;
     private Medicine medicine;
     private Medicine replacement;
-    private final LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private final LocalDate today = LocalDate.now(CLINIC_ZONE);
 
     @BeforeEach
     void setUp() {
@@ -99,7 +101,7 @@ class PrescriptionImmutabilityIntegrationTest {
     void catalogDescriptionAccompaniesTheSavedNameOnPrescriptionsDosesAndConfirmation() throws Exception {
         medicine.setViName("Mô tả tiếng Việt");
         medicine.setInnName("Renamed in catalog");
-        var pending = dose(today.atTime(8, 15), "Pending");
+        var pending = dose(LocalDateTime.now(CLINIC_ZONE).truncatedTo(ChronoUnit.MINUTES), "Pending");
         var elderly = new UsernamePasswordAuthenticationToken(
                 new AuthenticatedUser(patient.getUserId(), "Test Elderly", UserRole.ELDERLY), null,
                 List.of(new SimpleGrantedAuthority("ROLE_ELDERLY")));
@@ -136,8 +138,8 @@ class PrescriptionImmutabilityIntegrationTest {
     @Test
     void issuedCourseIsImmutableAndHistorySurvivesRejectedPut() throws Exception {
         rx.setStartDate(today.plusDays(3));
-        var taken = dose(LocalDateTime.now().minusDays(1), "Taken");
-        var missed = dose(LocalDateTime.now().minusHours(1), "Missed");
+        var taken = dose(LocalDateTime.now(CLINIC_ZONE).minusDays(1), "Taken");
+        var missed = dose(LocalDateTime.now(CLINIC_ZONE).minusHours(1), "Missed");
         entities.flush();
         mvc.perform(read()).andExpect(status().isOk()).andExpect(jsonPath("$.payload.startDateEditable").value(false));
         mvc.perform(update(today.plusDays(4), "Changed", "null", normalItem(7)))

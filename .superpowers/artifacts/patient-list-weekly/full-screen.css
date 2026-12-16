@@ -1,0 +1,40 @@
+#patient-list-mock .app-shell{display:grid;grid-template-columns:220px minmax(0,1fr);background:#fff;min-height:820px}
+#patient-list-mock .app-sidebar{background:#10264a;color:#c3d0e8;padding:22px 14px;display:flex;flex-direction:column;gap:20px;min-width:0}
+#patient-list-mock .brand{display:flex;align-items:center;gap:10px;color:#fff;font-size:22px;font-weight:700;padding:0 8px 12px}
+#patient-list-mock .brand-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#e8f0fd;color:#1f5fd6}
+#patient-list-mock .app-nav{display:flex;flex-direction:column;gap:5px;flex:1}
+#patient-list-mock .app-nav button{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;text-align:left;color:#c3d0e8;font-size:14px;line-height:1.5}
+#patient-list-mock .app-nav button.active{background:#ffffff24;color:white;font-weight:600}
+#patient-list-mock .app-sidebar svg{flex:none}
+#patient-list-mock .account{padding:12px;background:#ffffff14;border-radius:12px;color:#fff;font-size:13px;line-height:1.5}
+#patient-list-mock .account small{display:block;color:#b8c6e0}
+#patient-list-mock .logout{display:flex;align-items:center;gap:10px;text-align:left;padding:0 12px;color:#c3d0e8;font-size:13px}
+#patient-list-mock .app-main{min-width:0;display:flex}
+#patient-list-mock .screen{display:flex;flex-direction:column;min-width:0;flex:1}
+#patient-list-mock .top{padding:20px 24px;min-height:82px}
+#patient-list-mock .top h1{font-size:24px}
+#patient-list-mock .top-tools{display:flex;align-items:center;gap:10px;margin:0}
+#patient-list-mock .top-tools button{display:flex;align-items:center;gap:7px;border:1px solid #ccd7e5;border-radius:9px;padding:9px 11px;white-space:nowrap;font-size:13px}
+#patient-list-mock .top-tools .search{width:250px}
+#patient-list-mock .desk{grid-template-columns:minmax(0,34fr) minmax(0,66fr);flex:1;min-height:570px}
+#patient-list-mock .tasks{padding:20px 0}
+#patient-list-mock .tasks section{padding:0 24px}
+#patient-list-mock .tasks h3{font-size:16px}
+#patient-list-mock .tasks p{font-size:14px}
+#patient-list-mock .list-head{padding:18px}
+#patient-list-mock .rows button{padding:14px 18px;min-height:72px}
+#patient-list-mock .rows strong{font-size:14px}
+#patient-list-mock .rows small{font-size:13px}
+#patient-list-mock .identity{padding:13px 20px}
+#patient-list-mock .identity h2{font-size:18px}
+#patient-list-mock .detail{padding:24px 22px}
+#patient-list-mock .detail h3{font-size:18px}
+#patient-list-mock .scale,#patient-list-mock .plot{height:300px}
+#patient-list-mock .week-nav{margin-top:18px;font-size:14px;justify-content:flex-end;gap:14px}
+#patient-list-mock .range{width:11px}
+#patient-list-mock .ticks,#patient-list-mock .ticks small,#patient-list-mock .scale{font-size:12px}
+#patient-list-mock .footer{padding:14px 20px}
+@media(max-width:1050px){#patient-list-mock .app-shell{grid-template-columns:150px minmax(0,1fr)}#patient-list-mock .app-sidebar{padding:20px 8px}#patient-list-mock .app-nav button{font-size:12px;gap:7px;padding:10px 8px}#patient-list-mock .brand{font-size:19px;gap:7px;padding-inline:4px}#patient-list-mock .brand-icon{width:30px;height:30px}#patient-list-mock .top{padding:16px 12px}#patient-list-mock .top h1{font-size:20px}#patient-list-mock .top-tools{flex-wrap:wrap}#patient-list-mock .top-tools .search{width:205px}#patient-list-mock .tasks section{padding-inline:12px}#patient-list-mock .tasks h3{font-size:14px}#patient-list-mock .tasks p{font-size:12px}#patient-list-mock .rows button{padding:10px;flex-wrap:wrap;gap:5px}#patient-list-mock .rows strong{font-size:12px}#patient-list-mock .rows small{font-size:11px}#patient-list-mock .list-head{padding:14px 10px;flex-wrap:wrap}#patient-list-mock .list-head h3{font-size:13px}#patient-list-mock .identity{padding:10px 12px}#patient-list-mock .identity h2{font-size:16px}#patient-list-mock .detail{padding:18px 12px}#patient-list-mock .detail h3{font-size:15px}#patient-list-mock .footer{padding:12px}#patient-list-mock .footer button{font-size:12px;padding:8px}#patient-list-mock .account{font-size:12px;padding:10px 8px}}
+@media(max-width:600px){#patient-list-mock .app-shell{grid-template-columns:58px minmax(0,1fr)}#patient-list-mock .app-sidebar{padding:16px 6px}#patient-list-mock .brand{padding:0;justify-content:center}#patient-list-mock .brand-text,#patient-list-mock .nav-text,#patient-list-mock .account,#patient-list-mock .logout span{display:none}#patient-list-mock .app-nav button{justify-content:center;padding:12px 6px}#patient-list-mock .logout{padding:8px;justify-content:center}#patient-list-mock .desk{grid-template-columns:1fr}#patient-list-mock .tasks{grid-template-columns:1fr}#patient-list-mock .left{border-right:0}#patient-list-mock .top h1{font-size:17px}#patient-list-mock .top-tools .search{width:100%}#patient-list-mock .top-tools{width:100%}#patient-list-mock .plot,#patient-list-mock .scale{height:240px}#patient-list-mock .tasks section+section{border-top:1px solid #e2e8f0;border-left:0}#patient-list-mock .top-tools button{font-size:12px}#patient-list-mock .ticks,#patient-list-mock .ticks small{font-size:11px}}
+
+#patient-list-mock .top>.top-tools{margin:0 0 0 auto;flex:none;justify-content:flex-end}
