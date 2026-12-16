@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.ecare.backend.dto.report.AssignableDoctorResponse;
 import com.ecare.backend.dto.report.DoctorOperationReportResponse;
 import com.ecare.backend.dto.report.DoctorPatientsResponse;
 import com.ecare.backend.entity.Doctor;
@@ -66,6 +67,18 @@ class DoctorOperationReportServiceTest {
         user.setFullName(name);
         user.setPhone(phone);
         return user;
+    }
+
+    @Test
+    void assignableDoctorsCountOnlyActivePatients() {
+        when(doctorRepository.findAllByUser_StatusOrderByUser_FullNameAsc(UserStatus.Active)).thenReturn(List.of(
+                doctor(1, "BS. A", UserStatus.Active), doctor(2, "BS. B", UserStatus.Active)));
+        when(patientRepository.countActiveByResponsibleDoctor()).thenReturn(List.<Object[]>of(new Object[] {1, 2L}));
+
+        List<AssignableDoctorResponse> doctors = service.listAssignableDoctors();
+
+        assertThat(doctors.get(0).managedPatients()).isEqualTo(2);
+        assertThat(doctors.get(1).managedPatients()).isZero();
     }
 
     @Test

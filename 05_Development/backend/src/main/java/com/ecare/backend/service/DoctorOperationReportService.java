@@ -141,10 +141,10 @@ public class DoctorOperationReportService {
         return new DoctorPatientsResponse(info, patients.size(), followed, inactive, upcoming, rows);
     }
 
-    /** Active doctors with the number of patients each one manages now (the "new doctor" list). */
+    /** Active doctors with the number of Active patients each one is responsible for now (the "new doctor" list). */
     @Transactional(readOnly = true)
     public List<AssignableDoctorResponse> listAssignableDoctors() {
-        Map<Integer, Long> managed = managedByDoctor();
+        Map<Integer, Long> managed = countsOf(patientRepository.countActiveByResponsibleDoctor());
         return doctorRepository.findAllByUser_StatusOrderByUser_FullNameAsc(UserStatus.Active).stream()
                 .map(d -> new AssignableDoctorResponse(d.getDoctorId(), d.getUser().getFullName(),
                         d.getSpecialty(), d.getRoom(), managed.getOrDefault(d.getDoctorId(), 0L)))
@@ -152,8 +152,12 @@ public class DoctorOperationReportService {
     }
 
     private Map<Integer, Long> managedByDoctor() {
+        return countsOf(patientRepository.countByResponsibleDoctor());
+    }
+
+    private static Map<Integer, Long> countsOf(List<Object[]> rows) {
         Map<Integer, Long> managed = new HashMap<>();
-        for (Object[] row : patientRepository.countByResponsibleDoctor()) {
+        for (Object[] row : rows) {
             managed.put((Integer) row[0], (Long) row[1]);
         }
         return managed;

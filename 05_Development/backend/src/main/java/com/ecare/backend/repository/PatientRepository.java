@@ -29,4 +29,9 @@ public interface PatientRepository extends JpaRepository<Patient, Integer> {
     @Query("select p.responsibleDoctorId, count(p) from Patient p "
             + "where p.responsibleDoctorId is not null group by p.responsibleDoctorId")
     List<Object[]> countByResponsibleDoctor();
+
+    /** Same as above but only Active patients: the number shown in the "responsible doctor" list. */
+    @Query("select p.responsibleDoctorId, count(p) from Patient p "
+            + "where p.responsibleDoctorId is not null and p.status = 'Active' group by p.responsibleDoctorId")
+    List<Object[]> countActiveByResponsibleDoctor();
 }

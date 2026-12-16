@@ -333,6 +333,8 @@ export const en: Record<MessageKey, string> = {
   'checkIn.noResponsibleDoctor': 'No responsible doctor',
   'checkIn.assignAfterCheckIn': 'Assign after check-in',
   'checkIn.suggestHint': 'Suggested from the examining doctor. You can change it.',
+  'checkIn.doctorLoad': 'Patients each doctor is responsible for',
+  'checkIn.patientCount': '{n} patients',
   'checkIn.assign': 'Assign',
   'checkIn.save': 'Save',
   'checkIn.change': 'Change',

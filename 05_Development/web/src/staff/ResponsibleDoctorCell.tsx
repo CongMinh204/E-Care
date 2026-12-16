@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { assignDoctor, type AssignableDoctor } from '../api/staff/doctorReports'
@@ -92,11 +92,22 @@ export function ResponsibleDoctorCell({ row, doctors, onAssigned }: Props) {
             aria-label={t('checkIn.col.responsible')}
             onChange={(e) => setChoice(Number(e.target.value))}
           >
-            {doctors.map((d) => (
-              <option key={d.doctorId} value={d.doctorId}>
-                {t('role.doctorPrefix')} {d.doctorName}
-              </option>
-            ))}
+            {/* Customizable select: the closed box shows a copy of the chosen option (name only, CSS hides the number). */}
+            <button type="button">{createElement('selectedcontent')}</button>
+            {/* The name stays on the left, the number of Active patients on the right (shown in the open list only). */}
+            <optgroup label={t('checkIn.doctorLoad')}>
+              {doctors.map((d) => (
+                <option key={d.doctorId} value={d.doctorId}>
+                  <span className="appt-doc-name">
+                    {t('role.doctorPrefix')} {d.doctorName}
+                  </span>
+                  <span className="appt-doc-count">
+                    <span className="appt-doc-sep"> · </span>
+                    {t('checkIn.patientCount').replace('{n}', String(d.managedPatients))}
+                  </span>
+                </option>
+              ))}
+            </optgroup>
           </select>
           <Icon name="chevron" size={16} />
         </div>

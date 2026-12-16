@@ -578,3 +578,18 @@ button.appt-prev-visit:hover { background: var(--color-primary-soft); }
   .ci-select option::checkmark,
   .appt-resp-select option::checkmark { order: 1; margin-left: auto; }
 }
+
+/* Doctor list of the responsible-doctor cell: name left, number of Active patients right (ST_CheckIn). */
+.appt-doc-count { color: #8a97ad; font-size: 13.5px; font-weight: 500; }
+@supports (appearance: base-select) {
+  .appt-resp-select option { justify-content: space-between; gap: 16px; }
+  .appt-resp-select option:checked .appt-doc-count { color: #1f5fd6; }
+  .appt-doc-sep { display: none; }
+  /* The closed box shows only the name. */
+  .appt-resp-select selectedcontent .appt-doc-count { display: none; }
+  .appt-resp-select optgroup { display: block; font-size: 13px; font-weight: 600; color: #8a97ad; }
+  .appt-resp-select optgroup option { font-size: 14.5px; }
+  .appt-resp-select button { all: unset; display: flex; align-items: center; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .appt-resp-select option::checkmark { order: 2; margin-left: 4px; }
+  .appt-resp-select option .appt-doc-name { flex: 1; text-align: left; }
+}
