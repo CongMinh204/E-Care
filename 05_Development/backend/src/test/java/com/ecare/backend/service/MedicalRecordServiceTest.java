@@ -266,7 +266,7 @@ class MedicalRecordServiceTest {
         var response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
 
         assertThat(response.latestCompletedVisit()).extracting("vitals").isNull();
-        verify(vitalReadingRepository, org.mockito.Mockito.never()).findLatestForPatient(any(), any());
+        verify(vitalReadingRepository, org.mockito.Mockito.never()).findLatestWatchForPatient(any(), any());
     }
 
     private void prepareVisit(Patient patient) {
@@ -379,17 +379,18 @@ class MedicalRecordServiceTest {
     }
 
     @Test
-    void responsibleDoctorAndAcceptedFamilyReadSavedVitalsWithoutAMedicalRecordOrDevice() {
+    void responsibleDoctorAndAcceptedFamilyReadWatchVitalsWithoutAMedicalRecord() {
         Patient patient = samplePatient(1, 10);
         VitalReading reading = new VitalReading();
         reading.setPatient(patient);
+        reading.setDevice(new com.ecare.backend.entity.Device());
         reading.setHeartRate(78);
         reading.setSpo2(new BigDecimal("96.50"));
         reading.setMeasuredAt(LocalDateTime.of(2026, 12, 3, 8, 25));
         when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
         when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
         when(familyLinkRepository.hasAcceptedFamilyLink(201, 1)).thenReturn(true);
-        when(vitalReadingRepository.findLatestForPatient(eq(1), any())).thenReturn(List.of(reading));
+        when(vitalReadingRepository.findLatestWatchForPatient(eq(1), any())).thenReturn(List.of(reading));
 
         for (CurrentActor actor : List.of(
                 new CurrentActor(300, "Doctor", "127.0.0.1"),
@@ -415,6 +416,9 @@ class MedicalRecordServiceTest {
                 new CurrentActor(101, "Elderly", "127.0.0.1"),
                 new CurrentActor(202, "Family Member", "127.0.0.1"))) {
             assertThatThrownBy(() -> medicalRecordService.getLatestVitals(actor, 1))
+                    .isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+            assertThatThrownBy(() -> medicalRecordService.getLatestExamVitals(actor, 1))
                     .isInstanceOf(ApiException.class)
                     .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         }

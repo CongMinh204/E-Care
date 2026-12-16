@@ -54,6 +54,128 @@ class MedicalRecordApiIntegrationTest {
     }
 
     @Test
+    void latestVitalsUsesWatchSourceAndNeverFallsBackToNewerExamOrUnknownReadings() throws Exception {
+        Device device = new Device();
+        device.setDeviceUid("TEST-WATCH-LATEST");
+        device.setPatient(patient);
+        device.setStatus("Active");
+        device.setAssignedAt(day.minusDays(1));
+        em.persist(device);
+
+        VitalReading watch = new VitalReading();
+        watch.setPatient(patient);
+        watch.setDevice(device);
+        watch.setHeartRate(74);
+        watch.setSpo2(new BigDecimal("98"));
+        watch.setMeasuredAt(day);
+        em.persist(watch);
+
+        Appointment appointment = visit(owner, day.plusHours(1), "Completed", "Exam note");
+        VitalReading exam = new VitalReading();
+        exam.setPatient(patient);
+        exam.setAppointmentId(appointment.getAppointmentId());
+        exam.setRecordedBy(owner.getUser());
+        exam.setHeartRate(85);
+        exam.setMeasuredAt(day.plusHours(1));
+        em.persist(exam);
+
+        VitalReading unknown = new VitalReading();
+        unknown.setPatient(patient);
+        unknown.setHeartRate(99);
+        unknown.setMeasuredAt(day.plusHours(2));
+        em.persist(unknown);
+        em.flush();
+
+        String endpoint = "/api/v1/patients/" + patient.getPatientId() + "/vitals/latest";
+        mvc.perform(get(endpoint).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.heartRate").value(74))
+                .andExpect(jsonPath("$.payload.spo2").value(98))
+                .andExpect(jsonPath("$.payload.measuredAt").value("2026-12-14T09:30:00"));
+
+        em.remove(watch);
+        em.flush();
+        mvc.perform(get(endpoint).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").doesNotExist());
+    }
+
+    @Test
+    void latestExamVitalsMatchesTheRecordVisitWithoutFallingBackToOtherMeasurements() throws Exception {
+        Appointment oldVisit = visit(owner, day.minusDays(2), "Completed", "Older exam");
+        examReading(oldVisit, day.plusDays(4), 77, "96");
+        Appointment measuredVisit = visit(owner, day.minusDays(1), "Completed", "Measured exam");
+        examReading(measuredVisit, day.minusDays(1), 0, "98");
+        Appointment latest = visit(owner, day, "Completed", "Latest exam");
+        Appointment draft = visit(owner, day.plusHours(1), "Booked", "Private draft");
+        examReading(draft, day.plusHours(1), 140, "90");
+
+        Device device = new Device();
+        device.setDeviceUid("TEST-EXAM-EXCLUDED-WATCH");
+        device.setPatient(patient);
+        device.setStatus("Active");
+        device.setAssignedAt(day.minusDays(3));
+        em.persist(device);
+        VitalReading watch = examReading(null, day.plusHours(2), 150, "91");
+        watch.setDevice(device);
+        examReading(null, day.plusHours(3), 160, "92");
+        em.flush();
+
+        String endpoint = "/api/v1/patients/" + patient.getPatientId() + "/vitals/latest-exam";
+        mvc.perform(get(endpoint).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload").doesNotExist());
+        mvc.perform(get(path()).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.appointmentId").value(latest.getAppointmentId()))
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.vitals").doesNotExist());
+
+        VitalReading selected = examReading(latest, day, 0, "95");
+        em.flush();
+        mvc.perform(get(endpoint).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.heartRate").doesNotExist())
+                .andExpect(jsonPath("$.payload.spo2").value(95))
+                .andExpect(jsonPath("$.payload.measuredAt").value("2026-12-14T09:30:00"));
+        mvc.perform(get(path()).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.vitals.heartRate").doesNotExist())
+                .andExpect(jsonPath("$.payload.latestCompletedVisit.vitals.spo2").value(95));
+        byte[] pdf = mvc.perform(get(path() + ".pdf").with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+            String examination = text.substring(text.indexOf("IV. KHÁM BỆNH"), text.indexOf("THÔNG TIN BỔ SUNG"));
+            org.assertj.core.api.Assertions.assertThat(examination)
+                    .contains("Mạch: lần/phút", "SpO₂: 95 %")
+                    .doesNotContain("77", "98", "140", "150", "160");
+        }
+
+        em.remove(selected);
+        em.flush();
+        mvc.perform(get(endpoint).with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.payload").doesNotExist());
+    }
+
+    @Test
+    void latestExamVitalsEnforcesAuthenticationPatientAccessAndNotFound() throws Exception {
+        String endpoint = "/api/v1/patients/" + patient.getPatientId() + "/vitals/latest-exam";
+        mvc.perform(get(endpoint))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        Doctor stranger = doctor("Unrelated Doctor", "Other specialty");
+        mvc.perform(get(endpoint).with(authentication(auth(stranger.getUser()))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get("/api/v1/patients/999999/vitals/latest-exam").with(authentication(auth(owner.getUser()))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
     void returnsLatestCompletedVisitWithoutUsingFutureBookingsAndBreaksTimeTies() throws Exception {
         Doctor examiner = doctor("Examining Doctor", "Tim mạch");
         visit(owner, day.minusDays(1), "Completed", "Old note");
@@ -315,6 +437,20 @@ class MedicalRecordApiIntegrationTest {
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mvc.perform(get("/api/v1/patients/999999/medical-record.pdf").with(authentication(auth(owner.getUser()))))
                 .andExpect(status().isNotFound());
+    }
+
+    private VitalReading examReading(Appointment appointment, LocalDateTime measuredAt, Integer heartRate, String spo2) {
+        VitalReading reading = new VitalReading();
+        reading.setPatient(patient);
+        if (appointment != null) {
+            reading.setAppointmentId(appointment.getAppointmentId());
+            reading.setRecordedBy(owner.getUser());
+        }
+        reading.setHeartRate(heartRate);
+        reading.setSpo2(new BigDecimal(spo2));
+        reading.setMeasuredAt(measuredAt);
+        em.persist(reading);
+        return reading;
     }
 
     private Appointment visit(Doctor doctor, LocalDateTime start, String status, String symptoms) {

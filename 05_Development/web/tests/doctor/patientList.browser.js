@@ -151,7 +151,7 @@ async (browserPage) => {
       if (patientId === 1 && holdRecord) await new Promise(resolve => { releaseRecord = resolve; });
       if (patientId === 3) status = 404;
       payload = { patientId, allergies: 'Allergy ' + patientId, chronicConditions: [], appointments: [] };
-    } else if (path.endsWith('/vitals/latest')) {
+    } else if (path.endsWith('/vitals/latest-exam')) {
       const patientId = Number(path.split('/')[4]);
       payload = patientId === 2 ? { patientId, measuredAt: '2025-04-01T12:14:00', ...vitals } : null;
     } else if (path === '/api/v1/patients') {
@@ -239,7 +239,7 @@ async (browserPage) => {
     await action('Đóng').last().click();
     check(await rows.count() === 5, 'Five real patients on the first page');
     check(watchCalls === 0, 'No single-watch fallback');
-    await page.getByText('Chưa có số đo', { exact: true }).waitFor();
+    await page.getByText('Chưa có số đo khi khám', { exact: true }).waitFor();
     check(!requests.some(r => r.path.endsWith('/medical-record') && !r.path.includes('/1/')), 'Only selected patient loaded');
     await rows.nth(1).click();
     await page.getByText('Allergy 2').waitFor();

@@ -85,13 +85,40 @@ The mobile API folder currently has no client implementation. When one is
 added, use this same contract: unwrap successful `payload`, preserve HTTP status
 and `code`, expose `fieldErrors`, and handle 204 before JSON parsing.
 
-### Latest saved vitals
+### Latest saved vitals by source
 
-`GET /api/v1/patients/{patientId}/vitals/latest` returns the latest saved patient row with positive HR or SpO2, ordered by measurement time and reading ID.
-Existing consumers retain the medical-record access checks and response envelope.
-Missing metrics are not filled from another row. The Medical record tab no longer
-loads a separate recent-vitals card; its form/PDF uses only the selected Completed
-visit measurement, with no watch fallback.
+`GET /api/v1/patients/{patientId}/vitals/latest` returns the latest saved
+watch `VitalReading` (`device_id` present and `appointment_id` absent)
+with a positive HR or SpO₂ for that patient, ordered by
+`measuredAt` descending, then reading ID descending. It uses medical-record
+view permissions and logs access. It does not require a `MedicalRecord` row
+or a currently assigned/connected watch. Doctor-entered examination readings
+and legacy readings without a device are excluded, even when newer.
+
+The payload contains `patientId`, `heartRate`, `spo2`, and `measuredAt`.
+Both metrics come from the same row; missing or non-positive metrics are omitted,
+never filled from older measurements. When no usable measurement exists, the
+response is HTTP 200 with `success: true` and no `payload`; the client normalizes
+this to `null`. Authorization, missing patients, and server/network failures
+remain errors, not empty measurements.
+
+`GET /api/v1/patients/{patientId}/vitals/latest-exam` returns the same payload and
+uses the same access checks. It selects the latest Completed appointment by
+`scheduledStart` descending, then appointment ID descending, and reads only
+that patient's measurement linked to that appointment, with no device. This
+shares the appointment selector and reading mapper used by the form/PDF.
+Both metrics come from one row; missing or non-positive metrics remain absent.
+If the latest Completed visit has no reading, the response has no `payload`;
+older visits, drafts, watch data and unidentified legacy readings cannot fill it.
+
+The patient-list detail panel and Overview card use `latest-exam`, labeled
+`Chỉ số lần khám gần nhất`. The list detail panel retains the original measurement
+time; Overview omits its timestamp and the adherence date-range line. Adherence
+still uses the inclusive 30-day period. The Overview card links to examination
+results. The Medical record tab has no separate latest-vitals card or polling.
+Examination fields in the form/PDF continue to use the selected completed visit's
+readings, without substituting measurements from other visits or the watch.
+Deploy/restart the backend with the updated web client.
 
 ### Contract checks
 
@@ -124,7 +151,7 @@ The default order prioritizes bookings today; the patient list has no alert filt
 waiting group sorts by scheduled start. The examined group shows patients with
 completed visits outside the waiting queue, latest visit first. Group and
 page use URL parameters. Search and selected ID use navigation state.
-Only the selected patient loads a medical record and latest saved vitals.
+Only the selected patient loads a medical record and latest completed-exam vitals.
 Summaries and readings refresh every 10 seconds while visible. Only examination and daily-review groups are shown; the alert popup has been removed.
 
 ### Daily patient reviews

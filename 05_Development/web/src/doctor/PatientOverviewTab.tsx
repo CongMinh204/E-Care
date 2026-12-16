@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchMyAppointments } from '../api/doctor/appointments'
-import { fetchLatestVitals } from '../api/doctor/medicalRecord'
+import { fetchLatestExamVitals } from '../api/doctor/medicalRecord'
 import { fetchMedicationAdherence } from '../api/doctor/prescription'
 import { Icon } from '../components/Icon'
 import { errorMessage } from '../i18n/errors'
@@ -18,7 +18,7 @@ interface Props {
 }
 
 const POLL_MS = 10_000
-/** Saved medical-record readings, medication adherence and the next booked visit. */
+/** Latest completed-exam readings, medication adherence and the next booked visit. */
 export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
   const navigate = useNavigate()
   const [vital, setVital] = useState<LatestVitals | null>(null)
@@ -40,7 +40,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
       if (!active || document.hidden || pending) return
       pending = true
       try {
-        const reading = await fetchLatestVitals(patientId)
+        const reading = await fetchLatestExamVitals(patientId)
         if (!active) return
         setVital(reading)
         setVitalsError('')
@@ -138,8 +138,8 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
     <div className="dr-overview">
       <section className="dr-card dr-overview-card" aria-labelledby="overview-vitals">
         <div className="dr-section__head">
-          <h3 id="overview-vitals">Chỉ số gần nhất</h3>
-          <button type="button" className="dr-link-btn" onClick={() => onTabChange('vitals')}>Xem chỉ số →</button>
+          <h3 id="overview-vitals">Chỉ số lần khám gần nhất</h3>
+          <button type="button" className="dr-link-btn" onClick={() => onTabChange('exam')}>Xem kết quả khám →</button>
         </div>
         {vitalsLoading ? <p className="dr-overview-muted" role="status">Đang tải chỉ số...</p> : vitalsError ? (
           <div className="dr-overview-error" role="alert">
@@ -160,9 +160,7 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
               {vital?.spo2 != null && <small>Chỉ số đã lưu</small>}
             </div>
           </div>
-          <p className="dr-overview-muted dr-overview-measured">
-            {vital ? `Đo lúc ${formatClinicDate(vital.measuredAt, true)}` : 'Chưa có chỉ số đã lưu cho bệnh nhân này.'}
-          </p>
+          {!vital && <p className="dr-overview-muted">Chưa có số đo khi khám.</p>}
         </>}
       </section>
 
@@ -178,7 +176,6 @@ export default function PatientOverviewTab({ patientId, onTabChange }: Props) {
               onClick={() => setRetry(value => ({ ...value, adherence: value.adherence + 1 }))}>Thử lại thống kê</button>
           </div>
         ) : adherence && <>
-          <p className="dr-overview-muted">30 ngày · {formatClinicDate(adherence.from)} – {formatClinicDate(adherence.to)}</p>
           <div className="dr-overview-rate-row">
             <strong className="dr-overview-rate">{completedDoses > 0
               ? `${rate.toLocaleString('vi-VN', { maximumFractionDigits: 0 })}%` : '—'}</strong>
