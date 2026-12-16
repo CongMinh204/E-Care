@@ -80,6 +80,7 @@ class DoctorAppointmentServiceTest {
         patient.setPatientId(7);
         patient.setUserId(6);
         patient.setPatientCode("BN-0007");
+        patient.setStatus("Inactive");
         appointment = new Appointment();
         appointment.setAppointmentId(APPOINTMENT_ID);
         appointment.setDoctor(doctor);
@@ -173,6 +174,39 @@ class DoctorAppointmentServiceTest {
     }
 
     @Test
+    void aDraftLeavesThePatientInactive() {
+        checkInAndCallIn();
+
+        service.saveExam(doctorUser, APPOINTMENT_ID, exam("THA", "Ổn", null, false), "1.1.1.1");
+
+        assertThat(appointment.getPatient().getStatus()).isEqualTo("Inactive");
+        verify(auditLogService, never()).recordInTransaction(any(), eq("PATIENT_ACTIVATED"), any(), any(), any(),
+                any());
+    }
+
+    @Test
+    void theFirstCompletedVisitActivatesThePatientOnce() {
+        checkInAndCallIn();
+
+        service.saveExam(doctorUser, APPOINTMENT_ID, exam("THA", "Ổn", null, true), "1.1.1.1");
+
+        assertThat(appointment.getPatient().getStatus()).isEqualTo("Active");
+        verify(auditLogService).recordInTransaction(eq(DOCTOR_USER_ID), eq("PATIENT_ACTIVATED"), eq("Patient"),
+                eq(7L), any(), eq("1.1.1.1"));
+    }
+
+    @Test
+    void anActivePatientIsNotActivatedAgain() {
+        checkInAndCallIn();
+        appointment.getPatient().setStatus("Active");
+
+        service.saveExam(doctorUser, APPOINTMENT_ID, exam("THA", "Ổn", null, true), "1.1.1.1");
+
+        verify(auditLogService, never()).recordInTransaction(any(), eq("PATIENT_ACTIVATED"), any(), any(), any(),
+                any());
+    }
+
+    @Test
     void completingNeedsDiagnosisAndConclusion() {
         checkInAndCallIn();
 
@@ -180,6 +214,7 @@ class DoctorAppointmentServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.EXAM_INCOMPLETE);
         assertThat(appointment.getStatus()).isEqualTo("Booked");
+        assertThat(appointment.getPatient().getStatus()).isEqualTo("Inactive");
     }
 
     @Test
