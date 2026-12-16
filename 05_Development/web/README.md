@@ -85,24 +85,13 @@ The mobile API folder currently has no client implementation. When one is
 added, use this same contract: unwrap successful `payload`, preserve HTTP status
 and `code`, expose `fieldErrors`, and handle 204 before JSON parsing.
 
-### Latest saved vitals in the medical record
+### Latest saved vitals
 
-`GET /api/v1/patients/{patientId}/vitals/latest` returns the latest saved
-`VitalReading` with a positive HR or SpO₂ for that patient, ordered by
-`measuredAt` descending, then reading ID descending. It uses medical-record
-view permissions and logs access. It does not require a `MedicalRecord` row
-or a currently assigned/connected watch.
-
-The payload contains `patientId`, `heartRate`, `spo2`, and `measuredAt`.
-Both metrics come from the same row; missing or non-positive metrics are omitted,
-never filled from older measurements. When no usable measurement exists, the
-response is HTTP 200 with `success: true` and no `payload`; the client normalizes
-this to `null`. Authorization, missing patients, and server/network failures
-remain errors, not empty measurements.
-
-The record labels these values as saved measurements and displays their original
-local measurement time, not the fetch time. It does not use the live-watch
-dashboard as a fallback. Deploy/restart the backend with the updated web client.
+`GET /api/v1/patients/{patientId}/vitals/latest` returns the latest saved patient row with positive HR or SpO2, ordered by measurement time and reading ID.
+Existing consumers retain the medical-record access checks and response envelope.
+Missing metrics are not filled from another row. The Medical record tab no longer
+loads a separate recent-vitals card; its form/PDF uses only the selected Completed
+visit measurement, with no watch fallback.
 
 ### Contract checks
 
@@ -301,7 +290,7 @@ The Medical Record tab includes `latestCompletedVisit` for authorized Doctors, s
 
 The Web button fetches the file with Bearer authentication and opens a Blob URL in a new browser tab for viewing, printing or saving. There is no PDF modal, public document link or token in the URL. A blocked tab falls back to downloading the file.
 
-The export omits unsupported or absent fields, includes all saved chronic conditions, and uses medications from the selected visit with their actual prescription dates/current item versions. Latest heart rate and SpO2 retain their original measurement timestamp; they are not presented as measurements from the visit. Long content flows to additional pages.
+The export keeps unsupported fields blank, includes all saved chronic conditions, and uses medications from the selected visit with their actual prescription dates/current item versions. The examination box uses only that visit's saved vital reading. The PDF does not request or render a separate latest-watch measurement block. Long content flows to additional pages.
 
 ## Browser-only Jitsi invitations
 

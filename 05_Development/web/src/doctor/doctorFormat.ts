@@ -32,6 +32,7 @@ export function initials(name: string): string {
 export const PATIENT_TABS = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'record', label: 'Hồ sơ y tế' },
+  { key: 'conditions', label: 'Bệnh mạn tính' },
   { key: 'rx', label: 'Đơn thuốc' },
   { key: 'exam', label: 'Kết quả khám' },
   { key: 'vitals', label: 'Chỉ số sinh tồn' },

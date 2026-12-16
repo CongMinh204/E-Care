@@ -145,8 +145,8 @@ async (browserPage) => {
     check(!state.requests.some(r => /care-plans|watch\/|prescriptions|medicines/.test(r.path)), 'overview does not depend on a connected or assigned watch');
     check(state.requests.filter(r => r.path === '/api/v1/patients/7').length <= 2, 'overview does not refetch the parent profile');
     click('Hồ sơ y tế');
-    await wait(() => document.querySelector('.dr-record-vitals')?.textContent.includes('78'));
-    check(document.querySelector('.dr-record-vitals').textContent.includes('97'), 'overview matches the medical-record saved values');
+    await wait(() => document.querySelector('.mrf-form'));
+    check(!document.querySelector('.dr-record-vitals'), 'medical-record tab omits the separate latest-vitals card');
     click('Tổng quan'); await wait(() => card('adherence')?.textContent.includes('88'));
 
     state.adherenceStatus = 500; state.refresh();
