@@ -9,6 +9,7 @@ import com.ecare.backend.dto.live.WatchDashboardResponse.LastMinuteHeartRate;
 import com.ecare.backend.dto.live.WatchDashboardResponse.Metric;
 import com.ecare.backend.dto.live.WatchDashboardResponse.MinuteSample;
 import com.ecare.backend.dto.live.WatchDashboardResponse.WatchPatient;
+import com.ecare.backend.dto.threshold.WatchThresholds;
 import com.ecare.backend.entity.AlertCodes;
 import com.ecare.backend.entity.Patient;
 import com.ecare.backend.exception.ApiException;
@@ -94,6 +95,8 @@ public class WatchService {
                 .toList();
 
         logView(actor, patient, AuditLogService.VIEW_VITALS, "Viewed watch dashboard");
+        // The board's thresholds belong to this patient (the watch is assigned to them).
+        WatchThresholds limits = store.thresholds();
         return new WatchDashboardResponse(
                 toWatchPatient(patient),
                 doctorInfo.name(),
@@ -101,8 +104,8 @@ public class WatchService {
                 online,
                 finger,
                 v == null ? null : v.receivedAt(),
-                new Metric(bpm, status("hr", bpm), last.stream().map(LiveStore.Sample::bpm).toList()),
-                new Metric(spo2, status("spo2", spo2), last.stream().map(LiveStore.Sample::spo2).toList()),
+                new Metric(bpm, status("hr", bpm, limits), last.stream().map(LiveStore.Sample::bpm).toList()),
+                new Metric(spo2, status("spo2", spo2, limits), last.stream().map(LiveStore.Sample::spo2).toList()),
                 new Accel(online ? v.g() : 0, online ? v.max() : 0),
                 online && v.help(),
                 online && v.fall(),
@@ -237,11 +240,12 @@ public class WatchService {
                 : (first + words[words.length - 1].substring(0, 1)).toUpperCase();
     }
 
-    private static String status(String metric, int v) {
+    /** Level of one live value against the patient's thresholds (personal ones, else the defaults). */
+    static String status(String metric, int v, WatchThresholds limits) {
         if (v <= 0)
             return "NONE";
         if ("hr".equals(metric))
-            return (v > 100 || v < 60) ? "WARNING" : "NORMAL";
-        return v < 90 ? "WARNING" : "NORMAL";
+            return (limits.isHeartRateLow(v) || limits.isHeartRateHigh(v)) ? "WARNING" : "NORMAL";
+        return limits.isSpo2Low(v) ? "WARNING" : "NORMAL";
     }
 }

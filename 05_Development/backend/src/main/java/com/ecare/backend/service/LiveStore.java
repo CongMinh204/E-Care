@@ -225,9 +225,9 @@ public class LiveStore {
         }
         WatchThresholds limits = thresholds;
         String heartRange = limits.heartRateLow() + "-" + limits.heartRateHigh() + " bpm";
-        hrLowCount = v.bpm() < limits.heartRateLow() ? hrLowCount + 1 : 0;
-        hrHighCount = v.bpm() > limits.heartRateHigh() ? hrHighCount + 1 : 0;
-        spo2LowCount = v.spo2() < limits.spo2Low() ? spo2LowCount + 1 : 0;
+        hrLowCount = limits.isHeartRateLow(v.bpm()) ? hrLowCount + 1 : 0;
+        hrHighCount = limits.isHeartRateHigh(v.bpm()) ? hrHighCount + 1 : 0;
+        spo2LowCount = limits.isSpo2Low(v.spo2()) ? spo2LowCount + 1 : 0;
 
         // Raise once when the value has stayed abnormal long enough, not on every later sample.
         if (hrLowCount == SUSTAINED_SAMPLES)
