@@ -11,7 +11,6 @@ import { formatClinicDate, groupPatients, selectPatients, groupReviews } from '.
 import { PatientCallDialog } from './PatientCallOptions'
 import '../css/doctor.css'
 
-const PAGE_SIZE = 5
 const POLL_MS = 10_000
 
 /** Assigned patients and their saved clinical summaries, independent of the live watch. */
@@ -43,10 +42,9 @@ export function PatientListPage() {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [callPatient, setCallPatient] = useState<DoctorPatientSummary | null>(null)
+  const selectedRowRef = useRef<HTMLButtonElement>(null)
 
   const search = state?.query ?? params.get('q') ?? ''
-  const requestedPage = Number(params.get('page') ?? '1')
-  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
 
   useEffect(() => {
     let active = true
@@ -85,37 +83,27 @@ export function PatientListPage() {
     }
   }, [retry])
 
-  function changePage(next: number) {
-    const query = new URLSearchParams(params)
-    if (next === 1) query.delete('page')
-    else query.set('page', String(next))
-    setParams(query, { replace: true, state: { query: search } })
-  }
-
   const rows = selectPatients(patients, { query: search, exam: 'all', today: false })
   const groups = {
     ...groupPatients(rows),
     ...groupReviews(rows, today),
   }
   const filtered = groups[task]
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  // Keep the same patient in view even when a poll changes the priority order.
+  // Keep the same patient selected even when a poll changes the priority order.
   const selectedIndex = filtered.findIndex(p => p.patientId === state?.selectedId)
-  const currentPage = selectedIndex >= 0 ? Math.floor(selectedIndex / PAGE_SIZE) + 1 : Math.min(page, totalPages)
-  const start = (currentPage - 1) * PAGE_SIZE
-  const visiblePatients = filtered.slice(start, start + PAGE_SIZE)
-  const from = filtered.length === 0 ? 0 : start + 1
-  const to = Math.min(start + PAGE_SIZE, filtered.length)
 
-  const selected = state?.selectedId == null ? visiblePatients[0] : filtered[selectedIndex]
+  const selected = state?.selectedId == null ? filtered[0] : filtered[selectedIndex]
   const selectedId = selected?.patientId
   useEffect(() => {
-    if (!selectedId || (state?.selectedId === selectedId && page === currentPage)) return
+    if (!selectedId || (state?.selectedId === selectedId && !params.has('page'))) return
     const next = new URLSearchParams(params)
-    if (currentPage === 1) next.delete('page')
-    else next.set('page', String(currentPage))
+    next.delete('page')
     setParams(next, { replace: true, state: { query: search, selectedId } })
-  }, [currentPage, search, page, params, selectedId, setParams, state?.selectedId])
+  }, [search, params, selectedId, setParams, state?.selectedId])
+
+  useLayoutEffect(() => {
+    selectedRowRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [selectedId, selectedIndex, task, search])
 
   async function updateReview(patient: DoctorPatientSummary, action: ReviewAction, note?: string) {
     const review = await updatePatientReview(patient, action, note).catch(error => {
@@ -192,9 +180,9 @@ export function PatientListPage() {
                 {task !== 'all' && <button className="link" onClick={showAll}>Xem tất cả</button>}
               </div>
             </div>
-            <div className="ag-rows" key={task + ':' + currentPage}>
-              {visiblePatients.map(p => (
-                <button key={p.patientId} type="button" aria-pressed={p === selected}
+            <div className="ag-rows" key={task + ':' + search} role="region" aria-label="Danh sách bệnh nhân" tabIndex={0}>
+              {filtered.map(p => (
+                <button key={p.patientId} type="button" aria-pressed={p === selected} ref={p === selected ? selectedRowRef : null}
                   onClick={() => setParams(params, { replace: true, state: { query: search, selectedId: p.patientId } })}>
                   <span>
                     <strong>{p.fullName || 'Chưa có tên'}</strong>
@@ -210,14 +198,6 @@ export function PatientListPage() {
               {!filtered.length && <p className="ag-empty">
                 {patients.length === 0 ? 'Chưa có bệnh nhân được phân công.' : 'Không có bệnh nhân phù hợp.'}
               </p>}
-            </div>
-            <div className="dr-pagination">
-              <span>{from}–{to} / {filtered.length}</span>
-              <div className="dr-pagination__pages">
-                <button disabled={currentPage <= 1} onClick={() => changePage(currentPage - 1)}>Trước</button>
-                <strong>{currentPage} / {totalPages}</strong>
-                <button disabled={currentPage >= totalPages} onClick={() => changePage(currentPage + 1)}>Sau</button>
-              </div>
             </div>
           </section>
           {!selected && filtered.length > 0 && (

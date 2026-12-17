@@ -19,6 +19,13 @@ export function fetchMedicalRecord(patientId: string) {
   return apiRequest<MedicalRecord>(`/api/v1/patients/${patientId}/medical-record`)
 }
 
+export async function fetchLatestExamVitals(patientId: string): Promise<LatestVitals | null> {
+  const reading = await apiRequest<LatestVitals | null>(
+    `/api/v1/patients/${encodeURIComponent(patientId)}/vitals/latest-exam`,
+  )
+  return reading ?? null
+}
+
 export function fetchMedicalRecordPdf(patientId: string): Promise<Blob> {
   return apiBlob(`/api/v1/patients/${encodeURIComponent(patientId)}/medical-record.pdf`)
 }

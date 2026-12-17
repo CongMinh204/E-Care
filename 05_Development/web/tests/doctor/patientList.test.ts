@@ -42,7 +42,7 @@ describe('doctor patient selection', () => {
     expect(input.map(p => p.patientId)).toEqual([1, 2, 3, 4, 5, 6])
   })
 
-  it('combines all filters before pagination and supports empty lists', () => {
+  it('combines all filters and supports empty lists', () => {
     expect(selectPatients(people, { query: 'mai', exam: 'new', today: true })
       .map(p => p.patientId)).toEqual([2])
     expect(selectPatients([], defaults)).toEqual([])
