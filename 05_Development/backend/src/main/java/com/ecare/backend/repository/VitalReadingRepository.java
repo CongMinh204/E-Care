@@ -41,4 +41,8 @@ public interface VitalReadingRepository extends JpaRepository<VitalReading, Long
             """)
     List<VitalReading> findLatestByDevice(@Param("deviceId") Integer deviceId, @Param("patientId") Integer patientId,
                                           Pageable pageable);
+
+    /** Latest saved reading time of each device: rows of [deviceId, measuredAt]. */
+    @Query("select v.device.id, max(v.measuredAt) from VitalReading v where v.device is not null group by v.device.id")
+    List<Object[]> findLastReadingTimePerDevice();
 }
