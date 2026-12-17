@@ -1,5 +1,0 @@
-05_Development/web/src/css/WebLayout.css:188: new blank line at EOF.
-05_Development/web/src/doctor/WorkSchedulePage.tsx:56: trailing whitespace.
-+        ) : (  
-05_Development/web/src/staff/DoctorSchedulePage.tsx:93: trailing whitespace.
-+    
