@@ -457,8 +457,6 @@ export function CheckInPage() {
             onChange={setPage}
           />
         )}
-        <div className="ci-note">Check-in ghi lại giờ bệnh nhân đến trung tâm; bác sĩ thấy trạng thái này trong Lịch khám của mình. Sau khi check-in, nếu bệnh nhân chưa có bác sĩ phụ trách thì chọn bác sĩ và bấm Gán ngay tại đây. Bác sĩ phụ trách cần có trước khi bác sĩ ghi bệnh án hoặc kê đơn. Số cạnh tên bác sĩ trong danh sách là số bệnh nhân đang phụ trách (trạng thái Active).</div>
-        <div className="ci-note">Check-in được cả ngày có lịch. Hàng chờ của mỗi bác sĩ xếp theo giờ muộn hơn giữa giờ đến và giờ hẹn: người đến đúng giờ đứng trước người đến sớm có lịch muộn hơn. Quá giờ hẹn 30 phút mà bệnh nhân chưa đến thì đánh dấu "Không đến"; đã check-in nhưng được gọi mà không vào khám thì đánh dấu "Bỏ về".</div>
       </div>
 
       {selected && (
