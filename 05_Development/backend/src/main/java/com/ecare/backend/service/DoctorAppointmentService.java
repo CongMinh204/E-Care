@@ -52,6 +52,9 @@ public class DoctorAppointmentService {
     static final String PATIENT_NOT_PRESENT = "PATIENT_NOT_PRESENT";
     static final String VIEW_PRESCRIBING_CONTEXT = "VIEW_PRESCRIBING_CONTEXT";
     static final String SAVE_CARE_NOTE = "SAVE_CARE_NOTE";
+    static final String PATIENT_ACTIVATED = "PATIENT_ACTIVATED";
+    private static final String PATIENT_INACTIVE = "Inactive";
+    private static final String PATIENT_ACTIVE = "Active";
 
     private static final LocalDateTime FAR_PAST = LocalDateTime.of(2000, 1, 1, 0, 0);
     private static final LocalDateTime FAR_FUTURE = LocalDateTime.of(2100, 1, 1, 0, 0);
@@ -224,10 +227,25 @@ public class DoctorAppointmentService {
                 prescriptionService.createForVisit(user.userId(), ip, appointment, diagnosis, request.medicines());
             }
             appointment.setStatus(COMPLETED);
+            activatePatient(user, appointment.getPatient(), ip);
         }
         auditLogService.recordInTransaction(user.userId(), request.complete() ? RECORD_APPOINTMENT_RESULT : SAVE_EXAM_DRAFT,
                 TARGET, appointmentId.longValue(), null, ip);
         return toDetail(appointment);
+    }
+
+    /**
+     * The first completed visit makes the patient profile Active (one way: nothing sets it back to Inactive).
+     * It runs in the transaction of the visit, so a visit that is not completed leaves the patient Inactive.
+     */
+    private void activatePatient(AuthenticatedUser user, Patient patient, String ip) {
+        if (!PATIENT_INACTIVE.equals(patient.getStatus())) {
+            return;
+        }
+        patient.setStatus(PATIENT_ACTIVE);
+        auditLogService.recordInTransaction(user.userId(), PATIENT_ACTIVATED, "Patient",
+                patient.getPatientId().longValue(),
+                "Patient " + patient.getPatientCode() + " status: 'Inactive' -> 'Active' (first completed visit)", ip);
     }
 
     /** Creates, updates or (when every value is empty) deletes the vital reading of the visit. */

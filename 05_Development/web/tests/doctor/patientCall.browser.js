@@ -20,7 +20,7 @@ async (page) => {
     if (path === '/api/v1/notifications') payload = { items: [], unreadCount: 0 }
     if (path === '/api/v1/doctor/patients') payload = [patient]
     if (path.endsWith('/medical-record')) payload = { patientId: 7, appointments: [] }
-    if (path.endsWith('/vitals/latest')) payload = null
+    if (path.endsWith('/vitals/latest-exam')) payload = null
     if (path.endsWith('/video-calls') && route.request().method() === 'POST') {
       calls++
       payload = { invitationId: 'unexpected-invitation' }

@@ -13,6 +13,16 @@ import org.springframework.data.repository.query.Param;
 public interface FamilyLinkRepository extends JpaRepository<FamilyLink, Integer> {
 
     @Query("""
+            select fl from FamilyLink fl
+            join fetch fl.familyMember fm
+            join fetch fm.user
+            where fl.patient.patientId = :patientId
+              and fl.status = 'Accepted'
+              and fl.primaryContact = true
+            """)
+    List<FamilyLink> findAcceptedPrimaryContactsByPatientId(@Param("patientId") Integer patientId);
+
+    @Query("""
             select count(fl) > 0 from FamilyLink fl
             where fl.familyMember.user.userId = :userId
               and fl.patient.patientId = :patientId

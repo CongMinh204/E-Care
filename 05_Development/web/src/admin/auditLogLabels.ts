@@ -21,6 +21,7 @@ const ACTIONS: Record<string, string> = {
   RECORD_APPOINTMENT_RESULT: 'Ghi kết quả khám',
   SAVE_CARE_NOTE: 'Lưu ghi chú chăm sóc',
   PATIENT_NOT_PRESENT: 'Bệnh nhân vắng mặt',
+  PATIENT_ACTIVATED: 'Kích hoạt hồ sơ bệnh nhân',
   EXPORT_VISIT_RESULT: 'Xuất kết quả khám',
   EXPORT_AUDIT_LOG: 'Xuất nhật ký hệ thống',
   CREATE_PRESCRIPTION: 'Kê đơn thuốc',
