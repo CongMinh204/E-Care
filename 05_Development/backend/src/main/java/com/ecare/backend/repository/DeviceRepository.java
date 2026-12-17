@@ -21,6 +21,18 @@ public interface DeviceRepository extends JpaRepository<Device, Integer> {
     @Query("select d from Device d where d.deviceUid = :deviceUid")
     Optional<Device> findForWatchIngestion(@Param("deviceUid") String deviceUid);
 
+    boolean existsByDeviceUidIgnoreCase(String deviceUid);
+
+    /** Every device with its patient, for the Staff devices screen. */
+    @EntityGraph(attributePaths = "patient")
+    @Query("select d from Device d order by d.deviceUid")
+    List<Device> findAllWithPatient();
+
+    /** The device row locked, so two staff members cannot assign it at the same time. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Device d where d.id = :id")
+    Optional<Device> findByIdForUpdate(@Param("id") Integer id);
+
     /** Devices of these patients with this status (the watch each patient wears). */
     List<Device> findByPatientPatientIdInAndStatus(Collection<Integer> patientIds, String status);
 }

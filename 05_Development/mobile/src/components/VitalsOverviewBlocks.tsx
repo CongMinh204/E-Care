@@ -256,7 +256,7 @@ export function RecentHeartRateSection({ samples }: { samples: MinuteSample[] })
         </Text>
       ) : (
         visibleRows.map((item, idx) => {
-          const hrWarn = item.bpm > 120 || item.bpm < 50;
+          const hrWarn = item.bpm > 100 || item.bpm < 60;
           const spo2Warn = item.spo2 > 0 && item.spo2 < 90;
           return (
             <View

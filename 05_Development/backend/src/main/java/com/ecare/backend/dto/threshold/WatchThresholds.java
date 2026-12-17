@@ -17,6 +17,21 @@ public record WatchThresholds(int heartRateLow, int heartRateHigh, int spo2Low, 
     /** Defaults when the doctor has set nothing: heart rate 60-100 bpm, SpO2 from 90%. */
     public static final WatchThresholds DEFAULTS = new WatchThresholds(60, 100, 90, false);
 
+    /** Heart rate below the low limit. Values of 0 or less mean no reading and are never abnormal. */
+    public boolean isHeartRateLow(int bpm) {
+        return bpm > 0 && bpm < heartRateLow;
+    }
+
+    /** Heart rate above the high limit. */
+    public boolean isHeartRateHigh(int bpm) {
+        return bpm > 0 && bpm > heartRateHigh;
+    }
+
+    /** SpO2 below the low limit. Values of 0 or less mean no reading and are never abnormal. */
+    public boolean isSpo2Low(int spo2) {
+        return spo2 > 0 && spo2 < spo2Low;
+    }
+
     /** Thresholds from a patient's personal rows; a vital type without a row keeps its default. */
     public static WatchThresholds from(List<AlertThreshold> rows) {
         int low = DEFAULTS.heartRateLow;
