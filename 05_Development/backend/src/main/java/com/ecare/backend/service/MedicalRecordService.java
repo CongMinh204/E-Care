@@ -73,8 +73,15 @@ public class MedicalRecordService {
         // Enforce UC-14 whitelist: only the responsible doctor or an accepted family member.
         patientAccessService.requireCanViewMedicalRecord(actor, patient);
 
-        MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId)
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Medical record not found"));
+        MedicalRecord record = medicalRecordRepository.findByPatientPatientId(patientId).orElse(null);
+        if (record == null) {
+            // No record saved yet: visits exist independently, so still return them with empty record fields.
+            List<AppointmentSummaryDto> appointments = appointmentRepository.findRecentAppointments(patientId);
+            auditLogService.record(actor.userId(), "VIEW_MEDICAL_RECORD", "Patient", patientId.longValue(),
+                    "Viewed medical record for patient " + patientId + " (no record saved yet)", actor.ipAddress());
+            return new MedicalRecordResponse(null, patientId, null, null, null, null, null, null,
+                    List.of(), appointments, latestCompletedVisit(actor, patientId));
+        }
 
         List<ChronicConditionResponse> conditions = chronicConditionRepository
                 .findByMedicalRecordMedicalRecordId(record.getMedicalRecordId())

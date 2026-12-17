@@ -5,9 +5,12 @@ import com.ecare.backend.dto.medicalrecord.CreateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.MedicalRecordResponse;
 import com.ecare.backend.dto.medicalrecord.UpdateChronicConditionRequest;
 import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
+import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.ChronicCondition;
+import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.MedicalRecord;
 import com.ecare.backend.entity.Patient;
+import com.ecare.backend.entity.User;
 import com.ecare.backend.entity.VitalReading;
 import com.ecare.backend.exception.ApiException;
 import com.ecare.backend.exception.ErrorCode;
@@ -190,6 +193,34 @@ class MedicalRecordServiceTest {
                 eq(300), eq("VIEW_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("127.0.0.1"));
         verify(auditLogService).record(
                 eq(201), eq("VIEW_MEDICAL_RECORD"), eq("MedicalRecord"), eq(50L), anyString(), eq("10.0.0.2"));
+    }
+
+    @Test
+    void doctorSeesLatestVisitBeforeAnyRecordIsSaved() {
+        Patient patient = samplePatient(1, 10);
+        User doctorUser = new User();
+        doctorUser.setFullName("Lê Hoàng Nam");
+        Doctor examiner = new Doctor();
+        examiner.setDoctorId(10);
+        examiner.setUser(doctorUser);
+        Appointment visit = new Appointment();
+        visit.setAppointmentId(44);
+        visit.setDoctor(examiner);
+        visit.setScheduledStart(LocalDateTime.of(2026, 12, 16, 16, 0));
+        visit.setCheckInTime(LocalDateTime.of(2026, 12, 16, 13, 15, 57));
+        when(patientRepository.findById(1)).thenReturn(Optional.of(patient));
+        when(doctorRepository.findDoctorIdByUserId(300)).thenReturn(Optional.of(10));
+        when(medicalRecordRepository.findByPatientPatientId(1)).thenReturn(Optional.empty());
+        when(appointmentRepository.findRecentAppointments(1)).thenReturn(List.of());
+        when(appointmentRepository.findLatestCompletedForPatient(1)).thenReturn(Optional.of(visit));
+
+        MedicalRecordResponse response = medicalRecordService.getMedicalRecord(new CurrentActor(300, "Doctor", "127.0.0.1"), 1);
+
+        assertThat(response.medicalRecordId()).isNull();
+        assertThat(response.chronicConditions()).isEmpty();
+        assertThat(response.latestCompletedVisit().checkInTime()).isEqualTo(LocalDateTime.of(2026, 12, 16, 13, 15, 57));
+        verify(auditLogService).record(
+                eq(300), eq("VIEW_MEDICAL_RECORD"), eq("Patient"), eq(1L), anyString(), eq("127.0.0.1"));
     }
 
     @Test

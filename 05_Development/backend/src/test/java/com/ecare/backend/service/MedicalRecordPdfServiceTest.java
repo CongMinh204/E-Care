@@ -201,6 +201,16 @@ class MedicalRecordPdfServiceTest {
         }
     }
 
+    @Test
+    void exportsPatientAndLatestVisitBeforeAnyRecordIsSaved() throws Exception {
+        record = new MedicalRecordResponse(null, 7, null, null, null, null, null, null, List.of(), List.of(), visit);
+        try (var document = Loader.loadPDF(service.export(actor, 7))) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("NGUYỄN VĂN AN").contains("Tăng huyết áp");
+        }
+        verify(audit).record(300, "EXPORT_MEDICAL_RECORD", "Patient", 7L, null, "127.0.0.1");
+    }
+
     private MedicalRecordResponse record(LatestCompletedVisitResponse latest, List<ChronicConditionResponse> conditions) {
         return new MedicalRecordResponse(50, 7, null, "Penicillin", "Chẩn đoán đã lưu", null, null, 300, conditions, List.of(), latest);
     }
