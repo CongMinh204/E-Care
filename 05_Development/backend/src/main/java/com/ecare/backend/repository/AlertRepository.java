@@ -44,6 +44,20 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     Optional<Alert> findByIdAndPatientPatientId(Long id, Integer patientId);
 
+    /** Every alert with its patient, newest first (staff alert overview). */
+    @Query("""
+            select a from Alert a join fetch a.patient
+            order by a.triggeredAt desc, a.id desc
+            """)
+    List<Alert> findAllWithPatientNewestFirst();
+
+    /** Every alert of one patient, newest first (staff alert detail). */
+    @Query("""
+            select a from Alert a where a.patient.patientId = :patientId
+            order by a.triggeredAt desc, a.id desc
+            """)
+    List<Alert> findAllForPatientNewestFirst(@Param("patientId") Integer patientId);
+
     @Query("""
             select a from Alert a where a.patient.patientId = :patientId
               and a.alertType in ('VITAL_SIGN', 'FALL', 'SOS')
