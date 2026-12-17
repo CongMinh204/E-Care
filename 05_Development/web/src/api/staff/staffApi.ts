@@ -1,7 +1,6 @@
 // Data for the staff patient, alert, symptom catalog and device screens.
 // Alerts and patients come from the back end (/api/v1/staff/alerts, /api/v1/patients).
-// Devices (UC-35) have no API yet: they use SAMPLE DATA kept in memory
-// (lost on reload). Replace the bodies of those functions when the API exists, keeping the return types.
+// Devices (UC-35) come from /api/v1/staff/devices.
 import { apiRequest } from '../client'
 import { doctorApi, type DoctorPatient, type VitalReading } from '../doctor/doctorApi'
 
@@ -48,15 +47,39 @@ export type StaffAlertDetail = {
 };
 
 // ---------- Devices ----------
-export type DeviceStatus = 'CONNECTED' | 'DISCONNECTED' | 'READY';
+/** ACTIVE: assigned to a patient; FREE: not assigned (Device.status Active / Inactive). */
+export type DeviceStatus = 'ACTIVE' | 'FREE';
 export type Device = {
+  id: number;
   code: string;
   patient: PatientRef | null;
-  type: string;
   status: DeviceStatus;
-  battery: number; // %
-  lastSync: string | null; // ISO
+  assignedAt: string | null; // ISO, time of the last assignment change
+  lastReadingAt: string | null; // ISO, latest saved reading of the watch
 };
+
+interface DeviceDto {
+  deviceId: number
+  deviceUid: string
+  status: string
+  patientId: number | null
+  patientCode: string | null
+  patientName: string | null
+  assignedAt: string | null
+  lastReadingAt: string | null
+}
+
+function toDevice(d: DeviceDto): Device {
+  return {
+    id: d.deviceId,
+    code: d.deviceUid,
+    patient: d.patientId === null ? null
+      : { id: String(d.patientId), name: d.patientName ?? '', code: d.patientCode ?? '' },
+    status: d.status === 'Active' ? 'ACTIVE' : 'FREE',
+    assignedAt: d.assignedAt,
+    lastReadingAt: d.lastReadingAt,
+  }
+}
 
 interface StaffAlertPatientDto {
   patientId: number
@@ -93,26 +116,6 @@ interface StaffPatientProfileDto {
   emergencyContact?: string | null
 }
 
-// ---------- SAMPLE DATA (no API yet) ----------
-const at = (daysAgo: number, h: number, m: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  d.setHours(h, m, 0, 0);
-  return d.toISOString();
-};
-
-let devices: Device[] = [
-  { code: 'SW-1042', patient: null, type: 'Đồng hồ thông minh', status: 'CONNECTED',
-    battery: 76, lastSync: at(3, 9, 12) },
-  { code: 'SW-1043', patient: null, type: 'Đồng hồ thông minh', status: 'CONNECTED',
-    battery: 54, lastSync: at(3, 9, 10) },
-  { code: 'SW-1051', patient: null, type: 'Đồng hồ thông minh', status: 'DISCONNECTED',
-    battery: 12, lastSync: at(4, 22, 40) },
-  { code: 'SW-1060', patient: null, type: 'Đồng hồ thông minh', status: 'READY',
-    battery: 100, lastSync: null },
-];
-
-const wait = <T,>(v: T): Promise<T> => new Promise(res => setTimeout(() => res(v), 150));
 
 function ageOf(dateOfBirth: string | null): number | null {
   if (!dateOfBirth) return null
@@ -197,27 +200,26 @@ export const staffApi = {
     return doctorApi.listVitals(patientId)
   },
 
-  listDevices: (): Promise<Device[]> => wait(devices.map(d => ({ ...d }))),
+  async listDevices(): Promise<Device[]> {
+    const rows = await apiRequest<DeviceDto[]>('/api/v1/staff/devices')
+    return rows.map(toDevice)
+  },
 
-  // Adds a device or changes the patient assigned to an existing one.
-  async saveDevice(code: string, patientId: string): Promise<Device> {
-    const c = code.trim().toUpperCase();
-    if (!c) throw new Error('Vui lòng nhập mã thiết bị.');
-    const patients = await staffApi.listPatients();
-    const patient = patientId ? patients.find(p => p.id === patientId) ?? null : null;
-    if (patientId && !patient) throw new Error('Không tìm thấy bệnh nhân.');
-    if (patient && devices.some(d => d.code !== c && d.patient?.id === patient.id)) {
-      throw new Error('Bệnh nhân này đã được gán thiết bị khác.');
-    }
-    const cur = devices.find(d => d.code === c);
-    if (cur) {
-      const next = { ...cur, patient };
-      devices = devices.map(d => (d.code === c ? next : d));
-      return wait(next);
-    }
-    const created: Device = { code: c, patient, type: 'Đồng hồ thông minh',
-      status: 'READY', battery: 100, lastSync: null };
-    devices = [...devices, created];
-    return wait(created);
+  /** Registers a new watch, assigned at once when a patient is chosen. */
+  async createDevice(code: string, patientId: string): Promise<Device> {
+    const d = await apiRequest<DeviceDto>('/api/v1/staff/devices', {
+      method: 'POST',
+      body: { deviceUid: code.trim(), patientId: patientId ? Number(patientId) : null },
+    })
+    return toDevice(d)
+  },
+
+  /** Assigns the watch to the patient, or takes it back when patientId is empty. */
+  async assignDevice(deviceId: number, patientId: string): Promise<Device> {
+    const d = await apiRequest<DeviceDto>(`/api/v1/staff/devices/${deviceId}/patient`, {
+      method: 'PUT',
+      body: { patientId: patientId ? Number(patientId) : null },
+    })
+    return toDevice(d)
   },
 };

@@ -295,9 +295,8 @@ public class DoctorAppointmentService {
     }
 
     /**
-     * Saves the doctor's note on a completed appointment. The recommended frequency is a note and the
-     * re-examination date can be changed or cleared: the system books nothing, the patient books as usual and
-     * is reminded before the date (ReexamReminderScheduler).
+     * Saves the doctor's note on a completed appointment. Only the note text changes: the re-examination date
+     * is set with the appointment result and is kept as it is here.
      */
     @Transactional
     public DoctorAppointmentDetailResponse saveCareNote(AuthenticatedUser user, Integer appointmentId,
@@ -306,12 +305,7 @@ public class DoctorAppointmentService {
         if (!COMPLETED.equals(appointment.getStatus())) {
             throw new ApiException(ErrorCode.APPOINTMENT_NOT_COMPLETED);
         }
-        LocalDate reexam = request.suggestedReexamDate();
-        if (reexam != null && !reexam.isAfter(appointment.getScheduledStart().toLocalDate())) {
-            throw new ApiException(ErrorCode.REEXAM_DATE_NOT_AFTER_VISIT);
-        }
         appointment.setFrequencyNote(request.frequencyNote().trim());
-        appointment.setSuggestedReexamDate(reexam);
         auditLogService.record(user.userId(), SAVE_CARE_NOTE, TARGET, appointmentId.longValue(), null, ip);
         return toDetail(appointment);
     }

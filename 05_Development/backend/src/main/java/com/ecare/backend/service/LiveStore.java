@@ -2,11 +2,13 @@ package com.ecare.backend.service;
 
 import com.ecare.backend.dto.live.LiveAlert;
 import com.ecare.backend.dto.live.LiveVitals;
+import com.ecare.backend.dto.threshold.WatchThresholds;
 import com.ecare.backend.entity.Alert;
 import com.ecare.backend.entity.AlertCodes;
 import com.ecare.backend.entity.Device;
 import com.ecare.backend.entity.VitalReading;
 import com.ecare.backend.repository.AlertRepository;
+import com.ecare.backend.repository.AlertThresholdRepository;
 import com.ecare.backend.repository.DeviceRepository;
 import com.ecare.backend.repository.VitalReadingRepository;
 import jakarta.annotation.PreDestroy;
@@ -42,11 +44,14 @@ public class LiveStore {
     private static final long RECENT_SAMPLE_EVERY_MS = 2_000;
     /** Consecutive abnormal samples before an alert is raised. */
     static final int SUSTAINED_SAMPLES = 8;
+    /** How often the thresholds are read again, so a change made elsewhere is picked up. */
+    private static final long THRESHOLDS_REFRESH_MS = 30_000;
 
     private final VitalReadingRepository vitalReadingRepository;
     private final DeviceRepository deviceRepository;
     private final AlertRepository alertRepository;
     private final WatchAlertWriter alertWriter;
+    private final AlertThresholdRepository thresholdRepository;
     private final String deviceUid;
 
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -58,10 +63,23 @@ public class LiveStore {
     private volatile LiveVitals latestVitals;
     private long lastRecentDbPersistAt = 0;
     private int hrLowCount = 0, hrHighCount = 0, spo2LowCount = 0;
+    /** Thresholds of the device's patient: personal ones set by the doctor, else the defaults (BR-10). */
+    private volatile WatchThresholds thresholds = WatchThresholds.DEFAULTS;
+    private long thresholdsCheckedAt = Long.MIN_VALUE / 2;
 
     /** Memory-only store (unit tests). */
     public LiveStore() {
-        this(null, null, null, null, "");
+        this(null, null, null, null, null, "");
+    }
+
+    /** Store without personal thresholds: the defaults always apply (tests). */
+    public LiveStore(
+            VitalReadingRepository vitalReadingRepository,
+            DeviceRepository deviceRepository,
+            AlertRepository alertRepository,
+            WatchAlertWriter alertWriter,
+            String deviceUid) {
+        this(vitalReadingRepository, deviceRepository, alertRepository, alertWriter, null, deviceUid);
     }
 
     @Autowired
@@ -70,12 +88,28 @@ public class LiveStore {
             DeviceRepository deviceRepository,
             AlertRepository alertRepository,
             WatchAlertWriter alertWriter,
+            AlertThresholdRepository thresholdRepository,
             @Value("${ecare.serial.device-uid:${ECARE_SERIAL_DEVICE_UID:}}") String deviceUid) {
         this.vitalReadingRepository = vitalReadingRepository;
         this.deviceRepository = deviceRepository;
         this.alertRepository = alertRepository;
         this.alertWriter = alertWriter;
+        this.thresholdRepository = thresholdRepository;
         this.deviceUid = deviceUid;
+    }
+
+    /** Thresholds now used to judge the readings. */
+    public WatchThresholds thresholds() {
+        return thresholds;
+    }
+
+    /** Reads the patient's thresholds again in the background (after the doctor saved them). */
+    public void reloadThresholds() {
+        if (thresholdRepository == null) return;
+        runInBackground("load alert thresholds", () -> thresholds = currentDevice()
+                .map(dev -> WatchThresholds.from(thresholdRepository.findByPatientPatientId(
+                        dev.getPatient().getPatientId())))
+                .orElse(WatchThresholds.DEFAULTS));
     }
 
     @PreDestroy
@@ -185,23 +219,29 @@ public class LiveStore {
             persistSampleAsync(now, v.bpm(), v.spo2());
         }
 
-        hrLowCount = v.bpm() < 60 ? hrLowCount + 1 : 0;
-        hrHighCount = v.bpm() > 100 ? hrHighCount + 1 : 0;
-        spo2LowCount = v.spo2() < 90 ? spo2LowCount + 1 : 0;
+        if (now - thresholdsCheckedAt >= THRESHOLDS_REFRESH_MS) {
+            thresholdsCheckedAt = now;
+            reloadThresholds();
+        }
+        WatchThresholds limits = thresholds;
+        String heartRange = limits.heartRateLow() + "-" + limits.heartRateHigh() + " bpm";
+        hrLowCount = limits.isHeartRateLow(v.bpm()) ? hrLowCount + 1 : 0;
+        hrHighCount = limits.isHeartRateHigh(v.bpm()) ? hrHighCount + 1 : 0;
+        spo2LowCount = limits.isSpo2Low(v.spo2()) ? spo2LowCount + 1 : 0;
 
         // Raise once when the value has stayed abnormal long enough, not on every later sample.
         if (hrLowCount == SUSTAINED_SAMPLES)
             raise(AlertCodes.TYPE_VITAL_SIGN, AlertCodes.VITAL_HEART_RATE, "Nhịp tim thấp bất thường",
                   AlertCodes.SEVERITY_WARNING,
-                  "Nhịp tim " + v.bpm() + " bpm, thấp hơn ngưỡng bình thường (60-100 bpm).");
+                  "Nhịp tim " + v.bpm() + " bpm, thấp hơn ngưỡng bình thường (" + heartRange + ").");
         if (hrHighCount == SUSTAINED_SAMPLES)
             raise(AlertCodes.TYPE_VITAL_SIGN, AlertCodes.VITAL_HEART_RATE, "Nhịp tim cao bất thường",
                   AlertCodes.SEVERITY_WARNING,
-                  "Nhịp tim " + v.bpm() + " bpm, cao hơn ngưỡng bình thường (60-100 bpm).");
+                  "Nhịp tim " + v.bpm() + " bpm, cao hơn ngưỡng bình thường (" + heartRange + ").");
         if (spo2LowCount == SUSTAINED_SAMPLES)
             raise(AlertCodes.TYPE_VITAL_SIGN, AlertCodes.VITAL_SPO2, "SpO₂ thấp " + v.spo2() + "%",
                   AlertCodes.SEVERITY_WARNING,
-                  "SpO₂ " + v.spo2() + "% thấp hơn ngưỡng bình thường (từ 90% trở lên).");
+                  "SpO₂ " + v.spo2() + "% thấp hơn ngưỡng bình thường (từ " + limits.spo2Low() + "% trở lên).");
     }
 
     private void persistSampleAsync(long epochMs, int bpm, int spo2) {

@@ -349,6 +349,15 @@ export function CareServicesScreen({ navigation }: any) {
                         Người chăm sóc: {task.assignedCaregiverName ?? 'Đã phân công'}
                       </Text>
 
+                      {task.lateNotifiedAt && (
+                        <View style={styles.lateNoticeBanner}>
+                          <Ionicons name="time-outline" size={18} color="#b45309" />
+                          <Text style={styles.lateNoticeText}>
+                            Trung tâm đã báo người chăm sóc đến muộn (lúc {formatTimeOnly(task.lateNotifiedAt)}). Nếu không thể chờ, bạn có thể bấm Hủy yêu cầu bên dưới.
+                          </Text>
+                        </View>
+                      )}
+
                       <View style={styles.inlineActionRow}>
                         <Pressable
                           style={[styles.cancelBtn, cancellingId === task.id && styles.disabled]}
@@ -638,6 +647,23 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   inProgressText: { color: '#92400e', fontSize: 14, fontWeight: '600' },
+  lateNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#fffbeb',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    borderRadius: radius.md,
+    padding: 10,
+  },
+  lateNoticeText: {
+    flex: 1,
+    color: '#92400e',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+  },
   inlineActionRow: {
     flexDirection: 'row',
     alignItems: 'center',

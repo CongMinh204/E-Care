@@ -837,7 +837,7 @@ function NoteTab({ appointment: a, onSaved }: TabProps) {
     setSaved(false)
     try {
       // The re-examination date belongs to the visit result, so it is sent back unchanged.
-      onSaved(await saveCareNote(a.appointmentId, `Ghi chú thêm: ${note}`, a.suggestedReexamDate ?? null))
+      onSaved(await saveCareNote(a.appointmentId, `Ghi chú thêm: ${note}`))
       setSaved(true)
       setExtra('')
     } catch (err) {

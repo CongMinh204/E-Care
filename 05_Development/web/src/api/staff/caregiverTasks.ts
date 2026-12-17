@@ -64,6 +64,13 @@ export interface NotifyLateArrivalPayload {
   note?: string
 }
 
+export interface AvailableCaregiverOption {
+  caregiverId: number
+  fullName: string
+  phone: string | null
+  openTasksOnDate: number
+}
+
 export function listStaffCaregiverTasks(params?: {
   status?: string
   search?: string
@@ -84,6 +91,30 @@ export function notifyStaffCaregiverLate(
   body: NotifyLateArrivalPayload,
 ): Promise<StaffCareTaskDetail> {
   return apiRequest<StaffCareTaskDetail>(`/api/v1/staff/caregiver-tasks/${id}/notify-late`, {
+    method: 'POST',
+    body,
+  })
+}
+
+export function listAvailableCaregiversForTask(id: number): Promise<AvailableCaregiverOption[]> {
+  return apiRequest<AvailableCaregiverOption[]>(`/api/v1/staff/caregiver-tasks/${id}/available-caregivers`)
+}
+
+export function reassignStaffCaregiverTask(
+  id: number,
+  body: { caregiverId: number; reason?: string },
+): Promise<StaffCareTaskDetail> {
+  return apiRequest<StaffCareTaskDetail>(`/api/v1/staff/caregiver-tasks/${id}/reassign`, {
+    method: 'POST',
+    body,
+  })
+}
+
+export function cancelStaffCaregiverTask(
+  id: number,
+  body: { reason: string },
+): Promise<StaffCareTaskDetail> {
+  return apiRequest<StaffCareTaskDetail>(`/api/v1/staff/caregiver-tasks/${id}/cancel`, {
     method: 'POST',
     body,
   })
