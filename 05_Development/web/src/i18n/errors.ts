@@ -61,6 +61,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   suggestedReexamDate: 'Tháng tái khám không hợp lệ.',
   findings: 'Chẩn đoán đang trống hoặc quá dài.',
   conclusion: 'Kết luận đang trống hoặc dài quá 4000 ký tự.',
+  'vitals.pressureOrdered': 'HA tâm trương phải nhỏ hơn HA tâm thu.',
 }
 
 /** Message for an API error code; unknown codes get a general message. */
