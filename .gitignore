@@ -20,3 +20,12 @@ desktop.ini
 
 # Local development scripts
 /05_Development/scripts/
+
+# Documents live on the team Google Drive, not in git
+/01_ProjectIntroduction/
+/02_SRS/
+/99_Backup/
+/docs/
+/.superpowers/
+/work/
+/diagram-rules.md
