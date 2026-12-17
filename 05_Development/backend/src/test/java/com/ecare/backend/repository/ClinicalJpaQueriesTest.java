@@ -9,6 +9,7 @@ import com.ecare.backend.dto.medicalrecord.UpdateMedicalRecordRequest;
 import com.ecare.backend.entity.Appointment;
 import com.ecare.backend.entity.AuditLog;
 import com.ecare.backend.entity.CarePlan;
+import com.ecare.backend.entity.Device;
 import com.ecare.backend.entity.Doctor;
 import com.ecare.backend.entity.FamilyLink;
 import com.ecare.backend.entity.FamilyMember;
@@ -48,7 +49,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -492,13 +495,29 @@ class ClinicalJpaQueriesTest {
         assertThat(result.spo2()).isNull();
     }
 
+    /** A watch reading: the latest vitals come only from the patient's watch (not from a visit). */
     private VitalReading savedVitals(Patient patient, LocalDateTime measuredAt, Integer heartRate, String spo2) {
         VitalReading reading = new VitalReading();
         reading.setPatient(patient);
+        reading.setDevice(watchOf(patient));
         reading.setMeasuredAt(measuredAt);
         reading.setHeartRate(heartRate);
         reading.setSpo2(spo2 == null ? null : new BigDecimal(spo2));
         return entityManager.persist(reading);
+    }
+
+    private final Map<Integer, Device> watches = new HashMap<>();
+
+    /** One Active watch per patient, created on first use. */
+    private Device watchOf(Patient patient) {
+        return watches.computeIfAbsent(patient.getPatientId(), id -> {
+            Device device = new Device();
+            device.setDeviceUid("TEST-WATCH-" + id);
+            device.setPatient(patient);
+            device.setStatus("Active");
+            device.setAssignedAt(LocalDateTime.of(2026, 12, 1, 8, 0));
+            return entityManager.persist(device);
+        });
     }
 
     @Test
