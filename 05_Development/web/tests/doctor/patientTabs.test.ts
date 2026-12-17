@@ -4,22 +4,21 @@ import { describe, expect, it } from 'vitest'
 import { PatientTabs } from '../../src/doctor/DoctorUi'
 import { PATIENT_TABS } from '../../src/doctor/doctorFormat'
 
-describe('patient appointment history navigation', () => {
-  it('places a dedicated history tab immediately after prescriptions', () => {
-    const prescriptionIndex = PATIENT_TABS.findIndex((tab) => tab.key === 'rx')
-
-    expect(PATIENT_TABS[prescriptionIndex + 1]).toEqual({
-      key: 'history', label: 'Lịch sử khám',
-    })
-  })
-
-  it('keeps examination results as a separate tab', () => {
+describe('patient detail tabs', () => {
+  it('has no separate visit history tab; visits are listed under exam results', () => {
+    expect(PATIENT_TABS.some((tab) => tab.label === 'Lịch sử khám')).toBe(false)
     expect(PATIENT_TABS.filter((tab) => tab.label === 'Kết quả khám')).toHaveLength(1)
   })
 
-  it('renders the history tab with the selected navigation style', () => {
-    const html = renderToStaticMarkup(createElement(PatientTabs, { active: 'history' }))
+  it('places exam results immediately after prescriptions', () => {
+    const prescriptionIndex = PATIENT_TABS.findIndex((tab) => tab.key === 'rx')
 
-    expect(html).toMatch(/class="dr-tab dr-tab--on">Lịch sử khám<\/button>/)
+    expect(PATIENT_TABS[prescriptionIndex + 1]).toEqual({ key: 'exam', label: 'Kết quả khám' })
+  })
+
+  it('renders the exam results tab with the selected navigation style', () => {
+    const html = renderToStaticMarkup(createElement(PatientTabs, { active: 'exam' }))
+
+    expect(html).toMatch(/class="dr-tab dr-tab--on">Kết quả khám<\/button>/)
   })
 })

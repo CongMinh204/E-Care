@@ -217,8 +217,8 @@ async (browserPage) => {
     check(card('appointment').textContent.includes('Hôm nay'), 'appointment label follows the refreshed clinic date');
     state.clock = Date.parse('2026-12-12T00:30:00Z'); state.refresh();
     await wait(() => card('appointment').textContent.includes('10:30'));
-    click('Lịch sử khám'); await wait(() => !document.querySelector('.dr-overview'));
-    check(document.querySelector('.dr-tab--on').textContent === 'Lịch sử khám', 'history shortcut selects history');
+    click('Kết quả khám'); await wait(() => !document.querySelector('.dr-overview'));
+    check(document.querySelector('.dr-tab--on').textContent === 'Kết quả khám', 'appointment shortcut selects exam results');
     click('Ngưỡng cảnh báo'); await wait(() => document.querySelector('.coming-soon'));
     check(!document.body.innerText.includes('Kế hoạch chăm sóc'), 'threshold entry does not mount care plans');
     click('Tổng quan'); await wait(() => card('appointment')?.textContent.includes('10:30'));
