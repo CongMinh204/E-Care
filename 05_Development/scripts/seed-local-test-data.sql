@@ -9,6 +9,7 @@
 --        transaction, so an error leaves the database unchanged.
 -- Dates are relative to "today" in Asia/Ho_Chi_Minh, so the 7-day statistics always show data.
 -- All new accounts use the same sample password as the V4 accounts (see SETUP.md).
+-- Doctors only have the specialties that use the smart watch: Tim mạch, Nội tiết, Nội tổng quát.
 -- Symptom reports are not seeded: the app keeps them in memory (SymptomStore), not in SymptomReport.
 -- =====================================================================
 SET NOCOUNT ON;
@@ -109,8 +110,8 @@ INSERT INTO [Doctor] ([user_id], [specialty], [license_number], [qualification],
 SELECT a.user_id, v.specialty, v.license, v.qualification, v.years, v.room, v.bio FROM @acc a JOIN (VALUES
     (N'DN', N'Tim mạch',        N'SAMPLE-DR-0101', N'Thạc sĩ Y khoa',          15, N'P.201', N'Theo dõi tăng huyết áp và rối loạn nhịp tim ở người cao tuổi.'),
     (N'DA', N'Nội tiết',        N'SAMPLE-DR-0102', N'Bác sĩ chuyên khoa II',   18, N'P.202', N'Quản lý đái tháo đường và rối loạn mỡ máu.'),
-    (N'DT', N'Thần kinh',       N'SAMPLE-DR-0103', N'Bác sĩ chuyên khoa I',     8, N'P.203', NULL),
-    (N'DB', N'Cơ xương khớp',   N'SAMPLE-DR-0104', N'Bác sĩ chuyên khoa I',    12, N'P.204', NULL)) v(k, specialty, license, qualification, years, room, bio)
+    (N'DT', N'Nội tổng quát',   N'SAMPLE-DR-0103', N'Bác sĩ chuyên khoa I',     8, N'P.203', N'Khám và theo dõi bệnh nội khoa thường gặp ở người cao tuổi.'),
+    (N'DB', N'Nội tiết',        N'SAMPLE-DR-0104', N'Bác sĩ chuyên khoa I',    12, N'P.204', NULL)) v(k, specialty, license, qualification, years, room, bio)
   ON v.k = a.k;
 
 INSERT INTO [Caregiver] ([user_id], [skills], [certifications], [years_of_experience])
@@ -139,16 +140,16 @@ DECLARE @pat TABLE (k nvarchar(10) PRIMARY KEY, dob date, gender nvarchar(30), a
 INSERT INTO @pat (k, dob, gender, address, background, status, doc) VALUES
 (N'P01', '1942-05-10', N'Male',   N'12 Nguyễn Trãi, Thanh Xuân, Hà Nội',        N'Tăng huyết áp 10 năm, đái tháo đường type 2.', N'Active',   N'DQ'),
 (N'P02', '1945-09-22', N'Female', N'45 Lê Lợi, Hải Châu, Đà Nẵng',              N'Hồi hộp, đánh trống ngực từng đợt.',           N'Active',   N'DN'),
-(N'P03', '1938-01-03', N'Male',   N'90 Bạch Đằng, Bình Thạnh, TP. Hồ Chí Minh', N'Hút thuốc 30 năm, đã bỏ 5 năm.',               N'Active',   N'DN'),
+(N'P03', '1938-01-03', N'Male',   N'90 Bạch Đằng, Bình Thạnh, TP. Hồ Chí Minh', N'Hút thuốc 30 năm, đã bỏ 5 năm; khó thở khi gắng sức.', N'Active',   N'DN'),
 (N'P04', '1950-12-14', N'Female', N'8 Trần Hưng Đạo, Quận 1, TP. Hồ Chí Minh',  N'Mỡ máu cao.',                                  N'Active',   N'DA'),
-(N'P05', '1947-07-30', N'Male',   N'3 Phan Chu Trinh, Hoàn Kiếm, Hà Nội',       N'Đau gối hai bên khi đi lại.',                  N'Active',   N'DA'),
-(N'P06', '1952-03-08', N'Female', N'27 Hùng Vương, Ninh Kiều, Cần Thơ',         N'Run tay phải nhẹ.',                            N'Active',   N'DT'),
+(N'P05', '1947-07-30', N'Male',   N'3 Phan Chu Trinh, Hoàn Kiếm, Hà Nội',       N'Khát nước, tiểu nhiều, đường huyết cao.',  N'Active',   N'DA'),
+(N'P06', '1952-03-08', N'Female', N'27 Hùng Vương, Ninh Kiều, Cần Thơ',         N'Đau thượng vị sau ăn.',                    N'Active',   N'DT'),
 (N'P07', '1940-11-19', N'Male',   N'15 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội',      NULL,                                            N'Active',   N'DQ'),
 (N'P08', '1955-04-25', N'Female', N'60 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',    N'Hay chóng mặt buổi sáng.',                     N'Inactive', N'DN'),
 (N'P09', '1949-08-02', N'Male',   N'7 Hai Bà Trưng, Hải Châu, Đà Nẵng',         NULL,                                            N'Inactive', NULL),
 (N'P10', '1953-06-17', N'Female', N'101 Cách Mạng Tháng 8, Quận 3, TP. Hồ Chí Minh', N'Mất ngủ.',                                N'Inactive', NULL),
 (N'P11', '1944-02-28', N'Male',   N'22 Quang Trung, Gò Vấp, TP. Hồ Chí Minh',   NULL,                                            N'Inactive', NULL),
-(N'P12', '1946-10-05', N'Female', N'5 Điện Biên Phủ, Ba Đình, Hà Nội',          N'Thoái hóa cột sống thắt lưng.',                N'Active',   N'DB');
+(N'P12', '1946-10-05', N'Female', N'5 Điện Biên Phủ, Ba Đình, Hà Nội',          N'Loãng xương sau mãn kinh.',                N'Active',   N'DB');
 
 INSERT INTO [Patient] ([user_id], [responsible_doctor_id], [patient_code], [date_of_birth], [gender],
                        [address], [emergency_contact], [health_background], [status])
@@ -218,52 +219,52 @@ INSERT INTO @appt (k, pk, dk, d, t, status, queue, reason, symptoms, findings, d
 (N'C03', N'P02', N'DN', -15, '09:00', N'Completed', 1, N'Hồi hộp, đánh trống ngực',
     N'Hồi hộp từng cơn 5-10 phút, không đau ngực.', N'Tim không đều, tần số 96 lần/phút. Điện tâm đồ: ngoại tâm thu nhĩ thưa.',
     N'Ngoại tâm thu nhĩ lành tính', N'Hạn chế cà phê, trà đặc; ngủ đủ giấc.',
-    N'Chưa cần dùng thuốc, theo dõi bằng đồng hồ.', N'Theo dõi nhịp tim qua đồng hồ thông minh.', 30,
+    N'Ngoại tâm thu nhĩ thưa, dùng thuốc chẹn beta liều thấp và theo dõi bằng đồng hồ.', N'Theo dõi nhịp tim qua đồng hồ thông minh.', 30,
     96, 128, 78, 36.80, 98.00),
 (N'C04', N'P03', N'DN', -10, '09:30', N'Completed', 1, N'Khó thở khi gắng sức',
-    N'Khó thở khi leo cầu thang, ho khạc đờm buổi sáng.', N'Rì rào phế nang giảm hai đáy, có ran rít. Nhịp thở 22 lần/phút.',
-    N'Bệnh phổi tắc nghẽn mạn tính (COPD)', N'Xịt thuốc giãn phế quản khi khó thở, tập thở chúm môi.',
-    N'COPD mức độ trung bình, cần theo dõi SpO2.', N'Theo dõi SpO2 hằng ngày.', 21,
+    N'Khó thở khi leo cầu thang, phù hai chân buổi chiều, ho khan về đêm.', N'Ran ẩm hai đáy phổi, phù nhẹ hai mắt cá chân. Nhịp thở 22 lần/phút.',
+    N'Suy tim mạn độ II', N'Hạn chế muối dưới 5 g/ngày, cân mỗi sáng, theo dõi nhịp tim và SpO2 bằng đồng hồ.',
+    N'Suy tim mạn độ II, cần dùng thuốc đều và theo dõi SpO2.', N'Theo dõi SpO2 và nhịp tim hằng ngày.', 21,
     88, 135, 82, 36.90, 93.00),
 (N'C05', N'P04', N'DA', -12, '08:00', N'Completed', 1, N'Xét nghiệm mỡ máu',
     N'Không triệu chứng, đến kiểm tra định kỳ.', N'Thể trạng trung bình. Cholesterol toàn phần 6,8 mmol/L, LDL 4,2 mmol/L.',
     N'Rối loạn lipid máu', N'Giảm mỡ động vật, tăng rau xanh, vận động đều.',
     N'Dùng thuốc giảm mỡ máu 7 ngày rồi đánh giá lại.', NULL, 30,
     72, 130, 80, 36.50, 98.00),
-(N'C06', N'P05', N'DA',  -4, '14:00', N'Completed', 1, N'Đau khớp gối',
-    N'Đau hai gối khi đi lại, đỡ khi nghỉ.', N'Gối hai bên lạo xạo khi gấp duỗi, không sưng nóng.',
-    N'Thoái hóa khớp gối hai bên', N'Giảm cân, tránh ngồi xổm, chườm ấm.',
-    N'Điều trị bảo tồn, có thể yêu cầu dịch vụ hỗ trợ đi lại.', NULL, NULL,
+(N'C06', N'P05', N'DA',  -4, '14:00', N'Completed', 1, N'Khát nước, tiểu nhiều',
+    N'Khát nước nhiều, tiểu nhiều về đêm, sụt 2 kg trong tháng.', N'Thể trạng gầy nhẹ. Đường huyết mao mạch 11,2 mmol/L, HbA1c 8,4%.',
+    N'Đái tháo đường type 2', N'Giảm tinh bột và đồ ngọt, đi bộ 30 phút mỗi ngày, đo đường huyết tại nhà.',
+    N'Đường huyết chưa kiểm soát, bắt đầu điều trị và tái khám.', N'Tái khám mỗi tháng.', 30,
     70, 138, 84, 36.60, 97.00),
-(N'C07', N'P06', N'DT',  -8, '10:00', N'Completed', 1, N'Run tay',
-    N'Run tay phải khi nghỉ, cử động chậm.', N'Run tĩnh tay phải, tăng trương lực cơ nhẹ.',
-    N'Parkinson giai đoạn sớm', N'Tập vận động nhẹ hằng ngày, phòng té ngã.',
-    N'Theo dõi tiến triển, tái khám thần kinh.', N'Tái khám mỗi 2 tháng.', 52,
+(N'C07', N'P06', N'DT',  -8, '10:00', N'Completed', 1, N'Đau thượng vị',
+    N'Đau rát thượng vị sau ăn, ợ chua, nặng hơn về buổi tối.', N'Ấn đau nhẹ thượng vị, bụng mềm, không phản ứng thành bụng.',
+    N'Trào ngược dạ dày thực quản', N'Ăn nhiều bữa nhỏ, tránh ăn muộn và đồ chua cay, kê cao đầu khi ngủ.',
+    N'Dùng thuốc ức chế acid 14 ngày rồi đánh giá lại.', N'Tái khám sau khi hết thuốc.', 14,
     74, 124, 76, 36.40, 98.00),
 (N'C08', N'P07', N'DQ',  -3, '14:30', N'Completed', 1, N'Kiểm tra sức khỏe định kỳ',
     N'Không than phiền.', N'Tim phổi bình thường.',
     N'Tăng huyết áp độ 1, ổn định', N'Duy trì chế độ ăn nhạt.',
     N'Sức khỏe ổn định.', NULL, 90,
     68, 136, 82, 36.50, 98.00),
-(N'C09', N'P12', N'DB', -25, '08:00', N'Completed', 1, N'Đau lưng',
-    N'Đau thắt lưng khi đứng lâu.', N'Ấn đau cạnh cột sống L4-L5, không yếu chân.',
-    N'Thoái hóa cột sống thắt lưng', N'Tập cơ lưng, tránh mang vác nặng.',
-    N'Điều trị bảo tồn.', NULL, NULL,
+(N'C09', N'P12', N'DB', -25, '08:00', N'Completed', 1, N'Kiểm tra loãng xương',
+    N'Đau mỏi lưng, giảm chiều cao nhẹ.', N'Đau nhẹ khi ấn cột sống thắt lưng, không yếu chân. Mật độ xương T-score -2,8.',
+    N'Loãng xương', N'Bổ sung canxi và vitamin D, đi bộ ngoài nắng buổi sáng, tránh té ngã.',
+    N'Bổ sung canxi và vitamin D 30 ngày rồi đánh giá lại.', NULL, NULL,
     75, 132, 80, 36.60, 97.00),
 -- Cancelled and no-show
-(N'X01', N'P03', N'DN',  -2, '15:00', N'Cancelled', NULL, N'Tái khám COPD', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
-(N'X02', N'P05', N'DA',  -1, '08:30', N'NoShow',    NULL, N'Tái khám khớp',  NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+(N'X01', N'P03', N'DN',  -2, '15:00', N'Cancelled', NULL, N'Tái khám suy tim', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+(N'X02', N'P05', N'DA',  -1, '08:30', N'NoShow',    NULL, N'Tái khám đường huyết',  NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 -- Today: two already checked in (queue), the others waiting at the front desk (Patient Check-In screen)
 (N'T01', N'P08', N'DN',   0, '07:30', N'Booked', 1,    N'Chóng mặt buổi sáng',      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 (N'T02', N'P02', N'DN',   0, '10:00', N'Booked', 2,    N'Tái khám nhịp tim',        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 (N'T03', N'P09', N'DQ',   0, '08:00', N'Booked', NULL, N'Khám lần đầu, mệt mỏi',    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 (N'T04', N'P10', N'DN',   0, '08:30', N'Booked', NULL, N'Mất ngủ kéo dài',          NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
-(N'T05', N'P06', N'DT',   0, '13:30', N'Booked', NULL, N'Tái khám run tay',         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+(N'T05', N'P06', N'DT',   0, '13:30', N'Booked', NULL, N'Tái khám dạ dày',         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 (N'T06', N'P00', N'DA',   0, '09:00', N'Booked', NULL, N'Khám lần đầu',             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 -- Coming visits
 (N'B01', N'P01', N'DQ',   7, '09:00', N'Booked', NULL, N'Tái khám huyết áp',        NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 (N'B02', N'P04', N'DA',   3, '10:30', N'Booked', NULL, N'Đánh giá lại mỡ máu',      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
-(N'B03', N'P03', N'DN',   5, '14:00', N'Booked', NULL, N'Tái khám COPD',            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+(N'B03', N'P03', N'DN',   5, '14:00', N'Booked', NULL, N'Tái khám suy tim',            NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
 UPDATE @appt SET start_at = DATEADD(minute, DATEDIFF(minute, CAST('00:00' AS time(0)), t),
         CAST(CASE WHEN d <> 0 AND DATEDIFF(day, '19000101', DATEADD(day, d, @today)) % 7 = 6
@@ -304,7 +305,7 @@ FROM (VALUES
     (N'P05', N'O+',  NULL,                    N'Gãy xương cẳng tay trái (1999)',    170.00, 76.00),
     (N'P06', N'A-',  N'Aspirin',              NULL,                                 150.00, 47.50),
     (N'P07', N'B+',  NULL,                    NULL,                                 163.00, 60.00),
-    (N'P12', N'O+',  NULL,                    N'Thoát vị đĩa đệm (2018)',           149.00, 52.00)) v(pk, bt, allergies, past, h, w)
+    (N'P12', N'O+',  NULL,                    N'Gãy xương cổ tay (2019)',           149.00, 52.00)) v(pk, bt, allergies, past, h, w)
 JOIN @pat p ON p.k = v.pk JOIN @doc d ON d.k = p.doc;
 
 INSERT INTO [ChronicCondition] ([medical_record_id], [condition_name], [diagnosed_date], [severity], [notes], [status], [created_by])
@@ -313,31 +314,44 @@ FROM (VALUES
     (N'P01', N'Tăng huyết áp',                     -3650, N'Vừa', N'Đang dùng Amlodipine.',          N'Active'),
     (N'P01', N'Đái tháo đường type 2',             -1800, N'Vừa', N'Đang dùng Metformin.',           N'Active'),
     (N'P02', N'Ngoại tâm thu nhĩ',                   -15, N'Nhẹ', NULL,                              N'Active'),
-    (N'P03', N'Bệnh phổi tắc nghẽn mạn tính',      -2500, N'Nặng', N'SpO2 nền khoảng 93-95%.',       N'Active'),
+    (N'P03', N'Suy tim mạn',                        -400, N'Vừa', N'SpO2 nền khoảng 93-95%.',       N'Active'),
     (N'P04', N'Rối loạn lipid máu',                  -12, N'Nhẹ', NULL,                              N'Active'),
-    (N'P05', N'Thoái hóa khớp gối',                 -900, N'Vừa', NULL,                              N'Active'),
-    (N'P06', N'Parkinson giai đoạn sớm',              -8, N'Vừa', N'Nguy cơ té ngã.',                N'Active'),
+    (N'P05', N'Đái tháo đường type 2',              -900, N'Vừa', N'Đang dùng Metformin, Gliclazide.', N'Active'),
+    (N'P06', N'Trào ngược dạ dày thực quản',          -8, N'Vừa', NULL,                              N'Active'),
     (N'P07', N'Tăng huyết áp',                     -1200, N'Nhẹ', NULL,                              N'Active'),
     (N'P07', N'Viêm phế quản cấp',                  -400, N'Nhẹ', N'Đã khỏi.',                       N'Resolved'),
-    (N'P12', N'Thoái hóa cột sống thắt lưng',      -1500, N'Vừa', NULL,                              N'Active')) v(pk, name, d, sev, notes, status)
+    (N'P12', N'Loãng xương',                      -1500, N'Vừa', N'Đang bổ sung canxi và vitamin D.', N'Active')) v(pk, name, d, sev, notes, status)
 JOIN @pat p ON p.k = v.pk JOIN [MedicalRecord] m ON m.[patient_id] = p.patient_id JOIN @doc d ON d.k = p.doc;
 
 INSERT INTO [CarePlan] ([patient_id], [doctor_id], [treatment_goals], [diet_exercise_notes], [start_date], [end_date], [status])
 SELECT p.patient_id, d.doctor_id, v.goals, v.notes, DATEADD(day, v.d, @today), NULL, N'Active'
 FROM (VALUES
     (N'P01', N'Huyết áp dưới 140/90 mmHg, HbA1c dưới 7%.', N'Ăn nhạt, ít đường; đi bộ 30 phút mỗi ngày.', -20),
-    (N'P03', N'SpO2 trên 92%, giảm số đợt khó thở.',       N'Tập thở chúm môi 2 lần/ngày.',                -10)) v(pk, goals, notes, d)
+    (N'P02', N'Nhịp tim lúc nghỉ dưới 100 lần/phút, ít cơn hồi hộp.', N'Hạn chế cà phê, ngủ đủ giấc.',     -15),
+    (N'P03', N'SpO2 trên 92%, cân nặng ổn định, ít khó thở.', N'Hạn chế muối dưới 5 g/ngày, cân mỗi sáng.', -10),
+    (N'P05', N'HbA1c dưới 7%, đường huyết đói 4,4-7,2 mmol/L.', N'Giảm tinh bột, đi bộ 30 phút mỗi ngày.',   -4)) v(pk, goals, notes, d)
 JOIN @pat p ON p.k = v.pk JOIN @doc d ON d.k = p.doc;
 
 -- ---------------------------------------------------------------------
--- 8. Prescriptions with medicines from the V10 catalog, and their doses.
---    P01: active 30-day course from visit C02 (past doses Taken, two Missed, from today Pending).
---    P04: finished 7-day course from visit C05.
+-- 8. Prescriptions with medicines from the V10 catalog, and their doses (for the adherence screens).
+--    One prescription per completed visit. miss_mod: every miss_mod-th past dose of an item is Missed
+--    (NULL = no misses), so each patient has a different adherence rate over the last 30 days.
+--    Rate = Taken / (Taken + Missed); Pending doses (today after now, future) are not counted.
+--    Rate over the last 30 days (all courses of a patient together): P12 52%, P03 70%, P04 71%, P02 81%, P01 82%,
+--    P06 89%, P05 and P07 100%. Patients with no completed visit have no prescription.
 -- ---------------------------------------------------------------------
-DECLARE @rx TABLE (k nvarchar(10) PRIMARY KEY, ak nvarchar(10), diagnosis nvarchar(max), days int, status nvarchar(30), prescription_id int NULL);
-INSERT INTO @rx (k, ak, diagnosis, days, status) VALUES
-    (N'R1', N'C02', N'Tăng huyết áp độ 1; Đái tháo đường type 2', 30, N'Active'),
-    (N'R2', N'C05', N'Rối loạn lipid máu',                         7, N'Completed');
+DECLARE @rx TABLE (k nvarchar(10) PRIMARY KEY, ak nvarchar(10), diagnosis nvarchar(max), days int, status nvarchar(30),
+                   miss_mod int NULL, miss_off int NULL, prescription_id int NULL);
+INSERT INTO @rx (k, ak, diagnosis, days, status, miss_mod, miss_off) VALUES
+    (N'R0', N'C01', N'Tăng huyết áp độ 2; Đái tháo đường type 2',  14, N'Completed', 4,  0),
+    (N'R1', N'C02', N'Tăng huyết áp độ 1; Đái tháo đường type 2',  30, N'Active',    10, 3),
+    (N'R2', N'C05', N'Rối loạn lipid máu',                          7, N'Completed', 3,  0),
+    (N'R3', N'C03', N'Ngoại tâm thu nhĩ',                          30, N'Active',    5,  1),
+    (N'R4', N'C04', N'Suy tim mạn độ II',                          30, N'Active',    3,  1),
+    (N'R5', N'C06', N'Đái tháo đường type 2',                      30, N'Active',    NULL, NULL),
+    (N'R6', N'C07', N'Trào ngược dạ dày thực quản',                14, N'Active',    8,  2),
+    (N'R7', N'C08', N'Tăng huyết áp độ 1',                         90, N'Active',    NULL, NULL),
+    (N'R8', N'C09', N'Loãng xương',                                30, N'Active',    2,  0);
 
 INSERT INTO [Prescription] ([patient_id], [doctor_id], [appointment_id], [diagnosis], [start_date], [end_date], [notes], [status])
 SELECT a.[patient_id], a.[doctor_id], a.[appointment_id], r.diagnosis, CAST(a.[scheduled_start] AS date),
@@ -354,31 +368,51 @@ SELECT r.prescription_id,
        m.[inn_name] + CASE WHEN m.[brand_name] IS NULL OR m.[brand_name] = N'' THEN N'' ELSE N' (' + m.[brand_name] + N')' END + N' ' + m.[strength],
        v.dosage, m.[default_unit], v.freq, v.times, r.days, v.instr, m.[medicine_id], 1
 FROM (VALUES
-    (N'R1', N'Amlodipine',   N'5mg',   N'1', 1, N'08:00',       N'Uống buổi sáng.'),
-    (N'R1', N'Metformin',    N'500mg', N'1', 2, N'08:00,20:00', N'Uống ngay sau bữa ăn.'),
-    (N'R2', N'Atorvastatin', N'10mg',  N'1', 1, N'20:00',       N'Uống buổi tối.')) v(rk, inn, strength, dosage, freq, times, instr)
+    (N'R0', N'Amlodipine',   N'5mg',          N'1', 1, N'08:00',       N'Uống buổi sáng.'),
+    (N'R0', N'Metformin',    N'500mg',        N'1', 2, N'08:00,20:00', N'Uống ngay sau bữa ăn.'),
+    (N'R1', N'Amlodipine',   N'5mg',          N'1', 1, N'08:00',       N'Uống buổi sáng.'),
+    (N'R1', N'Metformin',    N'500mg',        N'1', 2, N'08:00,20:00', N'Uống ngay sau bữa ăn.'),
+    (N'R2', N'Atorvastatin', N'10mg',         N'1', 1, N'20:00',       N'Uống buổi tối.'),
+    (N'R3', N'Bisoprolol',   N'2.5mg',        N'1', 1, N'08:00',       N'Uống buổi sáng, không bỏ thuốc đột ngột.'),
+    (N'R4', N'Bisoprolol',   N'5mg',          N'1', 1, N'08:00',       N'Uống buổi sáng.'),
+    (N'R4', N'Perindopril',  N'5mg',          N'1', 1, N'08:00',       N'Uống buổi sáng.'),
+    (N'R4', N'Aspirin',      N'81mg',         N'1', 1, N'12:00',       N'Uống sau bữa trưa.'),
+    (N'R5', N'Metformin',    N'500mg',        N'1', 2, N'08:00,20:00', N'Uống ngay sau bữa ăn.'),
+    (N'R5', N'Gliclazide',   N'30mg',         N'1', 1, N'08:00',       N'Uống trong bữa sáng.'),
+    (N'R6', N'Omeprazole',   N'20mg',         N'1', 1, N'06:30',       N'Uống lúc đói, trước ăn sáng 30 phút.'),
+    (N'R7', N'Amlodipine',   N'5mg',          N'1', 1, N'08:00',       N'Uống buổi sáng.'),
+    (N'R8', N'Calci carbonat + Vitamin D3', N'500mg/200IU', N'1', 1, N'08:00', N'Uống sau bữa sáng.')) v(rk, inn, strength, dosage, freq, times, instr)
 JOIN @rx r ON r.k = v.rk
 JOIN [Medicine] m ON m.[inn_name] = v.inn AND m.[strength] = v.strength;
 
-;WITH n AS (SELECT TOP (60) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS i FROM sys.all_objects),
+-- Doses: day by day from the start date. Before today: Taken, or Missed when the miss rule hits.
+-- Today: Taken when the time has passed and the dose is not a miss, else Pending. After today: Pending.
+;WITH n AS (SELECT TOP (100) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS i FROM sys.all_objects),
 times AS (
-    SELECT it.[item_id], pr.[patient_id], pr.[start_date], it.[duration_days], CAST(LTRIM(s.value) AS time(0)) AS tm
-    FROM [PrescriptionItem] it JOIN [Prescription] pr ON pr.[prescription_id] = it.[prescription_id]
-    CROSS APPLY STRING_SPLIT(it.[schedule_times], N',') s
-    WHERE pr.[prescription_id] IN (SELECT prescription_id FROM @rx)),
+    SELECT it.[item_id], pr.[patient_id], pr.[start_date], it.[duration_days], r.miss_mod, r.miss_off,
+           CAST(LTRIM(s.value) AS time(0)) AS tm
+    FROM [PrescriptionItem] it
+    JOIN [Prescription] pr ON pr.[prescription_id] = it.[prescription_id]
+    JOIN @rx r ON r.prescription_id = pr.[prescription_id]
+    CROSS APPLY STRING_SPLIT(it.[schedule_times], N',') s),
 doses AS (
-    SELECT t.[item_id], t.[patient_id], n.i,
+    SELECT t.[item_id], t.[patient_id], t.miss_mod, t.miss_off,
            DATEADD(minute, DATEDIFF(minute, CAST('00:00' AS time(0)), t.tm), CAST(DATEADD(day, n.i, t.[start_date]) AS datetime2(0))) AS at
-    FROM times t JOIN n ON n.i < t.[duration_days])
+    FROM times t JOIN n ON n.i < t.[duration_days]),
+numbered AS (
+    SELECT d.*, ROW_NUMBER() OVER (PARTITION BY d.[item_id] ORDER BY d.at) AS seq FROM doses d),
+marked AS (
+    SELECT q.*, CASE WHEN q.miss_mod IS NOT NULL AND (q.seq + q.miss_off) % q.miss_mod = 0 THEN 1 ELSE 0 END AS is_miss
+    FROM numbered q)
 INSERT INTO [MedicationDose] ([prescription_item_id], [patient_id], [scheduled_at], [status], [confirmed_at], [confirmed_by], [reminder_slot])
 SELECT x.[item_id], x.[patient_id], x.at, x.st,
-       CASE WHEN x.st = N'Taken' THEN DATEADD(minute, 12, x.at) END,
+       CASE WHEN x.st = N'Taken' THEN DATEADD(minute, 5 + (x.seq % 6) * 4, x.at) END,
        CASE WHEN x.st = N'Taken' THEN pt.[user_id] END,
-       CASE WHEN x.st = N'Pending' THEN 0 WHEN x.st = N'Missed' THEN 3 ELSE 1 END
-FROM (SELECT d.*, CASE WHEN CAST(d.at AS date) >= @today THEN N'Pending'
-                       WHEN d.i IN (2, 4) AND CAST(d.at AS time(0)) = '20:00' THEN N'Missed'
-                       ELSE N'Taken' END AS st
-      FROM doses d) x
+       CASE WHEN x.st = N'Pending' THEN 0 WHEN x.st = N'Missed' THEN 3 WHEN x.seq % 4 = 0 THEN 2 ELSE 1 END
+FROM (SELECT m.*, CASE WHEN CAST(m.at AS date) < @today THEN CASE WHEN m.is_miss = 1 THEN N'Missed' ELSE N'Taken' END
+                       WHEN CAST(m.at AS date) = @today AND m.at <= DATEADD(minute, -20, @now) AND m.is_miss = 0 THEN N'Taken'
+                       ELSE N'Pending' END AS st
+      FROM marked m) x
 JOIN [Patient] pt ON pt.[patient_id] = x.[patient_id];
 
 -- ---------------------------------------------------------------------
@@ -389,7 +423,12 @@ SELECT v.uid, p.patient_id, v.status, DATEADD(day, v.d, @now), @staff
 FROM (VALUES (N'SAMPLE-WATCH-0001', N'P01', N'Active', -19),
              (N'SAMPLE-WATCH-0002', N'P02', N'Active', -14),
              (N'SAMPLE-WATCH-0003', N'P03', N'Active',  -9),
-             (N'SAMPLE-WATCH-0004', NULL,   N'Inactive', -30)) v(uid, pk, status, d)
+             (N'SAMPLE-WATCH-0004', N'P04', N'Active', -11),
+             (N'SAMPLE-WATCH-0005', N'P05', N'Active',  -3),
+             (N'SAMPLE-WATCH-0006', N'P06', N'Active',  -7),
+             (N'SAMPLE-WATCH-0007', N'P07', N'Active',  -2),
+             (N'SAMPLE-WATCH-0008', N'P12', N'Active', -24),
+             (N'SAMPLE-WATCH-0009', NULL,   N'Inactive', -30)) v(uid, pk, status, d)
 LEFT JOIN @pat p ON p.k = v.pk;
 
 ;WITH n AS (SELECT TOP (12) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS i FROM sys.all_objects)
@@ -397,7 +436,9 @@ INSERT INTO [VitalReading] ([patient_id], [device_id], [recorded_by], [heart_rat
 SELECT dv.[patient_id], dv.[device_id], NULL,
        v.hr + (n.i % 4) * 2 - 3, v.spo2 - (n.i % 3), 0, DATEADD(hour, -2 * n.i, @now)
 FROM [Device] dv
-JOIN (VALUES (N'SAMPLE-WATCH-0001', 74, 98.00), (N'SAMPLE-WATCH-0002', 92, 98.00), (N'SAMPLE-WATCH-0003', 86, 95.00)) v(uid, hr, spo2)
+JOIN (VALUES (N'SAMPLE-WATCH-0001', 74, 98.00), (N'SAMPLE-WATCH-0002', 92, 98.00), (N'SAMPLE-WATCH-0003', 86, 95.00),
+             (N'SAMPLE-WATCH-0004', 72, 98.00), (N'SAMPLE-WATCH-0005', 78, 97.00), (N'SAMPLE-WATCH-0006', 70, 98.00),
+             (N'SAMPLE-WATCH-0007', 68, 98.00), (N'SAMPLE-WATCH-0008', 75, 97.00)) v(uid, hr, spo2)
   ON v.uid = dv.[device_uid]
 CROSS JOIN n;
 
@@ -516,6 +557,22 @@ FROM (VALUES (N'DQ', N'P01', -1, 560, N''), (N'DN', N'P03', -1, 600, N''), (N'DA
              (N'DT', N'P01', -1, 1345, N' [NOT_RESPONSIBLE]')) v(dk, pk, d, m, mark)
 JOIN @pat p ON p.k = v.pk JOIN [MedicalRecord] m ON m.[patient_id] = p.patient_id;
 
+-- (i) Prescriptions created by the examining doctor, and adherence viewed by doctors and a family member.
+INSERT INTO @log (actor, action, target, target_id, patient_k, details, ip, at)
+SELECT x.dk, N'CREATE_PRESCRIPTION', N'Prescription', r.prescription_id, x.pk,
+       N'Created prescription for patient ' + CAST(p.patient_id AS nvarchar(10)) + N'. Diagnosis: ' + r.diagnosis
+         + N'. ' + CAST(r.days AS nvarchar(10)) + N' days',
+       N'192.168.1.20', DATEADD(minute, 25, x.start_at)
+FROM @rx r JOIN @appt x ON x.k = r.ak JOIN @pat p ON p.k = x.pk;
+INSERT INTO @log (actor, action, target, patient_k, details, ip, at)
+SELECT v.ak, N'VIEW_MEDICATION_ADHERENCE', N'Patient', v.pk,
+       N'Viewed medication adherence from ' + CONVERT(nvarchar(10), DATEADD(day, -30, @today), 23) + N'T00:00 to '
+         + CONVERT(nvarchar(10), DATEADD(day, v.d, @today), 23) + N'T23:59:59',
+       CASE WHEN v.ak = N'F1' THEN N'10.0.2.41' ELSE N'192.168.1.20' END,
+       DATEADD(minute, v.m, DATEADD(day, v.d, CAST(@today AS datetime2(0))))
+FROM (VALUES (N'DQ', N'P01', -1, 570), (N'DN', N'P03', -1, 610), (N'DN', N'P02', -2, 620),
+             (N'DA', N'P05', -1, 640), (N'F1', N'P01', -1, 1210)) v(ak, pk, d, m);
+
 -- Keep only entries in the past (today's later events have not happened yet).
 INSERT INTO [AuditLog] ([actor_user_id], [action_type], [target_entity], [target_id], [details], [ip_address],
                         [attempted_identifier], [patient_id], [created_at])
@@ -550,6 +607,20 @@ SELECT N'Patients without doctor', COUNT(*) FROM [Patient] WHERE [responsible_do
 SELECT N'Appointments', COUNT(*) FROM [Appointment] UNION ALL
 SELECT N'Appointments today', COUNT(*) FROM [Appointment] WHERE CAST([scheduled_start] AS date) = @today UNION ALL
 SELECT N'Work shifts', COUNT(*) FROM [WorkSchedule] UNION ALL
+SELECT N'Prescriptions', COUNT(*) FROM [Prescription] UNION ALL
 SELECT N'Medication doses', COUNT(*) FROM [MedicationDose] UNION ALL
 SELECT N'Vital readings', COUNT(*) FROM [VitalReading] UNION ALL
 SELECT N'Audit log entries', COUNT(*) FROM [AuditLog];
+
+-- Adherence per patient over the last 30 days (same formula as the app): Taken / (Taken + Missed).
+SELECT u.[full_name] AS patient,
+       SUM(CASE WHEN d.[status] = N'Taken' THEN 1 ELSE 0 END)   AS taken,
+       SUM(CASE WHEN d.[status] = N'Missed' THEN 1 ELSE 0 END)  AS missed,
+       SUM(CASE WHEN d.[status] = N'Pending' THEN 1 ELSE 0 END) AS pending,
+       CAST(100.0 * SUM(CASE WHEN d.[status] = N'Taken' THEN 1 ELSE 0 END)
+            / NULLIF(SUM(CASE WHEN d.[status] IN (N'Taken', N'Missed') THEN 1 ELSE 0 END), 0) AS decimal(5,1)) AS adherence_pct
+FROM [MedicationDose] d
+JOIN [Patient] pt ON pt.[patient_id] = d.[patient_id]
+JOIN [User] u ON u.[user_id] = pt.[user_id]
+WHERE d.[scheduled_at] >= DATEADD(day, -30, @today)
+GROUP BY u.[full_name] ORDER BY adherence_pct;
