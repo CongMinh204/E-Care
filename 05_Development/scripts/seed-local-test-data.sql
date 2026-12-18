@@ -443,6 +443,21 @@ JOIN (VALUES (N'SAMPLE-WATCH-0001', 74, 98.00), (N'SAMPLE-WATCH-0002', 92, 98.00
 CROSS JOIN n;
 
 -- ---------------------------------------------------------------------
+-- 9b. Personal alert thresholds set by the responsible doctor (UC-17, BR-10). Same shape as
+--     DoctorThresholdService.save: one Heart Rate row and one SpO2 row, danger columns = normal limits.
+--     Patients without rows (P04, P06, P07, P12) use the defaults in code (60-100 bpm, SpO2 90).
+-- ---------------------------------------------------------------------
+INSERT INTO [AlertThreshold] ([patient_id], [vital_type], [normal_min], [normal_max], [danger_low], [danger_high], [unit], [updated_by])
+SELECT p.patient_id, N'Heart Rate', t.hr_low, t.hr_high, t.hr_low, t.hr_high, N'bpm', d.user_id
+FROM (VALUES (N'P01', 55, 95, 94), (N'P02', 50, 110, 92), (N'P03', 55, 100, 93), (N'P05', 55, 100, 94)) t(pk, hr_low, hr_high, spo2_low)
+JOIN @pat p ON p.k = t.pk JOIN @doc d ON d.k = (SELECT doc FROM @pat WHERE k = t.pk);
+
+INSERT INTO [AlertThreshold] ([patient_id], [vital_type], [normal_min], [normal_max], [danger_low], [danger_high], [unit], [updated_by])
+SELECT p.patient_id, N'SpO2', t.spo2_low, 100, t.spo2_low, 100, N'%', d.user_id
+FROM (VALUES (N'P01', 55, 95, 94), (N'P02', 50, 110, 92), (N'P03', 55, 100, 93), (N'P05', 55, 100, 94)) t(pk, hr_low, hr_high, spo2_low)
+JOIN @pat p ON p.k = t.pk JOIN @doc d ON d.k = (SELECT doc FROM @pat WHERE k = t.pk);
+
+-- ---------------------------------------------------------------------
 -- 10. Audit log, written with the same texts as the services (AuthService, AccountService,
 --     DoctorAssignmentService, DoctorAppointmentService, CheckInService, MedicalRecordService).
 --     Covers the Admin audit log views and the 5 cases of the System Statistics screen (last 7 days).
@@ -610,6 +625,7 @@ SELECT N'Work shifts', COUNT(*) FROM [WorkSchedule] UNION ALL
 SELECT N'Prescriptions', COUNT(*) FROM [Prescription] UNION ALL
 SELECT N'Medication doses', COUNT(*) FROM [MedicationDose] UNION ALL
 SELECT N'Vital readings', COUNT(*) FROM [VitalReading] UNION ALL
+SELECT N'Alert thresholds (personal)', COUNT(*) FROM [AlertThreshold] WHERE [patient_id] IS NOT NULL UNION ALL
 SELECT N'Audit log entries', COUNT(*) FROM [AuditLog];
 
 -- Adherence per patient over the last 30 days (same formula as the app): Taken / (Taken + Missed).
